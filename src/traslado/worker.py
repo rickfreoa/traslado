@@ -12,6 +12,7 @@ from .errors import ConversionError, classify, partial_error
 
 from .formats import extract
 from .model import Document, Options
+from .model_v2 import para_documento_v1, para_v2
 from .render import layout
 from .review import review_text
 from .safety import is_link, sha256
@@ -73,7 +74,17 @@ def main() -> int:
         if any(p.warnings for p in document.pages) or document.warnings:
             document.status = "partial"
         document.duration_seconds = time.monotonic() - start
-        rendered = _content_layout(document, snapshot.suffix) if request.get("warnings") else layout(document)
+        present = (lambda doc: _content_layout(doc, snapshot.suffix)) if request.get("warnings") else layout
+        rendered = present(document)
+        # E2 (3.0.0): the classic output passes through the v2 model; --schema 1 is projected from it and
+        # must reproduce the classic presentation exactly (projecao-schema1.md, section 4, item 3).
+        v2 = para_v2(document, rendered)
+        projected = para_documento_v1(v2, document)
+        reprojected = present(projected)
+        if (reprojected.markdown != rendered.markdown or reprojected.refs != rendered.refs
+                or reprojected.atomic != rendered.atomic or reprojected.review_notice != rendered.review_notice
+                or review_text(projected) != review_text(document)):
+            raise ConversionError("internal", "Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
         data = document.to_dict()
         data["fidelity"] = "unverified"
         data["presentation"] = {"markdown": "document.md", "layout": "document-layout.json",
@@ -96,9 +107,12 @@ def main() -> int:
             remaining = options.max_output_bytes - sum(p.stat().st_size for p in workspace.rglob("*") if p.is_file())
             if remaining < 1:
                 raise ConversionError('resource_limit', "Conversão excede limite de saída antes dos chunks")
-            write_chunks(document, markdown, workspace / "chunks",
+            write_chunks(projected, markdown, workspace / "chunks",
                          size_chars=options.chunk_size_chars, overlap_chars=options.chunk_overlap_chars,
-                         max_output_bytes=remaining, rendered=rendered)
+                         max_output_bytes=remaining, rendered=reprojected)
+        if request.get("v2_out"):
+            # Measurement hook (E2 gate): the runner never sets it; the v2 goes outside the published package.
+            Path(request["v2_out"]).write_text(json.dumps(v2, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         (workspace / "progress.json").unlink(missing_ok=True)
         (workspace / ".progress.json.tmp").unlink(missing_ok=True)
         total = sum(p.stat().st_size for p in workspace.rglob("*") if p.is_file())
