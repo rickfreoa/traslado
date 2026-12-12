@@ -238,7 +238,8 @@ def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
             erros.append(("sinal_em_pagina_de_tipo_errado", idx))
         for b in page.get("blocks", []):
             if b.get("direction", 0) != 0 and b["text"].strip():
-                chave = tuple(None if p.isdigit() else p for p in re.split(r"(\d+)", " ".join(b["text"].split())))
+                partes = re.split(r"(\d+)", " ".join(b["text"].split()))
+                chave = tuple(None if i % 2 else p for i, p in enumerate(partes))
                 girados.setdefault(chave, []).append((page.get("index"), b))
     for ocorrencias in girados.values():
         if len({p for p, _ in ocorrencias}) >= 2:
