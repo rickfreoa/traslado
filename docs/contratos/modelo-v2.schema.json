@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rickfreoa/traslado/docs/contratos/modelo-v2.schema.json",
   "title": "Traslado - modelo de documento v2 (document.json, schema_version 2)",
-  "description": "Contrato congelado na E0 da 3.0.0. Autor: Ricardo Peres Freoa | Stocche Forbes Advogados. Offsets em pontos de codigo Unicode, intervalo semiaberto, sobre o document.md final, quebra de linha LF, sem normalizacao posterior. Emenda D2 de 09/11/2026 (pdf-craft) aplicada em 17/11/2026. Emenda tecnica de 23/11/2026 (E0): bbox de bloco e dimensoes de pagina admitem null em fonte sem geometria. Na mesma data: quality_signals.page_image (pagina-imagem no original e previa exportada). Tentativa 2 do congelamento (23/11/2026): invariantes de rotulos, escaneado (D-M4), notas, render_map e secoes em scripts/validar_modelo_v2.py, que integra o contrato e entra no hash.",
+  "description": "Contrato congelado na E0 da 3.0.0. Autor: Ricardo Peres Freoa | Stocche Forbes Advogados. Offsets em pontos de codigo Unicode, intervalo semiaberto, sobre o document.md final, quebra de linha LF, sem normalizacao posterior. Emenda D2 de 09/11/2026 (pdf-craft) aplicada em 17/11/2026. Emenda tecnica de 23/11/2026 (E0): bbox de bloco e dimensoes de pagina admitem null em fonte sem geometria. Na mesma data: quality_signals.page_image (pagina-imagem no original e previa exportada). Tentativa 2 do congelamento (23/11/2026): invariantes de rotulos, escaneado (D-M4), notas, render_map e secoes em scripts/validar_modelo_v2.py, que integra o contrato e entra no hash. Adendo de 10/12/2026 (emenda mkd, pre-registro 14), aplicado em 11/12/2026: quality_signals.source_encoding, image_orientation, text e encoding_mismatch; block.direction; invariantes novas em scripts/validar_modelo_v2.py.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -417,6 +417,138 @@
               "type": "boolean"
             }
           }
+        },
+        "source_encoding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "method"
+          ],
+          "description": "Codificacao de entrada de fonte de texto (K2): BOM, declarada, UTF-8 estrito ou recuo a Windows-1252. method fallback exige name windows-1252 e aviso source_encoding_inferred na pagina.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "enum": [
+                "bom",
+                "declared",
+                "utf8_valid",
+                "fallback"
+              ]
+            }
+          }
+        },
+        "image_orientation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exif",
+            "applied"
+          ],
+          "description": "Orientacao EXIF da imagem de entrada (K3). applied true so com exif 2 a 8; exif 1 ou null exige applied false.",
+          "properties": {
+            "exif": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 8
+            },
+            "applied": {
+              "type": "boolean"
+            }
+          }
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "common_word_ratio",
+            "private_use_ratio",
+            "control_ratio",
+            "shifted_alphabet"
+          ],
+          "description": "Sinais de legibilidade do texto nativo de PDF (K4), so em pagina de PDF com rota native. shifted_alphabet nao nulo ou private_use_ratio >= 0,30 exige aviso native_text_illegible_suspect na pagina.",
+          "properties": {
+            "common_word_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "private_use_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "control_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "shifted_alphabet": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "k",
+                    "ratio_after"
+                  ],
+                  "properties": {
+                    "k": {
+                      "type": "integer",
+                      "minimum": -64,
+                      "maximum": 64,
+                      "not": {
+                        "const": 0
+                      }
+                    },
+                    "ratio_after": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "encoding_mismatch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mac_roman_for",
+            "mac_roman_against",
+            "utf8_as_1252",
+            "detached_diacritics"
+          ],
+          "description": "Contadores de inconsistencia de codificacao (K6), so deteccao; o texto do bloco continua o observado.",
+          "properties": {
+            "mac_roman_for": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mac_roman_against": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "utf8_as_1252": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "detached_diacritics": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -620,6 +752,12 @@
           "items": {
             "$ref": "#/$defs/anchor"
           }
+        },
+        "direction": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "description": "Direcao do texto do bloco em graus (K5), quando difere da pagina exibida; ausente equivale a 0. Bloco com direction diferente de 0 repetido em duas ou mais paginas (texto normalizado nos digitos) nao pode ter role body."
         }
       },
       "allOf": [
