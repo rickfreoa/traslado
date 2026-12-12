@@ -231,7 +231,7 @@ Decisões técnicas da coordenação após a revisão adversarial do adendo (ten
 
 ### 14.8 Adendo de 12/12/2026, posterior ao congelamento do §14 e anterior a qualquer código da E2: respostas do titular
 
-Decisões do titular de 12/12/2026 sobre as perguntas registradas no congelamento do adendo (diário). Nenhum limiar dos §§5 e 11 a 14.7 se afrouxa.
+Decisões do titular de 12/12/2026 sobre as perguntas registradas no congelamento do adendo (diário). Nenhum limiar dos §§5 e 11 a 14.7 muda. A única restrição de alcance é a do item 3: a regra de PUA do K4, antes incondicional, deixa de marcar página com menos de 100 caracteres não brancos; é decisão expressa do titular, não interpretação.
 
 1. **Mínimo de palavras do K4.** Fica em 25. Com a guarda do §14.7, item 2, não houve falso positivo nos negativos nominados; elevar o mínimo só tiraria da avaliação as páginas de 25 a 39 palavras.
 2. **Limites declarados da 3.0.0.** (a) Página só de minúsculas com fonte de códigos +29 sai com k = −3: a página é marcada do mesmo modo e o texto nativo é retido; só o valor de k diverge. (b) Página de siglas de três letras pode marcar até cerca de 1%: o sinal é aviso no v2 e o roteamento é opt-in; a promoção do §14.3 o mediria. (c) Texto girado em página única não recebe papel por posição. Os três entram no relatório final.
