@@ -38,7 +38,7 @@ Sobre o motor `classic`, na amostra congelada: `document.md` **byte a byte idên
 4. Página impressa não entra no esquema 1: a Biblioteca continua com seu próprio mapa.
 5. Relatório de perdas por documento, `schema1-perdas.json`, fora do pacote da Biblioteca: seções, relações, notas, âncoras, `generated`, `removed`, fragmentos, rótulos de página e campos de `document.json` sem representação em v1, contados por tipo. Sem texto de obra.
 6. Bloco com `fragments` (emenda D2): em `chunks[].blocks` e em `document-layout.json`, cada fragmento vira uma entrada própria, com a página e a caixa do fragmento e o intervalo do Markdown obtido do `render_map` (`source_start`/`source_end` × `text_start`/`text_end`); o intervalo de caracteres gerados pela junção fica com o fragmento anterior. O `classic` não emite fragmentos; a regra vale para motor que os emita.
-7. Campos da emenda mkd (adendo de 10/12/2026): `quality_signals.source_encoding`, `image_orientation`, `text` e `encoding_mismatch` e `block.direction` não se projetam em `--schema 1`. Com o `classic`, o `document.json` v1 continua emitido do `Document` do próprio `classic`.
+7. Campos da emenda mkd (adendo de 10/12/2026): `quality_signals.source_encoding`, `image_orientation`, `text` e `encoding_mismatch` e `block.direction` não se projetam em `--schema 1`. Com o `classic`, o `document.json` v1 continua emitido do `Document` do próprio `classic`. Os avisos de K4, K5 e K6 (`native_text_illegible_suspect`, `private_use_glyphs`, `encoding_mismatch_suspect`, `detached_diacritics_suspect`) existem só no v2 e não entram no `Document` do `classic`, no `document.md` nem no `chunks.jsonl` (pré-registro §14.7, item 7).
 
 ## 5. Compatibilidade com `biblio-estrutura-1` (r15)
 
