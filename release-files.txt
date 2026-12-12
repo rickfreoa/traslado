@@ -68,6 +68,7 @@ src/traslado/lifecycle/releases.py
 src/traslado/lifecycle/uninstall.py
 src/traslado/lifecycle/update.py
 src/traslado/model.py
+src/traslado/model_v2.py
 src/traslado/ocr.py
 src/traslado/pathguard.py
 src/traslado/pdf.py
