@@ -284,11 +284,11 @@ def emenda_mkd_pdf_rotas(pdf: dict) -> dict:
 
 
 def emenda_mkd_pdf_literal(pdf: dict) -> dict:
-    """Válido: texto girado com "#" literal numa página e número na outra não é repetição (marcador de dígitos sem colisão)."""
+    """Válido: texto girado com "#" literal ou com algarismo sobrescrito não colide com o marcador de sequência de dígitos."""
     d = copy.deepcopy(pdf)
-    for i, texto in ((0, "Selo #"), (1, "Selo 123")):
+    for i, texto in ((0, "Selo #"), (1, "Selo 123"), (0, "Selo 1²2"), (1, "Selo 1³2")):
         pag = d["pages"][i]
-        pag["blocks"].append(bloco(f"selo-{i}", i + 1, len(pag["blocks"]), texto, "unknown", bbox=[20.0, 120.0, 35.0, 300.0], direction=270))
+        pag["blocks"].append(bloco(f"selo-{i}-{texto}", i + 1, len(pag["blocks"]), texto, "unknown", bbox=[20.0, 120.0, 35.0, 300.0], direction=270))
     return d
 
 

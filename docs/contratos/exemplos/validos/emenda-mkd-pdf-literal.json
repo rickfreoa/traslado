@@ -144,7 +144,7 @@
      "direction": 90
     },
     {
-     "id": "b-095d1920ea9ba7c9d1206dc0dd4b6096",
+     "id": "b-1ff4ca1b56dfc1b5d73a040709dffe7b",
      "page": 1,
      "ordinal": 3,
      "bbox": [
@@ -155,6 +155,24 @@
      ],
      "coord_system": "pdf_points_top_left",
      "text": "Selo #",
+     "role": "unknown",
+     "level": null,
+     "engine": "classic",
+     "warnings": [],
+     "direction": 270
+    },
+    {
+     "id": "b-09b02f45e4b6c238d19857d3ef2629a2",
+     "page": 1,
+     "ordinal": 4,
+     "bbox": [
+      20.0,
+      120.0,
+      35.0,
+      300.0
+     ],
+     "coord_system": "pdf_points_top_left",
+     "text": "Selo 1²2",
      "role": "unknown",
      "level": null,
      "engine": "classic",
@@ -352,7 +370,7 @@
      "direction": 90
     },
     {
-     "id": "b-d9dad0b202118619cc09b77dfe174b5d",
+     "id": "b-acebe722df53d049ade2e32bb7c567bc",
      "page": 2,
      "ordinal": 5,
      "bbox": [
@@ -363,6 +381,24 @@
      ],
      "coord_system": "pdf_points_top_left",
      "text": "Selo 123",
+     "role": "unknown",
+     "level": null,
+     "engine": "classic",
+     "warnings": [],
+     "direction": 270
+    },
+    {
+     "id": "b-25f7ea417d48c0eef2a20cf4d51d11c1",
+     "page": 2,
+     "ordinal": 6,
+     "bbox": [
+      20.0,
+      120.0,
+      35.0,
+      300.0
+     ],
+     "coord_system": "pdf_points_top_left",
+     "text": "Selo 1³2",
      "role": "unknown",
      "level": null,
      "engine": "classic",
