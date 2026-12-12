@@ -263,11 +263,12 @@ def emenda_mkd_pdf(base: dict) -> dict:
     girado na margem, repetido nas duas páginas com o número da página, como mobiliário (K5)."""
     d = copy.deepcopy(base)
     p1, p2 = d["pages"]
-    p1["quality_signals"]["text"] = {"common_word_ratio": 0.31, "private_use_ratio": 0.01, "control_ratio": 0.0, "shifted_alphabet": None}
+    p1["quality_signals"]["text"] = {"common_word_ratio": 0.31, "private_use_ratio": 0.01, "control_ratio": 0.0, "shifted_alphabet": None,
+                                     "word_count": 120, "nonspace_chars": 640}
     p1["quality_signals"]["encoding_mismatch"] = {"mac_roman_for": 0, "mac_roman_against": 3, "utf8_as_1252": 0, "detached_diacritics": 0}
     p1["warnings"] = ["private_use_glyphs"]
     p2["quality_signals"]["text"] = {"common_word_ratio": 0.0, "private_use_ratio": 0.0, "control_ratio": 0.0,
-                                     "shifted_alphabet": {"k": 29, "ratio_after": 0.27}}
+                                     "shifted_alphabet": {"k": 29, "ratio_after": 0.27}, "word_count": 64, "nonspace_chars": 352}
     p2["warnings"] = ["native_text_illegible_suspect"]
     for pag, n, rotulo in ((p1, 1, 9), (p2, 2, 10)):
         pag["blocks"].append(bloco(f"carimbo-{n}", n, len(pag["blocks"]), f"Documento assinado eletronicamente, pg. {rotulo}", "furniture",
@@ -289,6 +290,13 @@ def emenda_mkd_pdf_literal(pdf: dict) -> dict:
     for i, texto in ((0, "Selo #"), (1, "Selo 123"), (0, "Selo 1²2"), (1, "Selo 1³2")):
         pag = d["pages"][i]
         pag["blocks"].append(bloco(f"selo-{i}-{texto}", i + 1, len(pag["blocks"]), texto, "unknown", bbox=[20.0, 120.0, 35.0, 300.0], direction=270))
+    return d
+
+
+def emenda_mkd_pdf_pua_curta(pdf: dict) -> dict:
+    """Válido (pré-registro §14.8): página com PUA acima de 0,30 e menos de 100 caracteres não brancos não exige aviso."""
+    d = copy.deepcopy(pdf)
+    d["pages"][0]["quality_signals"]["text"].update(private_use_ratio=0.5, nonspace_chars=40, word_count=8)
     return d
 
 
@@ -340,6 +348,9 @@ def invalidos_emenda_mkd(pdf: dict, txt: dict, img: dict) -> dict[str, tuple[str
     caso("mkd-orientacao-exif-6-nao-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].__setitem__("applied", False))
     caso("mkd-deslocamento-com-razao-original-alta", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"].__setitem__("common_word_ratio", 0.31))
     caso("mkd-deslocamento-com-razao-deslocada-baixa", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("ratio_after", 0.01))
+    caso("mkd-deslocamento-com-poucas-palavras", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"].__setitem__("word_count", 24))
+    caso("mkd-pua-no-piso-sem-aviso", "aviso_ilegivel_ausente", pdf, lambda d: qs(d)["text"].update(private_use_ratio=0.3, nonspace_chars=100))
+    caso("mkd-text-sem-contagem", "schema", pdf, lambda d: qs(d)["text"].pop("nonspace_chars"))
     caso("mkd-girado-repetido-como-unknown", "bloco_girado_repetido_fora_de_mobiliario", pdf, lambda d: d["pages"][1]["blocks"][-1].__setitem__("role", "unknown"))
     caso("mkd-orientacao-exif-6-real-nao-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].update(exif=6.0, applied=False))
     caso("mkd-orientacao-exif-1-real-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].update(exif=1.0, applied=True))
@@ -367,6 +378,7 @@ def main() -> int:
         escrever(RAIZ / "validos" / f"{nome}.json", d)
     escrever(RAIZ / "validos" / "emenda-mkd-pdf-rotas.json", emenda_mkd_pdf_rotas(mkd[0]))
     escrever(RAIZ / "validos" / "emenda-mkd-pdf-literal.json", emenda_mkd_pdf_literal(mkd[0]))
+    escrever(RAIZ / "validos" / "emenda-mkd-pdf-pua-curta.json", emenda_mkd_pdf_pua_curta(mkd[0]))
     esperado = {}
     for nome, (codigo, d) in {**invalidos(base), **invalidos_sem_geometria(sg), **invalidos_emenda_mkd(*mkd)}.items():
         escrever(RAIZ / "invalidos" / f"{nome}.json", d)

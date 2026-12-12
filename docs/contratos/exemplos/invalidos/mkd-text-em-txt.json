@@ -65,7 +65,9 @@
      "common_word_ratio": 0.31,
      "private_use_ratio": 0.01,
      "control_ratio": 0.0,
-     "shifted_alphabet": null
+     "shifted_alphabet": null,
+     "word_count": 120,
+     "nonspace_chars": 640
     }
    },
    "warnings": [

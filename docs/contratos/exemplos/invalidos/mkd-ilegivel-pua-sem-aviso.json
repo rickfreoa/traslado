@@ -149,7 +149,9 @@
      "common_word_ratio": 0.31,
      "private_use_ratio": 0.3,
      "control_ratio": 0.0,
-     "shifted_alphabet": null
+     "shifted_alphabet": null,
+     "word_count": 120,
+     "nonspace_chars": 640
     },
     "encoding_mismatch": {
      "mac_roman_for": 0,
@@ -342,7 +344,9 @@
      "shifted_alphabet": {
       "k": 29,
       "ratio_after": 0.27
-     }
+     },
+     "word_count": 64,
+     "nonspace_chars": 352
     }
    },
    "warnings": [
