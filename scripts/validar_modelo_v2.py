@@ -210,7 +210,7 @@ def invariantes(doc: dict) -> list[tuple[str, str]]:
 
 
 def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
-    """Invariantes do adendo de 10/12/2026 (emenda mkd, pré-registro §14 e especificação operacional do §14.7).
+    """Invariantes do adendo de 10/12/2026 (emenda mkd, pré-registro §14, especificação operacional do §14.7 e §14.8).
 
     Avisos exigidos na própria página. `text` e `encoding_mismatch` em qualquer página de PDF (o nativo é sempre retido,
     qualquer que seja a rota); `encoding_mismatch` também em fonte de texto (C36); `source_encoding` só em fonte de
@@ -229,9 +229,10 @@ def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
             erros.append(("image_orientation_incoerente", idx))
         tx = qs.get("text")
         desl = tx.get("shifted_alphabet") if tx else None
-        if tx and (desl is not None or tx["private_use_ratio"] >= 0.30) and "native_text_illegible_suspect" not in avisos:
+        pua_marca = bool(tx) and tx["private_use_ratio"] >= 0.30 and tx["nonspace_chars"] >= 100
+        if tx and (desl is not None or pua_marca) and "native_text_illegible_suspect" not in avisos:
             erros.append(("aviso_ilegivel_ausente", idx))
-        if desl is not None and not (tx["common_word_ratio"] < 0.02 and desl["ratio_after"] >= 0.10):
+        if desl is not None and not (tx["common_word_ratio"] < 0.02 and desl["ratio_after"] >= 0.10 and tx["word_count"] >= 25):
             erros.append(("deslocamento_incoerente", idx))
         if ((enc and not texto_fonte) or (tx and not pdf) or ("encoding_mismatch" in qs and not (pdf or texto_fonte))
                 or (ori and not imagem)):
