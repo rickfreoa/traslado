@@ -65,6 +65,8 @@
  "mkd-deslocamento-com-razao-original-alta.json": "deslocamento_incoerente",
  "mkd-deslocamento-com-razao-deslocada-baixa.json": "deslocamento_incoerente",
  "mkd-girado-repetido-como-unknown.json": "bloco_girado_repetido_fora_de_mobiliario",
+ "mkd-orientacao-exif-6-real-nao-aplicada.json": "image_orientation_incoerente",
+ "mkd-orientacao-exif-1-real-aplicada.json": "image_orientation_incoerente",
  "mkd-encoding-mismatch-em-imagem.json": "sinal_em_pagina_de_tipo_errado",
  "mkd-deslocamento-k-zero.json": "schema",
  "mkd-direction-360.json": "schema",

@@ -283,6 +283,15 @@ def emenda_mkd_pdf_rotas(pdf: dict) -> dict:
     return d
 
 
+def emenda_mkd_pdf_literal(pdf: dict) -> dict:
+    """Válido: texto girado com "#" literal numa página e número na outra não é repetição (marcador de dígitos sem colisão)."""
+    d = copy.deepcopy(pdf)
+    for i, texto in ((0, "Selo #"), (1, "Selo 123")):
+        pag = d["pages"][i]
+        pag["blocks"].append(bloco(f"selo-{i}", i + 1, len(pag["blocks"]), texto, "unknown", bbox=[20.0, 120.0, 35.0, 300.0], direction=270))
+    return d
+
+
 def emenda_mkd_txt(sg: dict) -> dict:
     """Válido da emenda mkd em fonte de texto: recuo a Windows-1252 com aviso (K2) e contador de UTF-8 lido como 1252 (K6)."""
     d = copy.deepcopy(sg)
@@ -332,6 +341,8 @@ def invalidos_emenda_mkd(pdf: dict, txt: dict, img: dict) -> dict[str, tuple[str
     caso("mkd-deslocamento-com-razao-original-alta", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"].__setitem__("common_word_ratio", 0.31))
     caso("mkd-deslocamento-com-razao-deslocada-baixa", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("ratio_after", 0.01))
     caso("mkd-girado-repetido-como-unknown", "bloco_girado_repetido_fora_de_mobiliario", pdf, lambda d: d["pages"][1]["blocks"][-1].__setitem__("role", "unknown"))
+    caso("mkd-orientacao-exif-6-real-nao-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].update(exif=6.0, applied=False))
+    caso("mkd-orientacao-exif-1-real-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].update(exif=1.0, applied=True))
     caso("mkd-encoding-mismatch-em-imagem", "sinal_em_pagina_de_tipo_errado", img, lambda d: qs(d).__setitem__("encoding_mismatch", copy.deepcopy(qs(txt)["encoding_mismatch"])))
     caso("mkd-deslocamento-k-zero", "schema", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("k", 0))
     caso("mkd-direction-360", "schema", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("direction", 360))
@@ -355,6 +366,7 @@ def main() -> int:
     for nome, d in zip(("emenda-mkd-pdf", "emenda-mkd-txt", "emenda-mkd-imagem"), mkd):
         escrever(RAIZ / "validos" / f"{nome}.json", d)
     escrever(RAIZ / "validos" / "emenda-mkd-pdf-rotas.json", emenda_mkd_pdf_rotas(mkd[0]))
+    escrever(RAIZ / "validos" / "emenda-mkd-pdf-literal.json", emenda_mkd_pdf_literal(mkd[0]))
     esperado = {}
     for nome, (codigo, d) in {**invalidos(base), **invalidos_sem_geometria(sg), **invalidos_emenda_mkd(*mkd)}.items():
         escrever(RAIZ / "invalidos" / f"{nome}.json", d)
