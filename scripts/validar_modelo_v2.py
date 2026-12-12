@@ -218,14 +218,14 @@ def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
     erros: list[tuple[str, str]] = []
     sufixo = Path(doc.get("source_name", "")).suffix.lower()
     texto_fonte, pdf, imagem = sufixo in FONTES_DE_TEXTO, sufixo == ".pdf", sufixo in FONTES_DE_IMAGEM
-    girados: dict[str, list[tuple[int, dict]]] = {}
+    girados: dict[tuple, list[tuple[int, dict]]] = {}
     for page in doc.get("pages", []):
         idx, qs, avisos = str(page.get("index")), page.get("quality_signals", {}), page.get("warnings", [])
         enc = qs.get("source_encoding")
         if enc and enc["method"] == "fallback" and (enc["name"] != "windows-1252" or "source_encoding_inferred" not in avisos):
             erros.append(("source_encoding_fallback_incoerente", idx))
         ori = qs.get("image_orientation")
-        if ori and ori["applied"] != (isinstance(ori["exif"], int) and 2 <= ori["exif"] <= 8):
+        if ori and ori["applied"] != (ori["exif"] is not None and 2 <= ori["exif"] <= 8):
             erros.append(("image_orientation_incoerente", idx))
         tx = qs.get("text")
         desl = tx.get("shifted_alphabet") if tx else None
@@ -238,7 +238,8 @@ def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
             erros.append(("sinal_em_pagina_de_tipo_errado", idx))
         for b in page.get("blocks", []):
             if b.get("direction", 0) != 0 and b["text"].strip():
-                girados.setdefault(re.sub(r"\d+", "#", " ".join(b["text"].split())), []).append((page.get("index"), b))
+                chave = tuple(None if p.isdigit() else p for p in re.split(r"(\d+)", " ".join(b["text"].split())))
+                girados.setdefault(chave, []).append((page.get("index"), b))
     for ocorrencias in girados.values():
         if len({p for p, _ in ocorrencias}) >= 2:
             for _, b in ocorrencias:
