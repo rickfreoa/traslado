@@ -12,7 +12,6 @@ import re
 import subprocess
 import sys
 import threading
-import tomllib
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, scrolledtext, ttk
 
@@ -22,11 +21,9 @@ from .model import Options
 from .runner import discover, execute
 from .runtime import default_language, default_output_path
 from .review import warning_label
+from .uicore import STATUS, IMAGE_SUFFIXES, capability_text, read_configuration as _read_configuration, read_preview_bytes
 
 
-STATUS = {"complete": "Concluído", "partial": "Parcial — revisar avisos", "failed": "Falhou",
-          "cancelled": "Cancelado", "timeout": "Tempo esgotado"}
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 APP_TITLE = "Traslado"
 ACCENT, ACCENT_DARK = "#A70F1B", "#7E0B14"
 BG, CARD, TEXT, MUTED, BORDER = "#F4F4F4", "#FFFFFF", "#1F1F1F", "#666666", "#D9D9D9"
@@ -35,37 +32,6 @@ SUPPORTED_FILETYPES = [
     ("Word", "*.docx"), ("PDF", "*.pdf"), ("Excel", "*.xlsx *.csv *.tsv"),
     ("PowerPoint", "*.pptx"), ("Texto e dados", "*.txt *.md *.json *.xml *.html *.htm"),
     ("Imagens", "*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"), ("Todos os arquivos", "*.*")]
-
-
-def _read_configuration(path: str) -> dict:
-    path=path.strip().strip('"')
-    if Path(path).suffix.lower() in {".yaml", ".yml"}:
-        raise ValueError("A configuração v6 usa TOML. O YAML da v5.5 não é compatível.")
-    with Path(path).expanduser().open("rb") as reader:
-        payload = reader.read(64 * 1024 + 1)
-    if len(payload) > 64 * 1024:
-        raise ValueError("Configuração excede o limite de 64 KB")
-    data = tomllib.loads(payload.decode("utf-8"))
-    if set(data) != {"conversion"} or not isinstance(data["conversion"], dict):
-        raise ValueError("Use somente a seção [conversion] na configuração TOML")
-    Options(**data["conversion"])
-    return data["conversion"]
-
-
-def capability_text(report: dict, language: str) -> str:
-    capabilities = report.get("capabilities", {})
-    names = {"fitz": "PDF", "PIL": "Imagens", "docx": "DOCX", "openpyxl": "XLSX", "pptx": "PPTX"}
-    labels = [f'{label}: {"disponível" if capabilities.get(module, {}).get("available") else "instale Full"}'
-              for module, label in names.items()]
-    parts = [" · ".join(labels)]
-    available = report.get("languages", [])
-    missing = sorted(set(language.split("+")) - set(available))
-    parts.append("OCR: " + ("Tesseract encontrado" if report.get("tesseract") else "Tesseract não encontrado"))
-    parts.append("Idiomas OCR instalados: " + (", ".join(available) or "nenhum verificado"))
-    if missing:
-        parts.append("Idiomas solicitados ausentes: " + ", ".join(missing))
-    parts.extend(report.get("warnings", []))
-    return "\n".join(parts)
 
 
 class App:
@@ -643,15 +609,13 @@ class App:
     @staticmethod
     def _read_preview(output: str) -> str:
         try:
-            with (Path(output) / "document.md").open("rb") as reader:
-                payload = reader.read(128 * 1024 + 1)
-            text = payload[:128 * 1024].decode("utf-8", errors="replace")
+            text, truncated = read_preview_bytes(output)
             # Sequência longa sem espaço paralisa o layout do Tk Text com quebra por palavra (no macOS, minutos):
             # só na prévia, sequências acima de 200 caracteres ganham quebra de linha visual; o texto não muda.
             bloco = 200
             text = re.sub(r"\S{%d,}" % (bloco + 1),
                           lambda m: "\n".join(m.group(0)[i:i + bloco] for i in range(0, len(m.group(0)), bloco)), text)
-            if len(payload) > 128 * 1024:
+            if truncated:
                 text += "\n\n[Prévia truncada; consulte document.md.]"
             return text
         except OSError:
