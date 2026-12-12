@@ -269,9 +269,17 @@ def emenda_mkd_pdf(base: dict) -> dict:
     p2["quality_signals"]["text"] = {"common_word_ratio": 0.0, "private_use_ratio": 0.0, "control_ratio": 0.0,
                                      "shifted_alphabet": {"k": 29, "ratio_after": 0.27}}
     p2["warnings"] = ["native_text_illegible_suspect"]
-    for pag, n in ((p1, 1), (p2, 2)):
-        pag["blocks"].append(bloco(f"carimbo-{n}", n, len(pag["blocks"]), f"Documento assinado eletronicamente, pg. {n}", "furniture",
+    for pag, n, rotulo in ((p1, 1, 9), (p2, 2, 10)):
+        pag["blocks"].append(bloco(f"carimbo-{n}", n, len(pag["blocks"]), f"Documento assinado eletronicamente, pg. {rotulo}", "furniture",
                                    bbox=[560.0, 120.0, 575.0, 700.0], direction=90))
+    return d
+
+
+def emenda_mkd_pdf_rotas(pdf: dict) -> dict:
+    """Válido: sinais de K4 em página native+region_ocr e em página roteada a OCR com o nativo retido (§14.7, item 4)."""
+    d = copy.deepcopy(pdf)
+    d["pages"][0]["route"] = "native+region_ocr"
+    d["pages"][1]["route"] = "ocr"
     return d
 
 
@@ -315,10 +323,15 @@ def invalidos_emenda_mkd(pdf: dict, txt: dict, img: dict) -> dict[str, tuple[str
     caso("mkd-orientacao-aplicada-exif-1", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].__setitem__("exif", 1))
     caso("mkd-ilegivel-deslocado-sem-aviso", "aviso_ilegivel_ausente", pdf, lambda d: d["pages"][1].__setitem__("warnings", []))
     caso("mkd-ilegivel-pua-sem-aviso", "aviso_ilegivel_ausente", pdf, lambda d: qs(d)["text"].__setitem__("private_use_ratio", 0.3))
-    caso("mkd-girado-repetido-como-corpo", "bloco_girado_repetido_como_corpo", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("role", "body"))
+    caso("mkd-girado-repetido-como-corpo", "bloco_girado_repetido_fora_de_mobiliario", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("role", "body"))
     caso("mkd-source-encoding-em-pdf", "sinal_em_pagina_de_tipo_errado", pdf, lambda d: qs(d).__setitem__("source_encoding", {"name": "utf-8", "method": "utf8_valid"}))
     caso("mkd-text-em-txt", "sinal_em_pagina_de_tipo_errado", txt, lambda d: qs(d).__setitem__("text", copy.deepcopy(qs(pdf)["text"])))
-    caso("mkd-text-em-pagina-ocr", "sinal_em_pagina_de_tipo_errado", pdf, lambda d: d["pages"][1].__setitem__("route", "ocr"))
+    caso("mkd-text-em-imagem", "sinal_em_pagina_de_tipo_errado", img, lambda d: qs(d).__setitem__("text", copy.deepcopy(qs(pdf)["text"])))
+    caso("mkd-orientacao-em-pdf", "sinal_em_pagina_de_tipo_errado", pdf, lambda d: qs(d).__setitem__("image_orientation", {"exif": None, "applied": False}))
+    caso("mkd-orientacao-exif-6-nao-aplicada", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].__setitem__("applied", False))
+    caso("mkd-deslocamento-com-razao-original-alta", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"].__setitem__("common_word_ratio", 0.31))
+    caso("mkd-deslocamento-com-razao-deslocada-baixa", "deslocamento_incoerente", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("ratio_after", 0.01))
+    caso("mkd-girado-repetido-como-unknown", "bloco_girado_repetido_fora_de_mobiliario", pdf, lambda d: d["pages"][1]["blocks"][-1].__setitem__("role", "unknown"))
     caso("mkd-encoding-mismatch-em-imagem", "sinal_em_pagina_de_tipo_errado", img, lambda d: qs(d).__setitem__("encoding_mismatch", copy.deepcopy(qs(txt)["encoding_mismatch"])))
     caso("mkd-deslocamento-k-zero", "schema", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("k", 0))
     caso("mkd-direction-360", "schema", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("direction", 360))
@@ -341,6 +354,7 @@ def main() -> int:
     mkd = (emenda_mkd_pdf(base), emenda_mkd_txt(sg), emenda_mkd_imagem(sg))
     for nome, d in zip(("emenda-mkd-pdf", "emenda-mkd-txt", "emenda-mkd-imagem"), mkd):
         escrever(RAIZ / "validos" / f"{nome}.json", d)
+    escrever(RAIZ / "validos" / "emenda-mkd-pdf-rotas.json", emenda_mkd_pdf_rotas(mkd[0]))
     esperado = {}
     for nome, (codigo, d) in {**invalidos(base), **invalidos_sem_geometria(sg), **invalidos_emenda_mkd(*mkd)}.items():
         escrever(RAIZ / "invalidos" / f"{nome}.json", d)
