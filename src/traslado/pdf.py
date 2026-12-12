@@ -59,6 +59,17 @@ def reading_order(blocks: list[Block], width: float) -> tuple[list[Block], bool]
     return [blocks[i] for i in out], True
 
 
+def _geometry(page: Any) -> dict[str, Any] | None:
+    """Displayed page size in points and rotation, for the v2 model; None if MuPDF does not report it."""
+    try:
+        width, height, rotation = float(page.rect.width), float(page.rect.height), int(page.rotation) % 360
+    except Exception:
+        return None
+    if not (width > 0 and height > 0) or rotation not in (0, 90, 180, 270):
+        return None
+    return {"width": width, "height": height, "rotation": rotation}
+
+
 def render_page(page: Any, path: Path, options: Options, clip: Any = None, *, admit=None) -> None:
     import fitz
     rect = clip or page.rect
@@ -352,6 +363,7 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                          (metrics["suspect"] or not native.strip() or (coverage > .65 and metrics["chars"] < 160)
                           or metrics.get("scan_stamp", False)))
             page = Page(index, "blank" if blank else "native", metrics=metrics, native_text=native)
+            page.geometry = _geometry(source)
             # Appearance text may enter native extraction, but field identity/value
             # relationships and annotation text are not covered by that contract.
             if any(True for _ in (source.widgets() or ())):

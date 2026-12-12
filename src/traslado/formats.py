@@ -471,6 +471,7 @@ def _extract_image(path: Path, workspace: Path, options: Options, document: Docu
             target = assets / f"image-{index+1}.png"
             source.convert("RGB").save(target, "PNG")
             page = Page(index+1, "image" if options.mode == "native" else "ocr")
+            page.geometry = {"width": float(source.width), "height": float(source.height), "rotation": 0}
             document.pages.append(page)
             if options.images:
                 page.blocks.append(Block("image", asset=f"assets/{target.name}", engine="pillow"))

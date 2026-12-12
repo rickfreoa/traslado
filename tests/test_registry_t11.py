@@ -182,6 +182,13 @@ assert not {'fitz', 'PIL', 'docx', 'openpyxl', 'pptx'} & set(sys.modules)
                     return None
                 return self.generic_visit(node)
 
+            def visit_Assign(self, node):
+                # E2 (3.0.0): internal page geometry for the v2 model, outside document.json v1.
+                if (len(node.targets) == 1 and isinstance(node.targets[0], ast.Attribute)
+                        and node.targets[0].attr == 'geometry'):
+                    return None
+                return self.generic_visit(node)
+
             def visit_Call(self, node):
                 self.generic_visit(node)
                 if isinstance(node.func, ast.Name) and node.func.id == '_check_ooxml':

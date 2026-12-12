@@ -83,6 +83,8 @@ class Block:
 
 @dataclass
 class Page:
+    # Optional instance attribute `geometry` ({"width", "height", "rotation"}, displayed size in points) feeds the
+    # v2 model only. It is deliberately not a dataclass field: document.json v1 and asdict() stay unchanged.
     number: int
     route: str
     blocks: list[Block] = field(default_factory=list)
