@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Ricardo Peres Freoa
-"""Valida document.json v2 contra o contrato (estrutura) e as invariantes da emenda D2 (09/11/2026).
+"""Valida document.json v2 contra o contrato (estrutura) e as invariantes da emenda D2 (09/11/2026) e da emenda mkd (10/12/2026).
 
 Uso: validar_modelo_v2.py ARQ.json [...] ; sai 0 se todos válidos, 1 se algum inválido.
 Estrutura exige `jsonschema` (job do CI de contratos); sem ele, só as invariantes rodam e o relatório o declara.
@@ -9,11 +9,13 @@ Cada erro sai como "<arquivo>: <código>: <detalhe>". Os códigos são estáveis
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "contratos" / "modelo-v2.schema.json"
 LITERAIS = {"literal", "line_join", "soft_hyphen_join"}
+FONTES_DE_TEXTO = {".txt", ".md", ".csv", ".tsv", ".html", ".htm", ".json", ".xml"}
 
 
 def estrutura(doc: dict) -> list[tuple[str, str]] | None:
@@ -202,6 +204,40 @@ def invariantes(doc: dict) -> list[tuple[str, str]]:
                 erros.append(("secao_com_referencia_invalida", sec["id"]))
             secoes(sec["children"])
     secoes(doc.get("sections", []))
+    erros.extend(_invariantes_emenda_mkd(doc))
+    return erros
+
+
+def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
+    """Invariantes do adendo de 10/12/2026 (emenda mkd, pré-registro §14). Avisos exigidos na própria página.
+
+    `encoding_mismatch` admite-se em PDF nativo e em fonte de texto: o C36 do §14.2 exige os contadores num TXT UTF-8."""
+    erros: list[tuple[str, str]] = []
+    sufixo = Path(doc.get("source_name", "")).suffix.lower()
+    texto_fonte, pdf = sufixo in FONTES_DE_TEXTO, sufixo == ".pdf"
+    girados: dict[str, list[tuple[int, dict]]] = {}
+    for page in doc.get("pages", []):
+        idx, qs, avisos = str(page.get("index")), page.get("quality_signals", {}), page.get("warnings", [])
+        pdf_nativo = pdf and page.get("route") == "native"
+        enc = qs.get("source_encoding")
+        if enc and enc["method"] == "fallback" and (enc["name"] != "windows-1252" or "source_encoding_inferred" not in avisos):
+            erros.append(("source_encoding_fallback_incoerente", idx))
+        ori = qs.get("image_orientation")
+        if ori and ori["applied"] and ori["exif"] in (None, 1):
+            erros.append(("image_orientation_incoerente", idx))
+        tx = qs.get("text")
+        if tx and (tx["shifted_alphabet"] is not None or tx["private_use_ratio"] >= 0.30) and "native_text_illegible_suspect" not in avisos:
+            erros.append(("aviso_ilegivel_ausente", idx))
+        if (enc and not texto_fonte) or (tx and not pdf_nativo) or ("encoding_mismatch" in qs and not (pdf_nativo or texto_fonte)):
+            erros.append(("sinal_em_pagina_de_tipo_errado", idx))
+        for b in page.get("blocks", []):
+            if b.get("direction", 0) != 0 and b["text"].strip():
+                girados.setdefault(re.sub(r"\d", "0", " ".join(b["text"].split())), []).append((page.get("index"), b))
+    for ocorrencias in girados.values():
+        if len({p for p, _ in ocorrencias}) >= 2:
+            for _, b in ocorrencias:
+                if b["role"] == "body":
+                    erros.append(("bloco_girado_repetido_como_corpo", b["id"]))
     return erros
 
 
