@@ -210,6 +210,18 @@ class ModeloV2E2(unittest.TestCase):
                     saida.append(" ")
             saida = "".join(saida) + ("x" if rnd.random() < 0.1 else "")
             self.assertEqual(model_v2._alinhar(fonte, saida), guloso(fonte, saida), (fonte, saida))
+        # Fronteiras determinísticas (revisão E2 t3): prefixos de 1, 2^k - 1, 2^k, 2^k + 1 e igual ao limite;
+        # todos os brancos Unicode; divergência interna; fonte e saída vazias.
+        brancos = "".join(chr(c) for c in range(0x110000) if chr(c).isspace())
+        casos = [("", ""), ("", " "), ("a", ""), ("\u00ad", ""), ("ab", "ax"), ("a" * 70 + "b", "a" * 70 + "c")]
+        for n in (1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33, 1023, 1024, 1025, 65536):
+            t = "".join(chr(97 + (i * 7) % 26) for i in range(n))
+            casos += [(t, t), (t + "\n" + t, t + " " + t), (t + "\u00ad\n" + t, t + t), (t + "z", t), (t, t + "z"),
+                      (t + "q" + t, t + "r" + t)]
+        for b in brancos:
+            casos += [("x" + b + "y", "x y"), ("x" + b + "y", "xy"), ("x" + b, "x")]
+        for fonte, saida in casos:
+            self.assertEqual(model_v2._alinhar(fonte, saida), guloso(fonte, saida), (len(fonte), len(saida)))
 
     def test_projecao_usa_as_opcoes_do_v2(self):
         from traslado.model import Block, Page
