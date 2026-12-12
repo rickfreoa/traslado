@@ -183,9 +183,10 @@ assert not {'fitz', 'PIL', 'docx', 'openpyxl', 'pptx'} & set(sys.modules)
                 return self.generic_visit(node)
 
             def visit_Assign(self, node):
-                # E2 (3.0.0): internal page geometry for the v2 model, outside document.json v1.
-                if (len(node.targets) == 1 and isinstance(node.targets[0], ast.Attribute)
-                        and node.targets[0].attr == 'geometry'):
+                # E2 (3.0.0): internal page geometry for the v2 model, outside document.json v1. Only this exact
+                # statement is ignored; any other assignment (or side effect in its expression) still fails.
+                if ast.unparse(node) == ("page.geometry = {'width': float(source.width), "
+                                         "'height': float(source.height), 'rotation': 0}"):
                     return None
                 return self.generic_visit(node)
 

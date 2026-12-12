@@ -97,7 +97,6 @@ class ModeloV2E2(unittest.TestCase):
             estrutura = self.V.estrutura(v2)
             if estrutura is not None:
                 self.assertEqual(estrutura, [])
-            self.assertNotIn("render_map_incompleto", v2["warnings"])
 
     def test_projecao_schema1_reproduz_o_classic(self):
         for fonte, doc, rend in self._cada():
@@ -138,6 +137,53 @@ class ModeloV2E2(unittest.TestCase):
         v2 = model_v2.para_v2(doc, layout(doc))
         self.assertEqual((v2["pages"][0]["width"], v2["pages"][0]["height"]), (595.0, 842.0))
         self.assertTrue(all("geometry" not in p for p in doc.to_dict()["pages"]))
+
+    def test_render_map_cobre_todo_o_texto_observado(self):
+        """Todo caractere não branco de bloco de texto renderizado está num intervalo do render_map (revisão E2 t1)."""
+        for fonte, doc, rend in self._cada():
+            v2 = model_v2.para_v2(doc, rend)
+            renderizados = {r["block_id"] for r in v2["render_map"]}
+            ids = {(p["index"], b["ordinal"] + 1): b for p in v2["pages"] for b in p["blocks"]}
+            for ref in rend.refs:
+                b = ids[(ref["page"], ref["block"])]
+                self.assertIn(b["id"], renderizados)
+            for b in (b for p in v2["pages"] for b in p["blocks"] if b["id"] in renderizados and b["role"] not in ("table", "figure")):
+                cobertos = set()
+                for r in (r for r in v2["render_map"] if r["block_id"] == b["id"]):
+                    cobertos |= set(range(r["source_start"], r["source_end"]))
+                faltam = [i for i, c in enumerate(b["text"]) if i not in cobertos and not (c.isspace() or c == "\u00ad")]
+                self.assertEqual(faltam, [])
+
+    def test_brancos_unicode_removidos_pelo_render_ficam_no_render_map(self):
+        from traslado.model import Block, Page
+        for texto in ("observado\u00a0", "\u2003recuo e fim\u00a0\u00a0", "a\u00a0b"):
+            with self.subTest(texto=repr(texto)):
+                doc = Document("n.txt", "0" * 64, pages=[Page(1, "native", [Block("text", texto, engine="txt")])])
+                rend = layout(doc)
+                v2 = model_v2.para_v2(doc, rend)
+                self.assertTrue(v2["render_map"])
+                proj = model_v2.para_documento_v1(v2, doc)
+                self.assertEqual(layout(proj).markdown, rend.markdown)
+
+    def test_renderizacao_inexplicavel_e_erro_de_integridade(self):
+        from traslado.model import Block, Page
+        from traslado.render import MarkdownLayout
+        doc = Document("x.txt", "0" * 64, pages=[Page(1, "native", [Block("text", "abc", engine="txt")])])
+        rend = layout(doc)
+        falso = MarkdownLayout(rend.markdown.replace("abc", "abd"), rend.refs, rend.atomic, rend.review_notice)
+        with self.assertRaises(model_v2.ProjecaoDivergente) as ctx:
+            model_v2.para_v2(doc, falso)
+        self.assertEqual(ctx.exception.code, "internal")
+
+    def test_projecao_usa_as_opcoes_do_v2(self):
+        from traslado.model import Block, Page
+        doc = Document("t.csv", "0" * 64, pages=[Page(1, "native", [Block("table", rows=[["a", "b"]])])],
+                       options={"max_cells": 10, "tesseract": "C:/ocr/tesseract.exe"})
+        v2 = model_v2.para_v2(doc, layout(doc))
+        outro = Document("t.csv", "0" * 64, options={"max_cells": 1, "tesseract": "C:/ocr/tesseract.exe"})
+        proj = model_v2.para_documento_v1(v2, outro)
+        self.assertEqual(proj.options, {"max_cells": 10, "tesseract": "C:/ocr/tesseract.exe"})
+        self.assertEqual(layout(proj).markdown, layout(doc).markdown)
 
     @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente (pacote de release)")
     def test_hifen_discricionario_declarado_em_removed(self):

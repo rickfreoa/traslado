@@ -12,7 +12,7 @@ from .errors import ConversionError, classify, partial_error
 
 from .formats import extract
 from .model import Document, Options
-from .model_v2 import para_documento_v1, para_v2
+from .model_v2 import ProjecaoDivergente, para_documento_v1, para_v2
 from .render import layout
 from .review import review_text
 from .safety import is_link, sha256
@@ -84,7 +84,7 @@ def main() -> int:
         if (reprojected.markdown != rendered.markdown or reprojected.refs != rendered.refs
                 or reprojected.atomic != rendered.atomic or reprojected.review_notice != rendered.review_notice
                 or review_text(projected) != review_text(document)):
-            raise ConversionError("internal", "Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
+            raise ProjecaoDivergente("Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
         data = document.to_dict()
         data["fidelity"] = "unverified"
         data["presentation"] = {"markdown": "document.md", "layout": "document-layout.json",

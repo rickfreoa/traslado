@@ -5,7 +5,8 @@
 `para_v2` constrói o `document.json` v2 (contrato `docs/contratos/modelo-v2.schema.json`) a partir do `Document`
 do `classic` e do seu `MarkdownLayout`; `para_documento_v1` reconstrói, só do v2, o `Document` que o renderizador,
 os chunks e o resumo de avisos consomem. A identidade da projeção é verificada a cada conversão pelo worker
-(`projecao-schema1.md`, §4, item 3): divergência é erro de integridade.
+(`projecao-schema1.md`, §4, item 3): divergência, ou bloco renderizado que o render_map não explica, é erro de
+integridade (código `internal`).
 
 O v2 desta etapa é anotação mínima: blocos, papéis, geometria e `render_map`; seções, notas, relações e rótulos de
 página chegam nas etapas seguintes. O `document.json` v1 continua emitido do `Document` do próprio `classic`.
@@ -17,17 +18,24 @@ import json
 from dataclasses import replace
 from typing import Any
 
+from .errors import ConversionError
 from .model import Block, Document, Page
 from .render import MarkdownLayout
 
 NEUTRAS = ("tesseract", "tessdata")  # caminhos absolutos da máquina: fora de config.options
 OPERACIONAIS = ("job_timeout", "ocr_timeout", "ocr_workers", "advanced_timeout", "max_memory_mb", "overwrite")
-_REMOVIVEIS = frozenset(" \t\n\r\u00ad")
-AVISOS_SO_V2 = frozenset({"render_map_incompleto"})  # avisos que não se projetam em --schema 1
 
 
-class ProjecaoDivergente(ValueError):
-    """A projeção `--schema 1` a partir do v2 não reproduz a saída do `classic`."""
+class ProjecaoDivergente(ConversionError):
+    """Erro de integridade do v2 ou da projeção `--schema 1` (código `internal`)."""
+
+    def __init__(self, message: str):
+        super().__init__("internal", message)
+
+
+def _removivel(c: str) -> bool:
+    """O que a renderização do `classic` pode tirar da fonte: branco Unicode (str.strip) e hífen discricionário."""
+    return c.isspace() or c == "\u00ad"
 
 
 def _sha(dados: bytes) -> str:
@@ -73,13 +81,13 @@ def _alinhar(fonte: str, saida: str) -> list[tuple[int, int, int, int]] | None:
                 corridas.append([i, i + 1, j, j + 1])
             i += 1
             j += 1
-        elif i < len(fonte) and fonte[i] in _REMOVIVEIS:
+        elif i < len(fonte) and _removivel(fonte[i]):
             i += 1
         elif saida[j] == " ":
             j += 1
         else:
             return None
-    if any(c not in _REMOVIVEIS for c in fonte[i:]):
+    if not all(_removivel(c) for c in fonte[i:]):
         return None
     return [tuple(c) for c in corridas]  # type: ignore[misc]
 
@@ -111,7 +119,7 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
     options = getattr(document, "options", None) or {}
     opts = {k: v for k, v in options.items() if k not in NEUTRAS}
     cfg = config_sha256(options)
-    paginas, ids, avisos_v2 = [], {}, []
+    paginas, ids = [], {}
     for page in document.pages:
         geo = getattr(page, "geometry", None) or {}
         blocos = []
@@ -147,11 +155,10 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
         trecho = md[ref["char_start"]:ref["char_end"]]
         intervalos = _intervalos(bid, ref["char_start"], b["text"], trecho)
         if intervalos is None:
-            # Renderização não explicável por remoção de branco e hífen discricionário: o bloco fica fora do
-            # render_map, com aviso no v2; nunca um intervalo inventado. A medição da E2 conta esses casos.
-            avisos_v2.append("render_map_incompleto")
-        else:
-            rmap.extend(intervalos)
+            # Renderização não explicável por remoção de branco e hífen discricionário: nenhum intervalo inventado,
+            # nenhum bloco omitido do render_map; a conversão falha por integridade.
+            raise ProjecaoDivergente("render_map: renderização de bloco de texto não explicável pela fonte")
+        rmap.extend(intervalos)
     return {"schema_version": 2, "source_name": document.source_name, "source_sha256": document.source_sha256,
             "converter_version": getattr(document, "converter_version", ""), "status": document.status, "fidelity": "unverified",
             "duration_seconds": max(0.0, float(getattr(document, "duration_seconds", 0) or 0)),
@@ -160,7 +167,7 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
             "representation": {"markdown_file": "document.md", "markdown_sha256": _sha(md.encode("utf-8")),
                                "offset_unit": "unicode_code_points", "interval": "half_open"},
             "pages": paginas, "sections": [], "notes": [], "relations": [], "render_map": rmap,
-            "warnings": list(document.warnings) + sorted(set(avisos_v2))}
+            "warnings": list(document.warnings)}
 
 
 def _bloco_v1(b: dict[str, Any]) -> Block:
@@ -179,15 +186,16 @@ def _bloco_v1(b: dict[str, Any]) -> Block:
 def para_documento_v1(v2: dict[str, Any], original: Document) -> Document:
     """`Document` v1 reconstruído do v2, para render, chunks e avisos.
 
-    Do original só vêm campos que o v2 não modela e que nenhum desses consumidores lê como conteúdo
-    (opções neutralizadas, versão do submotor, duração exata); o conteúdo vem só do v2."""
+    Conteúdo e opções vêm do v2; do original só as opções neutralizadas fora de config.options (caminhos do OCR) e
+    campos que nenhum desses consumidores lê (submotor, duração exata)."""
     def metricas(p: dict[str, Any]) -> dict[str, Any]:
         im = p["quality_signals"].get("page_image")
         return {} if im is None else {"scan_page_image_in_source_pdf": im["in_source"],
                                       "scan_previews_exported": im["preview_exported"]}
-    avisos = [w for w in v2["warnings"] if w not in AVISOS_SO_V2]
+    options = {**v2["config"]["options"], **{k: original.options[k] for k in NEUTRAS if k in (original.options or {})}}
     pages = [Page(number=p["index"], route=p["route"],
                   blocks=[_bloco_v1(b) for b in sorted(p["blocks"], key=lambda x: x["ordinal"])],
                   warnings=list(p["warnings"]), metrics=metricas(p)) for p in v2["pages"]]
     return replace(original, source_name=v2["source_name"], source_sha256=v2["source_sha256"], pages=pages,
-                   warnings=avisos, status=v2["status"], converter_version=v2["converter_version"])
+                   warnings=list(v2["warnings"]), status=v2["status"], converter_version=v2["converter_version"],
+                   options=options)
