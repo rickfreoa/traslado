@@ -16,6 +16,7 @@ from pathlib import Path
 SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "contratos" / "modelo-v2.schema.json"
 LITERAIS = {"literal", "line_join", "soft_hyphen_join"}
 FONTES_DE_TEXTO = {".txt", ".md", ".csv", ".tsv", ".html", ".htm", ".json", ".xml"}
+FONTES_DE_IMAGEM = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
 
 
 def estrutura(doc: dict) -> list[tuple[str, str]] | None:
@@ -209,37 +210,41 @@ def invariantes(doc: dict) -> list[tuple[str, str]]:
 
 
 def _invariantes_emenda_mkd(doc: dict) -> list[tuple[str, str]]:
-    """Invariantes do adendo de 10/12/2026 (emenda mkd, pré-registro §14). Avisos exigidos na própria página.
+    """Invariantes do adendo de 10/12/2026 (emenda mkd, pré-registro §14 e especificação operacional do §14.7).
 
-    `encoding_mismatch` admite-se em PDF nativo e em fonte de texto: o C36 do §14.2 exige os contadores num TXT UTF-8."""
+    Avisos exigidos na própria página. `text` e `encoding_mismatch` em qualquer página de PDF (o nativo é sempre retido,
+    qualquer que seja a rota); `encoding_mismatch` também em fonte de texto (C36); `source_encoding` só em fonte de
+    texto; `image_orientation` só em fonte de imagem (§14.7, item 4)."""
     erros: list[tuple[str, str]] = []
     sufixo = Path(doc.get("source_name", "")).suffix.lower()
-    texto_fonte, pdf = sufixo in FONTES_DE_TEXTO, sufixo == ".pdf"
+    texto_fonte, pdf, imagem = sufixo in FONTES_DE_TEXTO, sufixo == ".pdf", sufixo in FONTES_DE_IMAGEM
     girados: dict[str, list[tuple[int, dict]]] = {}
     for page in doc.get("pages", []):
         idx, qs, avisos = str(page.get("index")), page.get("quality_signals", {}), page.get("warnings", [])
-        pdf_nativo = pdf and page.get("route") == "native"
         enc = qs.get("source_encoding")
         if enc and enc["method"] == "fallback" and (enc["name"] != "windows-1252" or "source_encoding_inferred" not in avisos):
             erros.append(("source_encoding_fallback_incoerente", idx))
         ori = qs.get("image_orientation")
-        if ori and ori["applied"] and ori["exif"] in (None, 1):
+        if ori and ori["applied"] != (isinstance(ori["exif"], int) and 2 <= ori["exif"] <= 8):
             erros.append(("image_orientation_incoerente", idx))
         tx = qs.get("text")
-        if tx and (tx["shifted_alphabet"] is not None or tx["private_use_ratio"] >= 0.30) and "native_text_illegible_suspect" not in avisos:
+        desl = tx.get("shifted_alphabet") if tx else None
+        if tx and (desl is not None or tx["private_use_ratio"] >= 0.30) and "native_text_illegible_suspect" not in avisos:
             erros.append(("aviso_ilegivel_ausente", idx))
-        if (enc and not texto_fonte) or (tx and not pdf_nativo) or ("encoding_mismatch" in qs and not (pdf_nativo or texto_fonte)):
+        if desl is not None and not (tx["common_word_ratio"] < 0.02 and desl["ratio_after"] >= 0.10):
+            erros.append(("deslocamento_incoerente", idx))
+        if ((enc and not texto_fonte) or (tx and not pdf) or ("encoding_mismatch" in qs and not (pdf or texto_fonte))
+                or (ori and not imagem)):
             erros.append(("sinal_em_pagina_de_tipo_errado", idx))
         for b in page.get("blocks", []):
             if b.get("direction", 0) != 0 and b["text"].strip():
-                girados.setdefault(re.sub(r"\d", "0", " ".join(b["text"].split())), []).append((page.get("index"), b))
+                girados.setdefault(re.sub(r"\d+", "#", " ".join(b["text"].split())), []).append((page.get("index"), b))
     for ocorrencias in girados.values():
         if len({p for p, _ in ocorrencias}) >= 2:
             for _, b in ocorrencias:
-                if b["role"] == "body":
-                    erros.append(("bloco_girado_repetido_como_corpo", b["id"]))
+                if b["role"] != "furniture":
+                    erros.append(("bloco_girado_repetido_fora_de_mobiliario", b["id"]))
     return erros
-
 
 def _escaneada(page: dict) -> bool:
     """Página escaneada para as regras da 3.0 (D-M4): rota de OCR ou página-imagem no original."""
