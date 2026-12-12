@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Traslado</title>
+<link rel="icon" href="/icone.png">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo">
+  <div class="marca">
+    <img src="/icone.png" alt="" width="28" height="28">
+    <h1>Traslado <span class="versao" id="versao"></span></h1>
+  </div>
+  <p class="subtitulo">Converta arquivos e pastas em Markdown rastreável. O método de cada página de PDF é escolhido automaticamente.</p>
+</header>
+
+<main id="conteudo" tabindex="-1">
+  <div class="aviso-sessao" id="aviso-sessao" role="alert" hidden></div>
+
+  <form class="coluna formulario" id="formulario" novalidate>
+    <section class="cartao" aria-labelledby="t-entrada">
+      <h2 id="t-entrada">1. Entrada</h2>
+      <fieldset class="segmentos">
+        <legend>O que converter</legend>
+        <label><input type="radio" name="tipo" value="arquivo" checked> Arquivo individual</label>
+        <label><input type="radio" name="tipo" value="pasta"> Pasta inteira</label>
+      </fieldset>
+      <label class="rotulo" for="entrada" id="rotulo-entrada">Arquivo de entrada</label>
+      <div class="campo-com-botao">
+        <input id="entrada" name="entrada" type="text" autocomplete="off" spellcheck="false" aria-describedby="dica-entrada">
+        <button type="button" class="secundario" id="procurar-entrada">Procurar…</button>
+      </div>
+      <p class="dica" id="dica-entrada">Cole o caminho completo ou use Procurar.</p>
+      <label class="caixa" id="linha-recursivo" hidden><input type="checkbox" id="recursivo" checked> Incluir subpastas</label>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-saida">
+      <h2 id="t-saida">2. Saída</h2>
+      <label class="rotulo" for="saida">Pasta de saída</label>
+      <div class="campo-com-botao">
+        <input id="saida" name="saida" type="text" autocomplete="off" spellcheck="false" aria-describedby="dica-saida">
+        <button type="button" class="secundario" id="procurar-saida">Procurar…</button>
+      </div>
+      <p class="dica" id="dica-saida">Cada documento recebe uma pasta própria dentro desta.</p>
+    </section>
+
+    <details class="cartao opcoes" id="opcoes">
+      <summary><h2>Opções avançadas</h2></summary>
+      <div class="grade">
+        <label class="rotulo" for="modo">Método</label>
+        <select id="modo">
+          <option value="auto">Automático (recomendado)</option>
+          <option value="native">Texto nativo</option>
+          <option value="ocr">OCR</option>
+        </select>
+        <label class="rotulo" for="idiomas">Idiomas do OCR</label>
+        <input id="idiomas" type="text" autocomplete="off" spellcheck="false" aria-describedby="dica-idiomas">
+        <p class="dica largura-total" id="dica-idiomas">Códigos do Tesseract separados por +, como por+eng.</p>
+      </div>
+      <label class="caixa"><input type="checkbox" id="chunks" checked> Gerar chunks com proveniência para IA</label>
+      <div class="grade" id="grade-chunks">
+        <label class="rotulo" for="tam-chunk">Tamanho do chunk (caracteres)</label>
+        <input id="tam-chunk" type="number" inputmode="numeric" min="256" max="100000" step="1" value="6000">
+        <label class="rotulo" for="sobreposicao">Sobreposição (caracteres)</label>
+        <input id="sobreposicao" type="number" inputmode="numeric" min="0" max="99999" step="1" value="600">
+      </div>
+      <label class="caixa"><input type="checkbox" id="previas"> Incluir prévias reduzidas das páginas escaneadas</label>
+      <label class="caixa"><input type="checkbox" id="substituir"> Substituir resultado anterior da mesma entrada</label>
+      <label class="rotulo" for="config">Configuração TOML (opcional)</label>
+      <input id="config" type="text" autocomplete="off" spellcheck="false" aria-describedby="dica-config">
+      <p class="dica" id="dica-config">Só a seção [conversion]. Os campos acima prevalecem sobre o arquivo.</p>
+    </details>
+
+    <div class="acoes">
+      <button type="submit" class="primario" id="converter">Converter</button>
+      <button type="button" class="secundario" id="cancelar" disabled>Cancelar</button>
+      <button type="button" class="terciario" id="verificar">Verificar instalação</button>
+      <button type="button" class="terciario" id="abrir-saida">Abrir pasta de saída</button>
+    </div>
+  </form>
+
+  <div class="coluna painel">
+    <section class="cartao" aria-labelledby="t-andamento">
+      <h2 id="t-andamento">Andamento</h2>
+      <p class="estado" id="estado" role="status" aria-live="polite">Verificando instalação…</p>
+      <progress id="progresso" max="1" value="0" aria-labelledby="t-andamento"></progress>
+      <details class="ambiente" id="detalhe-ambiente">
+        <summary>Capacidades e idiomas</summary>
+        <pre id="ambiente">Verificando…</pre>
+      </details>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-resultados">
+      <h2 id="t-resultados">Resultados</h2>
+      <p class="vazio" id="sem-resultados">Os arquivos convertidos aparecem aqui.</p>
+      <ul class="resultados" id="resultados" aria-labelledby="t-resultados"></ul>
+    </section>
+
+    <section class="cartao previa" aria-labelledby="t-previa">
+      <h2 id="t-previa">Prévia</h2>
+      <dl class="detalhe" id="detalhe" hidden></dl>
+      <pre id="previa" tabindex="0" aria-labelledby="t-previa">Selecione um resultado para ver a prévia do document.md.</pre>
+    </section>
+
+    <details class="cartao" id="registro-cartao">
+      <summary><h2>Registro</h2></summary>
+      <pre id="registro" tabindex="0" aria-label="Registro da sessão"></pre>
+    </details>
+  </div>
+</main>
+
+<dialog id="navegador" aria-labelledby="t-navegador">
+  <form method="dialog" class="dialogo">
+    <h2 id="t-navegador">Escolher</h2>
+    <p class="caminho" id="nav-caminho"></p>
+    <p class="erro" id="nav-erro" role="alert" hidden></p>
+    <ul class="lista-nav" id="nav-lista" aria-labelledby="t-navegador"></ul>
+    <div class="acoes">
+      <button type="button" class="primario" id="nav-escolher-pasta">Escolher esta pasta</button>
+      <button value="cancelar" class="secundario" id="nav-fechar">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
