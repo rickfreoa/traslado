@@ -65,22 +65,42 @@ def _papel(block: Block) -> str:
     return {"body": "body", "furniture": "furniture"}.get(getattr(block, "role", None), "unknown")
 
 
+def _comum(a: str, i: int, b: str, j: int) -> int:
+    """Comprimento do maior prefixo comum de a[i:] e b[j:], por comparação de fatias (busca exponencial e binária)."""
+    limite = min(len(a) - i, len(b) - j)
+    if limite <= 0 or a[i] != b[j]:
+        return 0
+    lo, k = 1, 2
+    while k <= limite and a[i:i + k] == b[j:j + k]:
+        lo, k = k, k * 2
+    hi = min(k, limite + 1)  # a[i:i+lo] confere; a[i:i+hi] não confere (ou hi = limite + 1)
+    while hi - lo > 1:
+        meio = (lo + hi) // 2
+        if a[i:i + meio] == b[j:j + meio]:
+            lo = meio
+        else:
+            hi = meio
+    return lo
+
+
 def _alinhar(fonte: str, saida: str) -> list[tuple[int, int, int, int]] | None:
     """Corridas literais (fs, fe, ss, se) entre block.text e o trecho renderizado.
 
-    A renderização do `classic` só remove espaço, quebra e hífen discricionário da fonte e só insere espaço;
-    devolve None se a saída não for explicável assim."""
+    A renderização do `classic` só remove branco Unicode e hífen discricionário da fonte e só insere espaço ASCII;
+    devolve None se a saída não for explicável assim. Mesmo resultado do alinhamento guloso caractere a caractere
+    (casamento primeiro, depois remoção, depois inserção), com as corridas medidas por fatias."""
     i = j = 0
     corridas: list[list[int]] = []
     while j < len(saida):
-        if i < len(fonte) and fonte[i] == saida[j]:
+        n = _comum(fonte, i, saida, j)
+        if n:
             if corridas and corridas[-1][1] == i and corridas[-1][3] == j:
-                corridas[-1][1] += 1
-                corridas[-1][3] += 1
+                corridas[-1][1] += n
+                corridas[-1][3] += n
             else:
-                corridas.append([i, i + 1, j, j + 1])
-            i += 1
-            j += 1
+                corridas.append([i, i + n, j, j + n])
+            i += n
+            j += n
         elif i < len(fonte) and _removivel(fonte[i]):
             i += 1
         elif saida[j] == " ":

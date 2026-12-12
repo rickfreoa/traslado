@@ -175,6 +175,42 @@ class ModeloV2E2(unittest.TestCase):
             model_v2.para_v2(doc, falso)
         self.assertEqual(ctx.exception.code, "internal")
 
+    def test_alinhamento_por_fatias_equivale_ao_guloso_caractere_a_caractere(self):
+        import random
+
+        def guloso(fonte, saida):
+            i = j = 0
+            c = []
+            while j < len(saida):
+                if i < len(fonte) and fonte[i] == saida[j]:
+                    if c and c[-1][1] == i and c[-1][3] == j:
+                        c[-1][1] += 1
+                        c[-1][3] += 1
+                    else:
+                        c.append([i, i + 1, j, j + 1])
+                    i += 1
+                    j += 1
+                elif i < len(fonte) and model_v2._removivel(fonte[i]):
+                    i += 1
+                elif saida[j] == " ":
+                    j += 1
+                else:
+                    return None
+            return [tuple(x) for x in c] if all(model_v2._removivel(x) for x in fonte[i:]) else None
+        rnd = random.Random(20261212)
+        alfabeto = "ab \n\u00ad\u00a0c-"
+        for _ in range(20000):
+            fonte = "".join(rnd.choice(alfabeto) for _ in range(rnd.randint(0, 14)))
+            saida = []
+            for ch in fonte:
+                if model_v2._removivel(ch) and rnd.random() < 0.4:
+                    continue
+                saida.append(ch)
+                if rnd.random() < 0.15:
+                    saida.append(" ")
+            saida = "".join(saida) + ("x" if rnd.random() < 0.1 else "")
+            self.assertEqual(model_v2._alinhar(fonte, saida), guloso(fonte, saida), (fonte, saida))
+
     def test_projecao_usa_as_opcoes_do_v2(self):
         from traslado.model import Block, Page
         doc = Document("t.csv", "0" * 64, pages=[Page(1, "native", [Block("table", rows=[["a", "b"]])])],
