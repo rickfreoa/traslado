@@ -22,10 +22,16 @@ from traslado.render import layout
 RAIZ = Path(__file__).resolve().parents[1]
 TEM_PDF = importlib.util.find_spec("fitz") is not None and importlib.util.find_spec("PIL") is not None
 TEM_OFFICE = all(importlib.util.find_spec(m) is not None for m in ("docx", "openpyxl", "pptx", "PIL"))
+# No pacote de release (job do CI) não há scripts/: sem o validador e o gerador de fixtures, os testes que dependem
+# deles são pulados; os de projeção e do worker rodam sempre.
+VALIDADOR = RAIZ / "scripts" / "validar_modelo_v2.py"
+GERADOR = RAIZ / "scripts" / "gerar_fixtures_derivacao.py"
 
 
 def _validador():
-    spec = importlib.util.spec_from_file_location("validar_modelo_v2", RAIZ / "scripts" / "validar_modelo_v2.py")
+    if not VALIDADOR.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("validar_modelo_v2", VALIDADOR)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -33,14 +39,16 @@ def _validador():
 
 def _fixtures(destino: Path) -> list[Path]:
     """Fixtures públicas da E0 (gerar_fixtures_derivacao.py) mais texto, CSV e imagem."""
-    spec = importlib.util.spec_from_file_location("fx", RAIZ / "scripts" / "gerar_fixtures_derivacao.py")
-    fx = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(fx)
     arquivos = []
-    if TEM_PDF:
+    fx = None
+    if GERADOR.exists():
+        spec = importlib.util.spec_from_file_location("fx", GERADOR)
+        fx = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fx)
+    if fx and TEM_PDF:
         fx.pdf(destino)
         arquivos.append(destino / "deriv-pdf-tabela-imagem.pdf")
-    if TEM_OFFICE:
+    if fx and TEM_OFFICE:
         fx.docx(destino), fx.xlsx(destino), fx.pptx(destino)
         arquivos += [destino / "deriv-docx-tabela-imagem.docx", destino / "deriv-xlsx-celulas.xlsx",
                      destino / "deriv-pptx-tabela.pptx"]
@@ -81,6 +89,7 @@ class ModeloV2E2(unittest.TestCase):
                 doc = _converter(fonte, Path(w))
                 yield fonte, doc, layout(doc)
 
+    @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente (pacote de release)")
     def test_v2_satisfaz_invariantes_e_estrutura(self):
         for fonte, doc, rend in self._cada():
             v2 = model_v2.para_v2(doc, rend)
@@ -121,7 +130,7 @@ class ModeloV2E2(unittest.TestCase):
         self.assertEqual(ids(v1), ids(v2))
         self.assertEqual(v1["config"]["config_sha256"], v2["config"]["config_sha256"])
 
-    @unittest.skipUnless(TEM_PDF, "PyMuPDF ausente")
+    @unittest.skipUnless(TEM_PDF and GERADOR.exists(), "PyMuPDF ou scripts/ ausente")
     def test_pdf_traz_geometria_e_document_json_v1_nao(self):
         fonte = next(f for f in self.fontes if f.suffix == ".pdf")
         with tempfile.TemporaryDirectory() as w:
@@ -130,6 +139,7 @@ class ModeloV2E2(unittest.TestCase):
         self.assertEqual((v2["pages"][0]["width"], v2["pages"][0]["height"]), (595.0, 842.0))
         self.assertTrue(all("geometry" not in p for p in doc.to_dict()["pages"]))
 
+    @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente (pacote de release)")
     def test_hifen_discricionario_declarado_em_removed(self):
         from traslado.model import Block, Page
         texto = "A palavra inter\u00ad\nnacional segue no texto."
