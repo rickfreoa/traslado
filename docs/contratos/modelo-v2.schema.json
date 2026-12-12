@@ -448,7 +448,7 @@
             "exif",
             "applied"
           ],
-          "description": "Orientacao EXIF da imagem de entrada (K3). applied true so com exif 2 a 8; exif 1 ou null exige applied false.",
+          "description": "Orientacao EXIF da imagem de entrada (K3), so em fonte de imagem. applied true se e somente se exif em 2 a 8.",
           "properties": {
             "exif": {
               "type": [
@@ -472,7 +472,7 @@
             "control_ratio",
             "shifted_alphabet"
           ],
-          "description": "Sinais de legibilidade do texto nativo de PDF (K4), so em pagina de PDF com rota native. shifted_alphabet nao nulo ou private_use_ratio >= 0,30 exige aviso native_text_illegible_suspect na pagina.",
+          "description": "Sinais de legibilidade do texto nativo de PDF (K4), em qualquer pagina de PDF, qualquer que seja a rota (pre-registro 14.7). shifted_alphabet nao nulo ou private_use_ratio >= 0,30 exige aviso native_text_illegible_suspect na pagina; shifted_alphabet nao nulo exige common_word_ratio < 0,02 e ratio_after >= 0,10.",
           "properties": {
             "common_word_ratio": {
               "type": "number",
@@ -530,7 +530,7 @@
             "utf8_as_1252",
             "detached_diacritics"
           ],
-          "description": "Contadores de inconsistencia de codificacao (K6), so deteccao; o texto do bloco continua o observado.",
+          "description": "Contadores de inconsistencia de codificacao (K6), so deteccao, em pagina de PDF ou de fonte de texto (C36; pre-registro 14.7); o texto do bloco continua o observado.",
           "properties": {
             "mac_roman_for": {
               "type": "integer",
@@ -757,7 +757,7 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 359,
-          "description": "Direcao do texto do bloco em graus (K5), quando difere da pagina exibida; ausente equivale a 0. Bloco com direction diferente de 0 repetido em duas ou mais paginas (texto normalizado nos digitos) nao pode ter role body."
+          "description": "Direcao do texto do bloco em graus (K5), quando difere da pagina exibida; ausente equivale a 0. Bloco com direction diferente de 0 repetido em duas ou mais paginas (espacos colapsados, cada sequencia de digitos como um marcador) tem role furniture."
         }
       },
       "allOf": [
