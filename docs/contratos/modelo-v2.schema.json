@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rickfreoa/traslado/docs/contratos/modelo-v2.schema.json",
   "title": "Traslado - modelo de documento v2 (document.json, schema_version 2)",
-  "description": "Contrato congelado na E0 da 3.0.0. Autor: Ricardo Peres Freoa | Stocche Forbes Advogados. Offsets em pontos de codigo Unicode, intervalo semiaberto, sobre o document.md final, quebra de linha LF, sem normalizacao posterior. Emenda D2 de 09/11/2026 (pdf-craft) aplicada em 17/11/2026. Emenda tecnica de 23/11/2026 (E0): bbox de bloco e dimensoes de pagina admitem null em fonte sem geometria. Na mesma data: quality_signals.page_image (pagina-imagem no original e previa exportada). Tentativa 2 do congelamento (23/11/2026): invariantes de rotulos, escaneado (D-M4), notas, render_map e secoes em scripts/validar_modelo_v2.py, que integra o contrato e entra no hash. Adendo de 10/12/2026 (emenda mkd, pre-registro 14), aplicado em 11/12/2026: quality_signals.source_encoding, image_orientation, text e encoding_mismatch; block.direction; invariantes novas em scripts/validar_modelo_v2.py.",
+  "description": "Contrato congelado na E0 da 3.0.0. Autor: Ricardo Peres Freoa | Stocche Forbes Advogados. Offsets em pontos de codigo Unicode, intervalo semiaberto, sobre o document.md final, quebra de linha LF, sem normalizacao posterior. Emenda D2 de 09/11/2026 (pdf-craft) aplicada em 17/11/2026. Emenda tecnica de 23/11/2026 (E0): bbox de bloco e dimensoes de pagina admitem null em fonte sem geometria. Na mesma data: quality_signals.page_image (pagina-imagem no original e previa exportada). Tentativa 2 do congelamento (23/11/2026): invariantes de rotulos, escaneado (D-M4), notas, render_map e secoes em scripts/validar_modelo_v2.py, que integra o contrato e entra no hash. Adendo de 10/12/2026 (emenda mkd, pre-registro 14), aplicado em 11/12/2026: quality_signals.source_encoding, image_orientation, text e encoding_mismatch; block.direction; invariantes novas em scripts/validar_modelo_v2.py. Adendo de 12/12/2026 (pre-registro 14.8): quality_signals.text.word_count e nonspace_chars; piso de 100 caracteres do PUA.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -470,9 +470,11 @@
             "common_word_ratio",
             "private_use_ratio",
             "control_ratio",
-            "shifted_alphabet"
+            "shifted_alphabet",
+            "word_count",
+            "nonspace_chars"
           ],
-          "description": "Sinais de legibilidade do texto nativo de PDF (K4), em qualquer pagina de PDF, qualquer que seja a rota (pre-registro 14.7). shifted_alphabet nao nulo ou private_use_ratio >= 0,30 exige aviso native_text_illegible_suspect na pagina; shifted_alphabet nao nulo exige common_word_ratio < 0,02 e ratio_after >= 0,10.",
+          "description": "Sinais de legibilidade do texto nativo de PDF (K4), em qualquer pagina de PDF, qualquer que seja a rota (pre-registro 14.7). shifted_alphabet nao nulo, ou private_use_ratio >= 0,30 com nonspace_chars >= 100 (pre-registro 14.8), exige aviso native_text_illegible_suspect na pagina; shifted_alphabet nao nulo exige common_word_ratio < 0,02, ratio_after >= 0,10 e word_count >= 25.",
           "properties": {
             "common_word_ratio": {
               "type": "number",
@@ -518,6 +520,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "word_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Palavras do texto nativo da pagina pela definicao do pre-registro 14.7, item 1."
+            },
+            "nonspace_chars": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Caracteres nao brancos do texto nativo da pagina; denominador do private_use_ratio."
             }
           }
         },
