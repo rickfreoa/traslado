@@ -168,3 +168,50 @@ Decisões do titular de 23/11/2026, tomadas antes da linha de base e de qualquer
 2. **Página impressa no chunk.** Fica como no §12.2: `printed_pages` só com rótulos `confirmed`. Condição para a E8: nenhuma obra da Biblioteca perde rótulo de página que já tem; onde o v2 não trouxer página `confirmed`, a Biblioteca mantém o próprio mapa (com seus alertas de número inferido). Campo de página inferida no chunk, se necessário, fica para a 3.1.
 3. **Fonte dos pares de notas.** Ampliada além dos DOCX da T11: obras doutrinárias da Biblioteca com formato Word (`.docx`, ou `.doc`/`.rtf`/`.odt` convertidos por Word, uma vez), excluídas as áreas LE e JU, em cópias congeladas sob `C:\dev\t11-base`, pelo mesmo procedimento de marcação do §3 e só por scripts locais. Contagem por metadados do catálogo em 23/11/2026 (`C:\Traslado\wt30\metricas\e0\docx-catalogo.json`): 266 obras fora da T11 têm formato Word, 146 delas legislação e 3 jurisprudência; a presença e o número de notas não foram lidos. Divisão calibração/teste por obra (§1.4) sobre o conjunto ampliado. **Limite por obra (decisão técnica, A1):** no máximo 20 pares de uma mesma obra contam para o n da §5, para que o limite de Wilson não repouse sobre poucas obras correlacionadas; com isso, o mínimo de 200 pares exige ao menos 10 obras no conjunto de teste. Abaixo disso, a ligação de notas fica experimental no estrato (§5).
 4. **D5.** Confirmada a interpretação do §12.5: camada de texto embutida em página-imagem conta como OCR; o metadado lido assim chega no máximo a `candidate`.
+
+## 14. Adendo de 10/12/2026, posterior ao congelamento e anterior a qualquer medição de candidata: emenda mkd
+
+Fonte: `C:\Biblioteca\_sistema\traslado30\emenda-mkd-20261210.md`, decisões K1 a K8. Nenhum limiar das §§5, 11, 12 e 13 muda; os do §14.3 são novos e só endurecem.
+
+### 14.1 Estrato "documento público"
+
+Fixtures sintéticas públicas da Camada A, por construção, separadas das amostras da §5; entram no gerador `benchmarks/corpus-a/` e no manifesto da Camada A, congelados por hash antes de qualquer código de módulo da E3 (§12.4.4), com a mesma regra de autoria e revisão cega.
+
+### 14.2 Casos críticos nominados (100%), com resultado esperado verificável
+
+- **C27** TXT e CSV em Windows-1252 sem BOM, com ç, ã, º, aspas curvas e travessão: convertem; texto igual ao esperado; `method: fallback`; aviso `source_encoding_inferred`.
+- **C28** Arquivo de texto com byte 0x81 fora de sequência UTF-8 válida: `malformed`; nenhuma saída com caractere de substituição.
+- **C29** UTF-8 com BOM, UTF-16 LE e UTF-16 BE com BOM: decodificação pelo BOM (`method: bom`). Negativo obrigatório: UTF-8 válido sem BOM, cujos bytes também seriam Windows-1252 válido, sai `utf8_valid`, sem aviso e sem reinterpretação.
+- **C30** HTML com `<meta charset="windows-1252">` e com `http-equiv` em ISO-8859-1: decodificação pelo declarado (`method: declared`).
+- **C31** PDF com fonte de códigos deslocados de k = +29 e PDF com deslocamento de letra (César 3), ambos sem tabela ToUnicode útil: `shifted_alphabet.k` igual ao da construção; aviso `native_text_illegible_suspect`; texto nativo retido; com `--ocr-illegible`, rota de OCR.
+- **C32** Negativos do detector de legibilidade (nenhum pode sair ilegível): índice remissivo; lista de nomes próprios; tabela numérica com rótulos; alemão técnico em substantivos compostos; latim; sumário com pontilhado; página só de fórmulas e números; bibliografia em série.
+- **C33** PUA: corpo normal com marcadores U+F0B7 sai com `private_use_ratio` > 0, aviso `private_use_glyphs` e não ilegível; página com ≥ 30% de PUA sai ilegível suspeita.
+- **C34** Imagens JPEG com orientação EXIF 3, 6 e 8 e espelhadas 2, 4, 5 e 7: OCR igual ao esperado; asset na orientação de exibição; `applied: true`. Negativos: sem marca e marca 1, `applied: false` e imagem inalterada.
+- **C35** PDF no modelo SEI: carimbo girado a 90° na margem direita, idêntico em todas as páginas, mais uma variante com número de página no carimbo. No v2: nenhum trecho do carimbo dentro de bloco do corpo; todos os caracteres do carimbo presentes em blocos com `direction: 90`; repetições com `role: furniture`; nenhuma ocorrência descartada.
+- **C36** Inconsistência de codificação, só detecção: PDF sintético com fonte gravada em Windows-1252 e declarada Mac Roman; TXT UTF-8 contendo "aÃ§Ã£o". Contadores e avisos de K6; `block.text` igual ao observado. Negativos obrigatórios (sem aviso): "IRMÃ", "AMANHÃ", "SIMÕES", "São", "Yalçıner".
+- **C37** Apóstrofo tipográfico e acento solto: "the company´s board", "shareholders´ equity" e "dell´impresa" não disparam `detached_diacritics` e nunca são recompostos; "Presta c¸ ˜ao" (padrão LaTeX) dispara o aviso, com texto inalterado.
+
+### 14.3 Promoção futura do roteamento por ilegibilidade (fora da 3.0.0)
+
+Só com C31 a C33 a 100% e, nas páginas com texto do conjunto de teste da Camada B, falso positivo (página marcada cujo texto nativo tem NID ≥ 0,90 contra o gabarito) com limite superior de Wilson 95% ≤ 0,005, em ao menos 1.000 páginas. No gabarito local, sem referência de texto, só a contagem de páginas marcadas, como relatório. Decisão registrada.
+
+### 14.4 Diagnósticos (só relatório, sem limiar)
+
+Incidência de cada classe (K2 a K6) na Camada B, na amostra T11 e na amostra C0, por identificador e só em contagens; falsos positivos do detector de legibilidade na Camada B; intercalação de carimbo girado no Markdown do `classic` nas fixtures de C35.
+
+### 14.5 Identidade ao fim da E3 (K7)
+
+Amostra C0 reconvertida pela candidata do caminho padrão: `document.md` e `chunks.jsonl` idênticos a `p0-v203-resumo.json`, salvo documentos das classes A e B, listados por script. Máquina quiescente e `--ocr-timeout 600` (§1.6).
+
+### 14.6 Léxico de palavras comuns
+
+`docs/pre-registro/lexico-comum.txt`, UTF-8, uma palavra por linha, em minúsculas, congelado com este adendo:
+- pt: a o e de do da dos das em no na nos nas um uma uns umas para por pelo pela com sem que se não mais como mas ou ao aos à às é são foi ser ter há seu sua seus suas este esta isso esse essa entre sobre até após também já quando muito art lei
+- es: el la los las del y en un una por con para es al lo se que no su sus como pero más este esta entre sobre
+- en: the of and to in is for on that with as by be are this from or at an it not which
+- fr: le la les des et est une du dans pour pas sur au il que qui ne se son sa ses par
+- it: il la le di che per non sono della delle degli nel nella con una del al si come
+- de: der die das und ist nicht ein eine zu den mit von dem des im auf für sich auch
+- la: et in est non ad cum quod ut sed per qui quae ex de esse sunt vel ab enim
+
+Palavras repetidas entre línguas contam uma vez.
