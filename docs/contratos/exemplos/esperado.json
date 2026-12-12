@@ -49,5 +49,19 @@
  "ancora-nao-localizada-fora-do-bloco.json": "ancora_nao_localizada_fora_do_bloco",
  "object-position-sem-anchored-in.json": "object_position_sem_anchored_in",
  "sem-geometria-com-caixa.json": "pagina_sem_geometria_com_caixa",
- "geometria-de-pagina-parcial.json": "geometria_de_pagina_parcial"
+ "geometria-de-pagina-parcial.json": "geometria_de_pagina_parcial",
+ "mkd-fallback-nome-errado.json": "source_encoding_fallback_incoerente",
+ "mkd-fallback-sem-aviso.json": "source_encoding_fallback_incoerente",
+ "mkd-orientacao-aplicada-sem-exif.json": "image_orientation_incoerente",
+ "mkd-orientacao-aplicada-exif-1.json": "image_orientation_incoerente",
+ "mkd-ilegivel-deslocado-sem-aviso.json": "aviso_ilegivel_ausente",
+ "mkd-ilegivel-pua-sem-aviso.json": "aviso_ilegivel_ausente",
+ "mkd-girado-repetido-como-corpo.json": "bloco_girado_repetido_como_corpo",
+ "mkd-source-encoding-em-pdf.json": "sinal_em_pagina_de_tipo_errado",
+ "mkd-text-em-txt.json": "sinal_em_pagina_de_tipo_errado",
+ "mkd-text-em-pagina-ocr.json": "sinal_em_pagina_de_tipo_errado",
+ "mkd-encoding-mismatch-em-imagem.json": "sinal_em_pagina_de_tipo_errado",
+ "mkd-deslocamento-k-zero.json": "schema",
+ "mkd-direction-360.json": "schema",
+ "mkd-metodo-desconhecido.json": "schema"
 }

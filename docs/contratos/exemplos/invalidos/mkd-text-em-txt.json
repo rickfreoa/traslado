@@ -1,0 +1,91 @@
+{
+ "schema_version": 2,
+ "source_name": "exemplo-sintetico.txt",
+ "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+ "converter_version": "3.0.0.dev0",
+ "status": "complete",
+ "fidelity": "unverified",
+ "config": {
+  "config_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "options": {}
+ },
+ "engines": [
+  {
+   "name": "classic",
+   "version": "3.0.0.dev0",
+   "role": "layout",
+   "models": []
+  }
+ ],
+ "representation": {
+  "markdown_file": "document.md",
+  "markdown_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+  "offset_unit": "unicode_code_points",
+  "interval": "half_open"
+ },
+ "pages": [
+  {
+   "index": 1,
+   "width": null,
+   "height": null,
+   "rotation": 0,
+   "route": "native",
+   "labels": {
+    "declared": null,
+    "observed": null,
+    "inferred": null,
+    "state": "unknown"
+   },
+   "blocks": [
+    {
+     "id": "b-f9661b553fd7b4b48efe65d97919e84d",
+     "page": 1,
+     "ordinal": 0,
+     "bbox": null,
+     "coord_system": "pdf_points_top_left",
+     "text": "Parágrafo de documento sem geometria de página.",
+     "role": "unknown",
+     "level": null,
+     "engine": "python-docx",
+     "warnings": []
+    }
+   ],
+   "quality_signals": {
+    "source_encoding": {
+     "name": "windows-1252",
+     "method": "fallback"
+    },
+    "encoding_mismatch": {
+     "mac_roman_for": 0,
+     "mac_roman_against": 0,
+     "utf8_as_1252": 1,
+     "detached_diacritics": 0
+    },
+    "text": {
+     "common_word_ratio": 0.31,
+     "private_use_ratio": 0.01,
+     "control_ratio": 0.0,
+     "shifted_alphabet": null
+    }
+   },
+   "warnings": [
+    "source_encoding_inferred",
+    "encoding_mismatch_suspect"
+   ]
+  }
+ ],
+ "sections": [],
+ "notes": [],
+ "relations": [],
+ "render_map": [
+  {
+   "char_start": 26,
+   "char_end": 73,
+   "block_id": "b-f9661b553fd7b4b48efe65d97919e84d",
+   "transform": "literal",
+   "source_start": 0,
+   "source_end": 47
+  }
+ ],
+ "warnings": []
+}

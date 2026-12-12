@@ -258,6 +258,74 @@ def variantes(base: dict) -> dict:
     return d
 
 
+def emenda_mkd_pdf(base: dict) -> dict:
+    """Válido da emenda mkd (10/12/2026) em PDF: sinais de legibilidade (K4), contadores de codificação (K6) e carimbo
+    girado na margem, repetido nas duas páginas com o número da página, como mobiliário (K5)."""
+    d = copy.deepcopy(base)
+    p1, p2 = d["pages"]
+    p1["quality_signals"]["text"] = {"common_word_ratio": 0.31, "private_use_ratio": 0.01, "control_ratio": 0.0, "shifted_alphabet": None}
+    p1["quality_signals"]["encoding_mismatch"] = {"mac_roman_for": 0, "mac_roman_against": 3, "utf8_as_1252": 0, "detached_diacritics": 0}
+    p1["warnings"] = ["private_use_glyphs"]
+    p2["quality_signals"]["text"] = {"common_word_ratio": 0.0, "private_use_ratio": 0.0, "control_ratio": 0.0,
+                                     "shifted_alphabet": {"k": 29, "ratio_after": 0.27}}
+    p2["warnings"] = ["native_text_illegible_suspect"]
+    for pag, n in ((p1, 1), (p2, 2)):
+        pag["blocks"].append(bloco(f"carimbo-{n}", n, len(pag["blocks"]), f"Documento assinado eletronicamente, pg. {n}", "furniture",
+                                   bbox=[560.0, 120.0, 575.0, 700.0], direction=90))
+    return d
+
+
+def emenda_mkd_txt(sg: dict) -> dict:
+    """Válido da emenda mkd em fonte de texto: recuo a Windows-1252 com aviso (K2) e contador de UTF-8 lido como 1252 (K6)."""
+    d = copy.deepcopy(sg)
+    d["source_name"] = "exemplo-sintetico.txt"
+    p = d["pages"][0]
+    p["quality_signals"]["source_encoding"] = {"name": "windows-1252", "method": "fallback"}
+    p["quality_signals"]["encoding_mismatch"] = {"mac_roman_for": 0, "mac_roman_against": 0, "utf8_as_1252": 1, "detached_diacritics": 0}
+    p["warnings"] = ["source_encoding_inferred", "encoding_mismatch_suspect"]
+    return d
+
+
+def emenda_mkd_imagem(sg: dict) -> dict:
+    """Válido da emenda mkd em imagem: orientação EXIF 6 aplicada antes do OCR (K3)."""
+    d = copy.deepcopy(sg)
+    d["source_name"] = "exemplo-sintetico.jpg"
+    p = d["pages"][0]
+    p.update(width=600, height=800, route="ocr")
+    p["blocks"][0]["bbox"] = [40.0, 60.0, 560.0, 90.0]
+    p["blocks"][0]["engine"] = "tesseract"
+    p["quality_signals"]["image_orientation"] = {"exif": 6, "applied": True}
+    p["warnings"] = ["exif_orientation_applied"]
+    return d
+
+
+def invalidos_emenda_mkd(pdf: dict, txt: dict, img: dict) -> dict[str, tuple[str, dict]]:
+    """Um ou mais inválidos por invariante nova da emenda mkd, mais casos estruturais do adendo contratual."""
+    casos: dict[str, tuple[str, dict]] = {}
+
+    def caso(nome, codigo, base, f):
+        d = copy.deepcopy(base)
+        f(d)
+        casos[nome] = (codigo, d)
+
+    qs = lambda d, i=0: d["pages"][i]["quality_signals"]
+    caso("mkd-fallback-nome-errado", "source_encoding_fallback_incoerente", txt, lambda d: qs(d)["source_encoding"].__setitem__("name", "cp850"))
+    caso("mkd-fallback-sem-aviso", "source_encoding_fallback_incoerente", txt, lambda d: d["pages"][0]["warnings"].remove("source_encoding_inferred"))
+    caso("mkd-orientacao-aplicada-sem-exif", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].__setitem__("exif", None))
+    caso("mkd-orientacao-aplicada-exif-1", "image_orientation_incoerente", img, lambda d: qs(d)["image_orientation"].__setitem__("exif", 1))
+    caso("mkd-ilegivel-deslocado-sem-aviso", "aviso_ilegivel_ausente", pdf, lambda d: d["pages"][1].__setitem__("warnings", []))
+    caso("mkd-ilegivel-pua-sem-aviso", "aviso_ilegivel_ausente", pdf, lambda d: qs(d)["text"].__setitem__("private_use_ratio", 0.3))
+    caso("mkd-girado-repetido-como-corpo", "bloco_girado_repetido_como_corpo", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("role", "body"))
+    caso("mkd-source-encoding-em-pdf", "sinal_em_pagina_de_tipo_errado", pdf, lambda d: qs(d).__setitem__("source_encoding", {"name": "utf-8", "method": "utf8_valid"}))
+    caso("mkd-text-em-txt", "sinal_em_pagina_de_tipo_errado", txt, lambda d: qs(d).__setitem__("text", copy.deepcopy(qs(pdf)["text"])))
+    caso("mkd-text-em-pagina-ocr", "sinal_em_pagina_de_tipo_errado", pdf, lambda d: d["pages"][1].__setitem__("route", "ocr"))
+    caso("mkd-encoding-mismatch-em-imagem", "sinal_em_pagina_de_tipo_errado", img, lambda d: qs(d).__setitem__("encoding_mismatch", copy.deepcopy(qs(txt)["encoding_mismatch"])))
+    caso("mkd-deslocamento-k-zero", "schema", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("k", 0))
+    caso("mkd-direction-360", "schema", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("direction", 360))
+    caso("mkd-metodo-desconhecido", "schema", txt, lambda d: qs(d)["source_encoding"].__setitem__("method", "guess"))
+    return casos
+
+
 def main() -> int:
     base = valido()
     for sub in ("validos", "invalidos"):
@@ -270,8 +338,11 @@ def main() -> int:
     sg = sem_geometria()
     escrever(RAIZ / "validos" / "sem-geometria.json", sg)
     escrever(RAIZ / "validos" / "variantes.json", variantes(base))
+    mkd = (emenda_mkd_pdf(base), emenda_mkd_txt(sg), emenda_mkd_imagem(sg))
+    for nome, d in zip(("emenda-mkd-pdf", "emenda-mkd-txt", "emenda-mkd-imagem"), mkd):
+        escrever(RAIZ / "validos" / f"{nome}.json", d)
     esperado = {}
-    for nome, (codigo, d) in {**invalidos(base), **invalidos_sem_geometria(sg)}.items():
+    for nome, (codigo, d) in {**invalidos(base), **invalidos_sem_geometria(sg), **invalidos_emenda_mkd(*mkd)}.items():
         escrever(RAIZ / "invalidos" / f"{nome}.json", d)
         esperado[f"{nome}.json"] = codigo
     escrever(RAIZ / "esperado.json", esperado)
