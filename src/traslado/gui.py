@@ -27,6 +27,10 @@ from .uicore import STATUS, IMAGE_SUFFIXES, capability_text, read_configuration 
 APP_TITLE = "Traslado"
 ACCENT, ACCENT_DARK = "#A70F1B", "#7E0B14"
 BG, CARD, TEXT, MUTED, BORDER = "#F4F4F4", "#FFFFFF", "#1F1F1F", "#666666", "#D9D9D9"
+# E8 (recuo A): limite de campo com 3:1 contra o fundo (WCAG 1.4.11), foco visível na cor de acento e botão
+# desabilitado legível (antes, branco sobre #BDBDBD: 1,9:1). Fonte e espaçamento não mudam: a geometria da
+# janela é coberta pelos testes de DPI (rc6) e pelo E2E de instalação.
+FIELD_BORDER, DISABLED_BG, DISABLED_FG, HOVER_BG = "#7C7C84", "#D6D6D6", "#4A4A4F", "#EDEDED"
 SUPPORTED_FILETYPES = [
     ("Documentos suportados", "*.docx *.pdf *.xlsx *.pptx *.csv *.tsv *.html *.htm *.json *.xml *.txt *.md *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"),
     ("Word", "*.docx"), ("PDF", "*.pdf"), ("Excel", "*.xlsx *.csv *.tsv"),
@@ -254,10 +258,21 @@ class App:
         style.configure("Section.TLabel",background=CARD,foreground=TEXT,font=("Segoe UI Semibold",11))
         style.configure("TRadiobutton",background=CARD,foreground=TEXT,font=("Segoe UI",10))
         style.configure("TCheckbutton",background=CARD,foreground=TEXT,font=("Segoe UI",10))
-        style.configure("TEntry",fieldbackground="white",foreground=TEXT,bordercolor=BORDER)
-        style.configure("Primary.TButton",font=("Segoe UI Semibold",10),foreground="white",background=ACCENT,padding=(14,5))
-        style.map("Primary.TButton",background=[("active",ACCENT_DARK),("disabled","#BDBDBD")])
-        style.configure("Secondary.TButton",font=("Segoe UI",10),padding=(12,4))
+        style.configure("TEntry",fieldbackground="white",foreground=TEXT,bordercolor=FIELD_BORDER,
+                        lightcolor=FIELD_BORDER,darkcolor=FIELD_BORDER)
+        style.map("TEntry",bordercolor=[("focus",ACCENT)],lightcolor=[("focus",ACCENT)],
+                  foreground=[("disabled",DISABLED_FG)],fieldbackground=[("disabled",BG)])
+        style.configure("TCombobox",bordercolor=FIELD_BORDER,lightcolor=FIELD_BORDER,darkcolor=FIELD_BORDER)
+        style.map("TCombobox",bordercolor=[("focus",ACCENT)],lightcolor=[("focus",ACCENT)])
+        style.configure("Primary.TButton",font=("Segoe UI Semibold",10),foreground="white",background=ACCENT,padding=(14,5),
+                        focuscolor="white")
+        style.map("Primary.TButton",background=[("disabled",DISABLED_BG),("pressed",ACCENT_DARK),("active",ACCENT_DARK)],
+                  foreground=[("disabled",DISABLED_FG)])
+        style.configure("Secondary.TButton",font=("Segoe UI",10),padding=(12,4),bordercolor=FIELD_BORDER,focuscolor=ACCENT)
+        style.map("Secondary.TButton",background=[("disabled",BG),("active",HOVER_BG)],foreground=[("disabled",DISABLED_FG)])
+        for widget in ("TRadiobutton","TCheckbutton"):
+            style.configure(widget,focuscolor=ACCENT)
+            style.map(widget,foreground=[("disabled",DISABLED_FG)])
         style.configure("Horizontal.TProgressbar",background=ACCENT,troughcolor="#E6E6E6",bordercolor="#E6E6E6")
         style.configure("Results.Treeview",font=self._body_font,rowheight=self._body_font.metrics("linespace")+8)
         style.configure("Results.Treeview.Heading",font=self._heading_font,padding=(6,5))
