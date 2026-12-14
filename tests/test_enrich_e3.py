@@ -487,7 +487,15 @@ class CamadaAE3(unittest.TestCase):
                     continue
                 for pb, pe in zip(b["v2"]["pages"], e["v2"]["pages"]):
                     self.assertEqual("".join(x["text"] for x in pe["blocks"]), "".join(x["text"] for x in pb["blocks"]))
-                cobre = lambda v: sorted((r["char_start"], r["char_end"]) for r in v["render_map"])
+                def cobre(v):
+                    """União dos intervalos do Markdown cobertos (a divisão parte um intervalo em pedaços contíguos)."""
+                    uniao: list[list[int]] = []
+                    for a, z in sorted((r["char_start"], r["char_end"]) for r in v["render_map"]):
+                        if uniao and a <= uniao[-1][1]:
+                            uniao[-1][1] = max(uniao[-1][1], z)
+                        else:
+                            uniao.append([a, z])
+                    return uniao
                 self.assertEqual(cobre(e["v2"]), cobre(b["v2"]))
                 self.assertEqual(e["v2"]["representation"], b["v2"]["representation"])
         self.__class__.diferentes = diferentes
