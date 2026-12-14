@@ -12,6 +12,7 @@ from .errors import ConversionError, classify, partial_error
 
 from .formats import extract
 from .model import Document, Options
+from .enrich import enriquecer_e_validar
 from .model_v2 import ProjecaoDivergente, para_documento_v1, para_v2
 from .render import layout
 from .review import review_text
@@ -85,6 +86,9 @@ def main() -> int:
                 or reprojected.atomic != rendered.atomic or reprojected.review_notice != rendered.review_notice
                 or review_text(projected) != review_text(document)):
             raise ProjecaoDivergente("Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
+        # E3 (3.0.0): own modules enrich the base v2 only after the --schema 1 projection above, which stays derived
+        # from the base v2; the enriched v2 must satisfy the contract validator or the conversion fails (internal).
+        v2 = enriquecer_e_validar(v2, document, snapshot)
         data = document.to_dict()
         data["fidelity"] = "unverified"
         data["presentation"] = {"markdown": "document.md", "layout": "document-layout.json",
