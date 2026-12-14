@@ -1,0 +1,624 @@
+{
+  "formato": "traslado-corpus-a/manifesto-1",
+  "camada": "A",
+  "gerador": "benchmarks/corpus-a/gerar.py",
+  "gerador_sha256": "f072dd22a2ef25e3a37d192b09983a7fe66f599dbd3320577a21ed91647233b2",
+  "versoes": {
+    "pymupdf": "1.28.2",
+    "pillow": "12.3.0"
+  },
+  "regra": "a Camada A serve so aos casos criticos C1-C26 e a diagnosticos; nao compoe nenhum n da secao 5 (pre-registro 11.1 e 12.4.3-12.4.4)",
+  "fixtures": [
+    {
+      "nome": "c01-duas-colunas",
+      "casos": [
+        "C1"
+      ],
+      "instancia": "unica",
+      "pdf": "c01-duas-colunas.pdf",
+      "pdf_sha256": "ec6a052b58fdb379dc86c8868c27e67642eeb0129900e1d9781be90877b186a7",
+      "gabarito": "c01-duas-colunas.gabarito.json",
+      "gabarito_sha256": "64c9e181d0fea86a4da924cabe5cc62b8c379d704b3b09135dd5dfbc2756da41",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c02-nota-continua-nao-fundida",
+      "casos": [
+        "C2"
+      ],
+      "instancia": "unica",
+      "pdf": "c02-nota-continua-nao-fundida.pdf",
+      "pdf_sha256": "7756e7c46bc9c87253a714368806f8499baec0eb61fd02fa7c3a61f5279d3260",
+      "gabarito": "c02-nota-continua-nao-fundida.gabarito.json",
+      "gabarito_sha256": "6bbc4426f273d19fe2e9d2575338d881b3e5dda06f73a837186f606af7765c6d",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c03-romano-arabico",
+      "casos": [
+        "C3"
+      ],
+      "instancia": "unica",
+      "pdf": "c03-romano-arabico.pdf",
+      "pdf_sha256": "378217bf9602511c85fd9eb2dc43052eda77b0048b1bf9054e55745c345b63fa",
+      "gabarito": "c03-romano-arabico.gabarito.json",
+      "gabarito_sha256": "d3f8fb7262f6f1533eaf8bf23306f1e61430092f565b6ccb76d00904d4e7622e",
+      "paginas": 6,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c04-cabecalho-igual-titulo",
+      "casos": [
+        "C4"
+      ],
+      "instancia": "unica",
+      "pdf": "c04-cabecalho-igual-titulo.pdf",
+      "pdf_sha256": "fb740993f20736aef5e05095b95486e972c6795a1968dfb67870bdedf5511602",
+      "gabarito": "c04-cabecalho-igual-titulo.gabarito.json",
+      "gabarito_sha256": "89705389d35a0f57fc5b3dd0e3097a8a9a8d2f5c34196162de25cf82b97189e2",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c05-tabela-sem-borda-mesclada",
+      "casos": [
+        "C5"
+      ],
+      "instancia": "unica",
+      "pdf": "c05-tabela-sem-borda-mesclada.pdf",
+      "pdf_sha256": "e5d932312849f3ce1283b40b4b6096ea0f88353c9aa0923a2475829bf9b5f914",
+      "gabarito": "c05-tabela-sem-borda-mesclada.gabarito.json",
+      "gabarito_sha256": "1454934b6452f4c68d15833cff3736af2febbb426b8de61a355cf0d78f682e17",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c06-pagina-em-branco",
+      "casos": [
+        "C6"
+      ],
+      "instancia": "unica",
+      "pdf": "c06-pagina-em-branco.pdf",
+      "pdf_sha256": "47e7aa6de97430c827e1f4d9a3fe124ef869ce8ba4986bd041e9c93450702997",
+      "gabarito": "c06-pagina-em-branco.gabarito.json",
+      "gabarito_sha256": "f0b097c59343cfe0f01d7f9976824c8ff5c468b7f5a00230ad9fa5167d616dd6",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c07-hifen-composto",
+      "casos": [
+        "C7"
+      ],
+      "instancia": "unica",
+      "pdf": "c07-hifen-composto.pdf",
+      "pdf_sha256": "5d013e21308293223c610562a8fbf789e3c7ab669babf8e406887532343c0943",
+      "gabarito": "c07-hifen-composto.gabarito.json",
+      "gabarito_sha256": "56d41c88c0041cc03aa586c190d41a39334c5bbad70c7dbe49407f3382d9e35a",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c08-scan-degradado",
+      "casos": [
+        "C8"
+      ],
+      "instancia": "unica",
+      "pdf": "c08-scan-degradado.pdf",
+      "pdf_sha256": "7466a0fd370bac735550ecd6ace4abb579ecdb43515242dc4b52e348f3a2d497",
+      "gabarito": "c08-scan-degradado.gabarito.json",
+      "gabarito_sha256": "f82a2113292e0cbbecf843d1913dc0bdc7ae165c8976997cd067d9562f8ec2fd",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c09-layout-patologico",
+      "casos": [
+        "C9"
+      ],
+      "instancia": "unica",
+      "pdf": "c09-layout-patologico.pdf",
+      "pdf_sha256": "b9c438501f38e58e04e369fe685a67901509092edad4b7204dc63e04f16533f5",
+      "gabarito": "c09-layout-patologico.gabarito.json",
+      "gabarito_sha256": "7d96c7ae457bb4a45687f22954b04914d462d09b75c23b68ebd1931f53be8910",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c10-sem-folio",
+      "casos": [
+        "C10"
+      ],
+      "instancia": "unica",
+      "pdf": "c10-sem-folio.pdf",
+      "pdf_sha256": "3a21adb851d6f175aa07c8ae76f45fc504afcbf79723aaec90322beb6245601b",
+      "gabarito": "c10-sem-folio.gabarito.json",
+      "gabarito_sha256": "210dddcfbc7051d3a61f215428f2e34a53249ccab0301b50085ff7f013a0c284",
+      "paginas": 4,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c11-reinicio-por-pagina",
+      "casos": [
+        "C11"
+      ],
+      "instancia": "unica",
+      "pdf": "c11-reinicio-por-pagina.pdf",
+      "pdf_sha256": "b7fd3e60aca9cd0f63806c3ae06bedfa58a96ef5518baf340a85402f75051819",
+      "gabarito": "c11-reinicio-por-pagina.gabarito.json",
+      "gabarito_sha256": "18b2ed34fdf55bb573a0762519a6005c0fc49234541127333ee809abaef7ec51",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c12-mesma-marca-notas-distintas",
+      "casos": [
+        "C12"
+      ],
+      "instancia": "unica",
+      "pdf": "c12-mesma-marca-notas-distintas.pdf",
+      "pdf_sha256": "a029b3d7ad20f03a84ed5c1ea767e0e786b0cf2017a1a008af7808d6d70091f9",
+      "gabarito": "c12-mesma-marca-notas-distintas.gabarito.json",
+      "gabarito_sha256": "b58d7fe9f24e68e4bafffeccae60bf6c11f13b2ee72f657bcb78c165c10daf58",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c13-notas-por-capitulo",
+      "casos": [
+        "C13"
+      ],
+      "instancia": "unica",
+      "pdf": "c13-notas-por-capitulo.pdf",
+      "pdf_sha256": "28d37bc7c1a9becd8933b10527fe8fb9041eeb4a6ec4eef3df2d173175535503",
+      "gabarito": "c13-notas-por-capitulo.gabarito.json",
+      "gabarito_sha256": "b85103ea9b8996282ace3b3fd38da0e4120f39e237adece70d50c2bc72d4092a",
+      "paginas": 4,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c14-asterisco-e-cruz",
+      "casos": [
+        "C14"
+      ],
+      "instancia": "unica",
+      "pdf": "c14-asterisco-e-cruz.pdf",
+      "pdf_sha256": "0f64e83303b2ac20495f4ee548ae2bbb445b957e17a77d0cba3897419d4fc6f7",
+      "gabarito": "c14-asterisco-e-cruz.gabarito.json",
+      "gabarito_sha256": "374ced8163eeeeaa154c91fc437d3f2c9f8766cf228a52133778393c80068e2f",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-positiva",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "positiva",
+      "pdf": "c15-positiva.pdf",
+      "pdf_sha256": "07efda89474d354da0c736629e39e6c934dfe8ef16f2081c9fc6d23b2807f7d6",
+      "gabarito": "c15-positiva.gabarito.json",
+      "gabarito_sha256": "c8e750e430e46c74cf6323267924eb56b968a00264a60bd1c01c7f34356eb021",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-art",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:art.",
+      "pdf": "c15-neg-art.pdf",
+      "pdf_sha256": "a6590b3c265f061a3dd85b31f16cd0c4c91f00c1808560ed572d151191d65faf",
+      "gabarito": "c15-neg-art.gabarito.json",
+      "gabarito_sha256": "af4afee5a545c72c193094a5cb897227a8d8c83b7125937ad01709cbca3b0cf9",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-arts",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:arts.",
+      "pdf": "c15-neg-arts.pdf",
+      "pdf_sha256": "0906c6fe223bc8e5323d845f37d41ca2430b4d309bf9ece6d5d7fb3799d9ff5b",
+      "gabarito": "c15-neg-arts.gabarito.json",
+      "gabarito_sha256": "7819cc68ade91f3e26ab595a035bcd5373996da07749bfcbe059aa7eba439ac5",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-inc-iv",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:inc. IV",
+      "pdf": "c15-neg-inc-iv.pdf",
+      "pdf_sha256": "10a1e343ed4b1a51aee43d1ac2e09dd91cd85894a1385b33bdfa34219fcc4006",
+      "gabarito": "c15-neg-inc-iv.gabarito.json",
+      "gabarito_sha256": "0191b506c1ba00f2c2b91f269c5a2f353b7f1f536f07cb6c1f4e02dd1541c5ac",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-paragrafo-1o",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:§ 1º",
+      "pdf": "c15-neg-paragrafo-1o.pdf",
+      "pdf_sha256": "c13858e147243a175ed5a4815a4da08c0a187f42084fd6d349e44d85a1221fa1",
+      "gabarito": "c15-neg-paragrafo-1o.gabarito.json",
+      "gabarito_sha256": "e0d3c23c0bfd6ef98818e2150d5cc3ce7176bc2bdd1cfc9e048620f3b27c8442",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-par",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:par.",
+      "pdf": "c15-neg-par.pdf",
+      "pdf_sha256": "b24ffdaa190e068e7643b574818b302080e612b0a021c4e238005e9d09796b0e",
+      "gabarito": "c15-neg-par.gabarito.json",
+      "gabarito_sha256": "6ff84af580e2f1d495980c19d3ddd288dc1e9539a8994d48e1bcb2df224d4145",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-al",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:al.",
+      "pdf": "c15-neg-al.pdf",
+      "pdf_sha256": "7b10404b0d5442f10adb17076e4451e3b0c0382647b1cad9c3f4425c868384aa",
+      "gabarito": "c15-neg-al.gabarito.json",
+      "gabarito_sha256": "e24a889b940913f023b82e33ef0f6ae291dc062d2f9e30412b000f235a9a414f",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-fls",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:fls.",
+      "pdf": "c15-neg-fls.pdf",
+      "pdf_sha256": "eccbcb2942f986119958695c87aa859835ed7537d297bce41ca56429f08281f8",
+      "gabarito": "c15-neg-fls.gabarito.json",
+      "gabarito_sha256": "8909390a63167530f7d012ad4c65ae0f93504cc1165fb519782293418ff06c83",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-cf",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:cf.",
+      "pdf": "c15-neg-cf.pdf",
+      "pdf_sha256": "d050ff58846153548a2b4f4c5da2f4d296f8fa3919afa4f76374893f6d7c8aa6",
+      "gabarito": "c15-neg-cf.gabarito.json",
+      "gabarito_sha256": "23ff7ba25d99440d63040acb4d7878e1cbf2815c96de243e8da62ff3879ce2ab",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-v",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:v.",
+      "pdf": "c15-neg-v.pdf",
+      "pdf_sha256": "7c006f1b58c7fdcfae8c8dacaaa7389d0ab9449e0b3b7e37d4c804322d12d664",
+      "gabarito": "c15-neg-v.gabarito.json",
+      "gabarito_sha256": "89e2b0db328b1f6ad4d621d975b324765e2bb95b46ec6db29e89ad96adabbb72",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-vol",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:vol.",
+      "pdf": "c15-neg-vol.pdf",
+      "pdf_sha256": "f04d08cbf3ddb319353613573865bf2031428c35327950df54a19d89f57c208a",
+      "gabarito": "c15-neg-vol.gabarito.json",
+      "gabarito_sha256": "da25e4fd0475cf13e2fd94b43f63890a9f8b9ebe02e5ba2277e0616647b4b05d",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-p",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:p.",
+      "pdf": "c15-neg-p.pdf",
+      "pdf_sha256": "8a19273c1da97dadc974cea2913c0e4981c31a9143c6977d3505df815b595446",
+      "gabarito": "c15-neg-p.gabarito.json",
+      "gabarito_sha256": "495ccee91ba129b454d2d95c4614c3aa55ac5ea2e452a56f04159a959f02574c",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-pp",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:pp.",
+      "pdf": "c15-neg-pp.pdf",
+      "pdf_sha256": "699c4eb42e6559663a6901015a27eeb43fec7306cc71c518fe9957adc43f1179",
+      "gabarito": "c15-neg-pp.gabarito.json",
+      "gabarito_sha256": "59d61fa64be4f623c1ed49d9ae776eed7fe001a53f0429e88463e9b16af87488",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-n",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:n.",
+      "pdf": "c15-neg-n.pdf",
+      "pdf_sha256": "be83dfb175088587db4e6c0a3ed39909e7671f7dfd75723543b056ad41a7ca10",
+      "gabarito": "c15-neg-n.gabarito.json",
+      "gabarito_sha256": "891b3d5971be3d8db03e06bf32184187f42d7499c9ef60588abf23ae548cf384",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-ordinal-masc",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:ordinais 1º/2ª (1º)",
+      "pdf": "c15-neg-ordinal-masc.pdf",
+      "pdf_sha256": "b5c610c75e4be37e847fd8c9c76c8a7638b5e4be1be83b17c6ca83e71cf544be",
+      "gabarito": "c15-neg-ordinal-masc.gabarito.json",
+      "gabarito_sha256": "299c5696ce9e0d8892dd709fb9fa1e5203abd48881045dcb924a477f2a113b75",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-ordinal-fem",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:ordinais 1º/2ª (2ª)",
+      "pdf": "c15-neg-ordinal-fem.pdf",
+      "pdf_sha256": "2664a17239c2fa795b3329222de560205031c5b9d8c725a871c77d8d8e5dcae4",
+      "gabarito": "c15-neg-ordinal-fem.gabarito.json",
+      "gabarito_sha256": "cb40a4681a3907051b7de221322bdc53b447ab0995da9efd3d9456d4c674c4e5",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c15-neg-inc",
+      "casos": [
+        "C15"
+      ],
+      "instancia": "negativo:inc. IV (abreviatura com algarismo)",
+      "pdf": "c15-neg-inc.pdf",
+      "pdf_sha256": "8200c61154cefd16b569ee35dd4abf80432fe05cded7bf2afe74ccaf16d507d5",
+      "gabarito": "c15-neg-inc.gabarito.json",
+      "gabarito_sha256": "e51a34bab9169c0cf46f00a9e362b8ed301b05d30057b3dcba9f0f50f557dcaf",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c16-chamada-repetida",
+      "casos": [
+        "C16"
+      ],
+      "instancia": "unica",
+      "pdf": "c16-chamada-repetida.pdf",
+      "pdf_sha256": "f59898e4cbdc2321513a4c2865434bf29b2fa3fb609c600576f1274f86bd218c",
+      "gabarito": "c16-chamada-repetida.gabarito.json",
+      "gabarito_sha256": "ab56d7ba5e8c393c42f6e29e75e608900d42777d8b3184276446c740c5a6a69c",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c17-nota-varios-paragrafos",
+      "casos": [
+        "C17"
+      ],
+      "instancia": "unica",
+      "pdf": "c17-nota-varios-paragrafos.pdf",
+      "pdf_sha256": "968ae1b4f03824e1e5dacff9c0fe24b80bfad05f91c7522763a8ae6d3030f840",
+      "gabarito": "c17-nota-varios-paragrafos.gabarito.json",
+      "gabarito_sha256": "bbcee21e313059aa84023b8a284755a394f0f4caaf0562c0199db2d0b3f07c9f",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c18-nota-continua-sem-numero",
+      "casos": [
+        "C18"
+      ],
+      "instancia": "unica",
+      "pdf": "c18-nota-continua-sem-numero.pdf",
+      "pdf_sha256": "37b7e8e63d8e62eaaf2788714a304503213126681b5196e58e1e8c5b88d68334",
+      "gabarito": "c18-nota-continua-sem-numero.gabarito.json",
+      "gabarito_sha256": "e6828186aa7a48baff14881e9ba059d57783bd4087756be92295a0bb88b37f73",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c19-nota-reclassificada-corpo",
+      "casos": [
+        "C19"
+      ],
+      "instancia": "unica",
+      "pdf": "c19-nota-reclassificada-corpo.pdf",
+      "pdf_sha256": "dc0235143cd15715a0a1cea35351315f60c2d6135eaa04dfe0ea78cbd47926b3",
+      "gabarito": "c19-nota-reclassificada-corpo.gabarito.json",
+      "gabarito_sha256": "10a8c6b9829e61f66b340d7e24b83a3400fd4a6b01ba9508a6035b24a1aa2372",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c20-entre-paginas",
+      "casos": [
+        "C20"
+      ],
+      "instancia": "entre-paginas",
+      "pdf": "c20-entre-paginas.pdf",
+      "pdf_sha256": "7e641238aba219a800b314fdc0b6691bde283022ca60a290380e26163dc185a5",
+      "gabarito": "c20-entre-paginas.gabarito.json",
+      "gabarito_sha256": "20987cdbd367949caa38bbf118432aaf811615407157039777f76bd487942845",
+      "paginas": 2,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c20-entre-colunas",
+      "casos": [
+        "C20"
+      ],
+      "instancia": "entre-colunas",
+      "pdf": "c20-entre-colunas.pdf",
+      "pdf_sha256": "2d9b2147b63f7e56ea87f48a613c18de13e5f4976055bb17522edd552fa44bba",
+      "gabarito": "c20-entre-colunas.gabarito.json",
+      "gabarito_sha256": "c65e13bcea4d59ce77ff9d76e1f8a7b5556c1fd824f927d424facb76f5c6f254",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c21-paragrafo-interrompido-figura",
+      "casos": [
+        "C21"
+      ],
+      "instancia": "unica",
+      "pdf": "c21-paragrafo-interrompido-figura.pdf",
+      "pdf_sha256": "c55e5f5151c9b31a9b4d6c035b6fd7aa0cb70521c3edd68c31ff78d7dc487a94",
+      "gabarito": "c21-paragrafo-interrompido-figura.gabarito.json",
+      "gabarito_sha256": "901248dac9766aead8d4894188991910bf225d170b44d328ec86c9a8e7a93298",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c22-formula-display",
+      "casos": [
+        "C22"
+      ],
+      "instancia": "unica",
+      "pdf": "c22-formula-display.pdf",
+      "pdf_sha256": "c8808da39698e520b1d440b617a4152ebb11ba06d226f55c5149f2fa7c8b680b",
+      "gabarito": "c22-formula-display.gabarito.json",
+      "gabarito_sha256": "dde1c9a24f392bb341008f7494f500199b10a54d0fe0fb4909225552a022a30b",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c23-folio-p",
+      "casos": [
+        "C23"
+      ],
+      "instancia": "decoracao:p. N",
+      "pdf": "c23-folio-p.pdf",
+      "pdf_sha256": "01597b359d39579d142b96da8c831a249d3c8cd4586225001e0fb0857904e97a",
+      "gabarito": "c23-folio-p.gabarito.json",
+      "gabarito_sha256": "fffbb78d356f0fd9f11c19564c9d434dacab9b04d901669c5f3a063ca6ab2125",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c23-folio-pagina",
+      "casos": [
+        "C23"
+      ],
+      "instancia": "decoracao:Página N",
+      "pdf": "c23-folio-pagina.pdf",
+      "pdf_sha256": "8d5f3f81724ef32cf4e5142c03e73420d2d39ee21d4c960a40ffe0ee0232d9f9",
+      "gabarito": "c23-folio-pagina.gabarito.json",
+      "gabarito_sha256": "e3b099fd015463230bdcf3c9c1169148912790e56e8a1cba2b50d8cc09f98298",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c23-folio-travessao",
+      "casos": [
+        "C23"
+      ],
+      "instancia": "decoracao:— N —",
+      "pdf": "c23-folio-travessao.pdf",
+      "pdf_sha256": "abc3ae8b2022ca6ff3c58c3e10640a97b3f4769e2dbe5f3519ca325b92a472f5",
+      "gabarito": "c23-folio-travessao.gabarito.json",
+      "gabarito_sha256": "0a472040bb5f91acaf1b4c33e65343b0eba25c1c58947033df7d2a00a71289b0",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c24-pagelabels-ausente",
+      "casos": [
+        "C24"
+      ],
+      "instancia": "ausente",
+      "pdf": "c24-pagelabels-ausente.pdf",
+      "pdf_sha256": "e4510d74732c90deb810fc2870f3487a34f2d0105ec55b6a4f9d115704efacad",
+      "gabarito": "c24-pagelabels-ausente.gabarito.json",
+      "gabarito_sha256": "32c15a97e99d93e8a27cc0753b7dfe6a7a1c52420be79e6f6877ca7680cbd686",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c24-pagelabels-coincidente",
+      "casos": [
+        "C24"
+      ],
+      "instancia": "coincidente",
+      "pdf": "c24-pagelabels-coincidente.pdf",
+      "pdf_sha256": "783dc090b5ea2737c095fdb10f92b3641720bebe107ec587da40f1b11239dc41",
+      "gabarito": "c24-pagelabels-coincidente.gabarito.json",
+      "gabarito_sha256": "9c434cbe417024549a59f52cfc9fb7a1d30af072113545034b109563c2d08470",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c24-pagelabels-divergente",
+      "casos": [
+        "C24"
+      ],
+      "instancia": "divergente",
+      "pdf": "c24-pagelabels-divergente.pdf",
+      "pdf_sha256": "10e28fad0109dd322ced574e527487b63312143048777b34d57d9118243049d1",
+      "gabarito": "c24-pagelabels-divergente.gabarito.json",
+      "gabarito_sha256": "bb595994c20db89d1e0df8c507eefa81adcf34976c1d396ebf50d5e41863db3c",
+      "paginas": 3,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c25-mobiliario-x-repetido",
+      "casos": [
+        "C25"
+      ],
+      "instancia": "unica",
+      "pdf": "c25-mobiliario-x-repetido.pdf",
+      "pdf_sha256": "7db583e5ddc2a63df40b4282c69ad1426ad66ae361a86606f1b6d5567c827d11",
+      "gabarito": "c25-mobiliario-x-repetido.gabarito.json",
+      "gabarito_sha256": "ae8dfae6f4955994cd72f3a10c9af1c3acbdfd2c2744747e3f43484a9da9e8d5",
+      "paginas": 4,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    },
+    {
+      "nome": "c26-repeticao-ocr",
+      "casos": [
+        "C26"
+      ],
+      "instancia": "unica",
+      "pdf": "c26-repeticao-ocr.pdf",
+      "pdf_sha256": "12a1b96471a6a34de8fc064fdd2ae2d2e439776dde1e387a584e25abc7f2dd07",
+      "gabarito": "c26-repeticao-ocr.gabarito.json",
+      "gabarito_sha256": "0b2cdf856d14be60c3521f952967c87d8a78e56cd48e200a489f5cecf6f01e39",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+    }
+  ]
+}
