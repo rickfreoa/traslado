@@ -5,6 +5,7 @@
 Confere o gerador benchmarks/corpus-a/gerar.py, sem usar codigo de src/: determinismo, manifesto coerente com o
 versionado, gabaritos bem-formados, cobertura de C1-C37 e das contagens exigidas, e, por construcao, que o texto
 declarado no gabarito esta mesmo na pagina declarada do PDF gerado (extracao simples do PyMuPDF)."""
+import codecs
 import hashlib
 import importlib.util
 import json
@@ -37,6 +38,7 @@ TIPOS = {
     "conversao": ["status_aceitos", "paginas"],
     "sem_confirmed": [],
     "ordem": ["pagina", "sequencia"],
+    "marca_e_ordem": ["pagina", "corpo_antes", "itens"],
     "nao_fundido": ["pagina", "texto", "corpo_vizinho"],
     "cardinalidade": ["nota", "footnote_links"],
     "nota": ["pagina", "marca_impressa", "inicio", "contem", "partes_min"],
@@ -63,7 +65,7 @@ TIPOS = {
     "diagnostico_intercalacao": [],
     "texto_bloco": ["pagina", "texto"],
 }
-CONDICOES = {"igual", "nulo", "maior_que", "menor_que", "maior_ou_igual", "aproximado"}
+CONDICOES = {"igual", "nulo", "maior_que", "menor_que", "maior_ou_igual", "aproximado", "em", "algum_maior_que"}
 AVISOS = {"source_encoding_inferred", "exif_orientation_applied", "native_text_illegible_suspect",
           "private_use_glyphs", "encoding_mismatch_suspect", "detached_diacritics_suspect"}
 FORMS = {"digits", "roman", "letter", "asterisk", "dagger", "symbol", "unknown"}
@@ -177,12 +179,17 @@ class CorpusAE3(unittest.TestCase):
                 self.assertEqual(g["formato"], "traslado-corpus-a/gabarito-1")
                 self.assertEqual(g["fixture"], nome)
                 self.assertTrue(g["itens"])
-                self.assertTrue(any(i["gate"] for i in g["itens"]))
+                if g.get("suplementar"):
+                    self.assertFalse(any(i["gate"] for i in g["itens"]), nome)
+                else:
+                    self.assertTrue(any(i["gate"] for i in g["itens"]), nome)
                 for it in g["itens"]:
                     self.assertTrue(it["id"].startswith(nome + ":"), it["id"])
                     self.assertNotIn(it["id"], ids)
                     ids.add(it["id"])
                     self.assertIn(it["tipo"], TIPOS, it["id"])
+                    self.assertTrue(it["regra"].endswith("brancos colapsados e aparados nas bordas."), it["id"])
+                    self._sem_bordas(it, it["id"])
                     self.assertIsInstance(it["gate"], bool)
                     for campo in TIPOS[it["tipo"]]:
                         self.assertIn(campo, it, f"{it['id']}: falta {campo}")
@@ -199,16 +206,31 @@ class CorpusAE3(unittest.TestCase):
                         self.assertIn(mk["form"], FORMS)
                         self.assertIn(mk["presentation"], PRESENTATIONS)
                         self.assertEqual(mk["printed"], it["chamada"]["impressa"])
-                        self.assertEqual(len(it["chamada"]["contexto_esq"]), 20, it["id"])
+                        self.assertTrue(0 < len(it["chamada"]["contexto_esq"]) <= 20, it["id"])
                         self.assertTrue(set(it["estados_aceitos"]) <= {"confirmed", "candidate"})
                         self.assertTrue(it["nota"]["inicio"])
                     if it["tipo"] == "ancora_proibida":
-                        self.assertEqual(len(it["contexto_esq"]), 20, it["id"])
+                        self.assertTrue(0 < len(it["contexto_esq"]) <= 20, it["id"])
+                    if it["tipo"] == "ligacao_proibida" and "mark" in it["chamada"]:
+                        self.assertIn(it["chamada"]["mark"]["form"], FORMS)
+                        self.assertIn(it["chamada"]["mark"]["presentation"], PRESENTATIONS)
+                    if it["tipo"] == "sinal" and "em" in it:
+                        self.assertEqual({codecs.lookup(a).name for a in it["em"]}, set(it["canonicos"]), it["id"])
                     if it["tipo"] == "rotulo_pagina":
                         for k in ("state_aceitos", "state_proibidos"):
                             self.assertTrue(set(it.get(k, [])) <= STATES)
                     if it["tipo"] in ("alternativas", "continuacao_nota"):
                         self.assertEqual([a["forma"] for a in it["aceitas"]], ["A", "B"])
+
+    def _sem_bordas(self, v, iid):
+        if isinstance(v, str):
+            self.assertEqual(v, v.strip(), iid)
+        elif isinstance(v, list):
+            for x in v:
+                self._sem_bordas(x, iid)
+        elif isinstance(v, dict):
+            for x in v.values():
+                self._sem_bordas(x, iid)
 
     def test_cobertura_e_contagens(self):
         casos = {}
@@ -233,7 +255,7 @@ class CorpusAE3(unittest.TestCase):
         self.assertEqual(sorted(casos["C33"]), ["corpo", "curta", "ilegivel"])
         self.assertEqual(sorted(casos["C34"]), sorted([f"exif:{m}" for m in range(2, 9)] + ["marca-1", "sem-marca"]))
         self.assertEqual(sorted(casos["C35"]), ["identico", "numerado"])
-        self.assertEqual(sorted(casos["C36"]), sorted(["pdf-macroman", "txt-utf8-como-1252"] + [
+        self.assertEqual(sorted(casos["C36"]), sorted(["pdf-macroman", "txt-utf8-como-1252", "negativo-pdf:Yalçıner+IRMÃ"] + [
             f"negativo:{p}" for p in ("IRMÃ", "AMANHÃ", "SIMÕES", "São", "Yalçıner")]))
         self.assertEqual(sorted(casos["C37"]), sorted(["negativo:the company´s board", "negativo:shareholders´ equity",
                                                        "negativo:dell´impresa", "positivo:Presta c¸ ˜ao"]))
@@ -249,6 +271,10 @@ class CorpusAE3(unittest.TestCase):
         # C18 e C21 registram as duas saidas aceitas
         self.assertTrue(any(i["tipo"] == "continuacao_nota" for i in self.gabaritos["c18-nota-continua-sem-numero"]["itens"]))
         self.assertTrue(any(i["tipo"] == "alternativas" for i in self.gabaritos["c21-paragrafo-interrompido-figura"]["itens"]))
+        # C12 e C14: ligacoes proibidas com a mesma forma de marca da chamada
+        for nome, form in (("c12-mesma-marca-notas-distintas", {"asterisk"}), ("c14-asterisco-e-cruz", {"asterisk", "dagger"})):
+            fs = {i["chamada"]["mark"]["form"] for i in self.gabaritos[nome]["itens"] if i["tipo"] == "ligacao_proibida"}
+            self.assertEqual(fs, form, nome)
         # C14: formas asterisk e dagger
         forms = {i["chamada"]["mark"]["form"] for i in self.gabaritos["c14-asterisco-e-cruz"]["itens"] if i["tipo"] == "ligacao"}
         self.assertEqual(forms, {"asterisk", "dagger"})
@@ -273,6 +299,10 @@ class CorpusAE3(unittest.TestCase):
                 def ha(p, s):
                     self.assertIn(_norm(s), txt[p - 1], f"{nome} p.{p}: {s!r}")
 
+                def ha_seq(p, *partes):
+                    padrao = r"\s?".join(re.escape(_norm(x)) for x in partes if x)
+                    self.assertRegex(txt[p - 1], padrao, f"{nome} p.{p}: {partes!r}")
+
                 for it in g["itens"]:
                     t = it["tipo"]
                     if t == "ligacao":
@@ -281,11 +311,11 @@ class CorpusAE3(unittest.TestCase):
                     elif t == "ligacao_proibida":
                         ha(it["nota"]["pagina"], self._nota_texto(it["nota"]))
                         if "trecho" in it["chamada"]:
-                            ha(it["chamada"]["pagina"], it["chamada"]["contexto_esq"] + it["chamada"]["trecho"])
+                            ha_seq(it["chamada"]["pagina"], it["chamada"]["contexto_esq"], it["chamada"]["trecho"])
                         else:
                             self._conferir_chamada(doc, it["chamada"], nome)
                     elif t == "ancora_proibida":
-                        ha(it["pagina"], it["contexto_esq"] + it["trecho"] + it["contexto_dir"])
+                        ha_seq(it["pagina"], it["contexto_esq"], it["trecho"], it["contexto_dir"])
                     elif t == "rotulo_pagina":
                         self._conferir_rotulo(doc, it, nome)
                     elif t == "sem_deslocamento":
@@ -335,6 +365,12 @@ class CorpusAE3(unittest.TestCase):
                             ha(it["pagina"], it["legenda"])
                     elif t == "texto_md_contagem" and it["gate"]:
                         self.assertEqual(sum(s.count(_norm(it["texto"])) for s in txt), it["contagem"])
+                    elif t == "marca_e_ordem":
+                        base = txt[it["pagina"] - 1]
+                        pos = [base.find(_norm(it["corpo_antes"]))] + [base.find(_norm(f"{x['marca']} {x['texto']}"))
+                                                                         for x in it["itens"]]
+                        self.assertNotIn(-1, pos, nome)
+                        self.assertEqual(pos, sorted(pos), nome)
                     elif t == "texto_nativo":
                         ha(it["pagina"], it["observado"])
                     elif t == "texto_bloco":
@@ -395,16 +431,18 @@ class CorpusAE3(unittest.TestCase):
                 if it["method"] == "fallback":
                     self.assertRaises(UnicodeDecodeError, dados.decode, "utf-8")
                 texto = dados.decode(cod)
-                self.assertEqual(texto, it["texto"], nome)
+                self.assertEqual(_norm(texto), _norm(it["texto"]), nome)
                 self.assertNotIn("\ufffd", texto)
             elif it["tipo"] == "resultado":
                 self.assertRaises(UnicodeDecodeError, dados.decode, "utf-8")
                 self.assertRaises(UnicodeDecodeError, dados.decode, "cp1252")
             elif it["tipo"] == "sinal" and it["caminho"].endswith("source_encoding.method") and it["igual"] == "declared":
-                nm = next(i["igual"] for i in g["itens"] if i["tipo"] == "sinal" and i["caminho"].endswith(".name"))
-                self.assertIn(b"charset=" + nm.encode(), dados.lower().replace(b'charset="', b"charset="), nome)
+                sn = next(i for i in g["itens"] if i["tipo"] == "sinal" and i["caminho"].endswith(".name"))
+                rotulo = re.search(rb'charset="?([A-Za-z0-9_-]+)', dados).group(1).decode()
+                self.assertIn(codecs.lookup(rotulo).name, sn["canonicos"], nome)
+                self.assertIn(rotulo.lower(), sn["em"], nome)
                 self.assertRaises(UnicodeDecodeError, dados.decode, "utf-8")
-                texto = dados.decode(nm)
+                texto = dados.decode(rotulo)
         for it in g["itens"]:
             if it["tipo"] == "texto_presente":
                 for s in it["textos"]:
