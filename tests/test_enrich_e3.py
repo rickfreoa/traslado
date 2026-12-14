@@ -1,0 +1,501 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Ricardo Peres Freoa
+"""E3 (3.0.0): módulos próprios em src/traslado/enrich/ e emenda mkd (K2 a K6).
+
+Unitários por módulo, com casos construídos no próprio teste; integração sobre as fixtures da Camada A
+(benchmarks/corpus-a/gerar.py): emissão pelo worker (scripts/emitir_v2.py), validação pelo validador do contrato,
+oráculo avaliar.py quando existe e não interferência frente à base t30/e2 (24c20aa)."""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import codecs
+import copy
+from dataclasses import asdict
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from traslado import enrich, worker
+from traslado.enrich import blocos, fatos, footnotes, motores, pagination, sinais
+from traslado.errors import ConversionError
+from traslado.formats import decode_text_source
+from traslado.model import Block, Document, Options, Page
+from traslado.model_v2 import para_v2
+from traslado.render import layout
+
+RAIZ = Path(__file__).resolve().parents[1]
+SRC = Path(enrich.__file__).resolve().parents[2]
+CORPUS = RAIZ / "benchmarks" / "corpus-a"
+EMISSOR = RAIZ / "scripts" / "emitir_v2.py"
+VALIDADOR = RAIZ / "scripts" / "validar_modelo_v2.py"
+TEM_PDF = importlib.util.find_spec("fitz") is not None and importlib.util.find_spec("PIL") is not None
+BASE_E2 = "24c20aa"
+# Limites do caminho padrão declarados pela coordenação (14/12/2026; mesmo fundamento do pré-registro 13.1): o
+# gabarito exige mudança do document.md, vedada pela identidade --schema 1 com a 2.x; e falhas de ambiente/motor
+# fora do escopo da E3 (OCR do C8, delimitador de CSV do classic no C27). Ficam reprovados e listados no relatório.
+REPROVADOS_DECLARADOS = {
+    "c04-cabecalho-igual-titulo:T1", "c07-hifen-composto:W1", "c07-hifen-composto:W2", "c07-hifen-composto:W3",
+    "c07-hifen-composto:W4", "c20-entre-paginas:J1", "c20-entre-colunas:J1", "c20-entre-colunas:W1",
+    "c26-repeticao-ocr:D1", "c08-scan-degradado:E1", "c27-cp1252-csv:D1"}
+
+
+def _carregar(caminho: Path, nome: str):
+    spec = importlib.util.spec_from_file_location(nome, caminho)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# --------------------------------------------------------------------------------------------- cópias empacotadas
+class CopiasDoContrato(unittest.TestCase):
+    @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente (pacote de release)")
+    def test_validador_e_esquema_empacotados_sao_identicos_aos_do_contrato(self):
+        pacote = Path(enrich.__file__).resolve().parent / "contrato"
+        self.assertEqual((pacote / "scripts" / "validar_modelo_v2.py").read_bytes(), VALIDADOR.read_bytes())
+        self.assertEqual((pacote / "docs" / "contratos" / "modelo-v2.schema.json").read_bytes(),
+                         (RAIZ / "docs" / "contratos" / "modelo-v2.schema.json").read_bytes())
+
+    @unittest.skipUnless((RAIZ / "docs" / "pre-registro" / "lexico-comum.txt").exists(), "docs/ ausente")
+    def test_lexico_empacotado_e_o_congelado(self):
+        self.assertEqual((Path(enrich.__file__).resolve().parent / "lexico-comum.txt").read_bytes(),
+                         (RAIZ / "docs" / "pre-registro" / "lexico-comum.txt").read_bytes())
+        self.assertIn("não", sinais.lexico())
+
+
+# --------------------------------------------------------------------------------------------- K2 (formats)
+class CodificacaoDeEntradaK2(unittest.TestCase):
+    def test_ordem_bom_declarado_utf8_recuo(self):
+        t = "Ação “citação” — nº 1ª"
+        self.assertEqual(decode_text_source(b"\xef\xbb\xbf" + t.encode(), ".txt"), (t, {"name": "utf-8", "method": "bom"}))
+        self.assertEqual(decode_text_source(codecs.BOM_UTF16_LE + t.encode("utf-16-le"), ".txt")[1]["name"], "utf-16-le")
+        self.assertEqual(decode_text_source(codecs.BOM_UTF16_BE + t.encode("utf-16-be"), ".csv")[1]["method"], "bom")
+        self.assertEqual(decode_text_source(t.encode(), ".txt"), (t, {"name": "utf-8", "method": "utf8_valid"}))
+        self.assertEqual(decode_text_source(t.encode("cp1252"), ".txt"), (t, {"name": "windows-1252", "method": "fallback"}))
+
+    def test_declarado_prevalece_sobre_utf8_e_iso_8859_1_em_html_e_1252(self):
+        html = '<meta charset="windows-1252"><p>Ação</p>'.encode("cp1252")
+        self.assertEqual(decode_text_source(html, ".html")[1], {"name": "windows-1252", "method": "declared"})
+        equiv = '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1"><p>sessão</p>'.encode("latin-1")
+        self.assertEqual(decode_text_source(equiv, ".htm")[1]["method"], "declared")
+        # UTF-8 válido declarado Windows-1252: segue o declarado (classe A, condição ii).
+        valido = '<meta charset="windows-1252"><p>Ação</p>'.encode("utf-8")
+        self.assertEqual(decode_text_source(valido, ".html")[0], '<meta charset="windows-1252"><p>AÃ§Ã£o</p>')
+        xml = '<?xml version="1.0" encoding="ISO-8859-1"?><a>ção</a>'.encode("latin-1")
+        self.assertEqual(decode_text_source(xml, ".xml")[1], {"name": "iso8859-1", "method": "declared"})
+        self.assertEqual(decode_text_source('<meta charset="utf-8">é'.encode(), ".txt")[1]["method"], "utf8_valid")
+
+    def test_byte_sem_caractere_atribuido_e_malformed(self):
+        for byte in (b"\x81", b"\x8d", b"\x8f", b"\x90", b"\x9d"):
+            with self.assertRaises(ConversionError) as cm:
+                decode_text_source(b"texto " + byte + b" fim \xe7", ".txt")
+            self.assertEqual(cm.exception.code, "malformed")
+
+    def test_utf8_valido_sem_bom_nao_e_reinterpretado(self):
+        dados = "Ação e decisão".encode()
+        self.assertEqual(decode_text_source(dados, ".txt")[0], "Ação e decisão")
+
+
+# --------------------------------------------------------------------------------------------- K3 (formats)
+@unittest.skipUnless(TEM_PDF, "Pillow ausente")
+class OrientacaoExifK3(unittest.TestCase):
+    def _jpeg(self, root: Path, marca: int | None) -> Path:
+        from PIL import Image
+        im = Image.new("RGB", (40, 20), (255, 255, 255))
+        im.putpixel((0, 0), (255, 0, 0))
+        exif = Image.Exif()
+        if marca is not None:
+            exif[0x0112] = marca
+        caminho = root / f"m{marca}.jpg"
+        im.save(caminho, "JPEG", exif=exif.tobytes(), quality=100)
+        return caminho
+
+    def test_marca_aplicada_e_registrada(self):
+        from traslado.formats import extract
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            for marca, dims, aplicada in ((None, (40, 20), False), (1, (40, 20), False), (3, (40, 20), True),
+                                          (6, (20, 40), True), (8, (20, 40), True), (5, (20, 40), True)):
+                fonte = self._jpeg(root, marca)
+                work = root / f"w{marca}"
+                work.mkdir()
+                doc = Document(fonte.name, "0" * 64)
+                extract(fonte, work, Options(mode="native"), doc)
+                page = doc.pages[0]
+                self.assertEqual(page.image_orientation, {"exif": marca, "applied": aplicada})
+                self.assertEqual((page.geometry["width"], page.geometry["height"]), dims)
+                self.assertEqual("exif_orientation_applied" in page.warnings, aplicada)
+                from PIL import Image
+                with Image.open(work / "assets" / "image-1.png") as png:
+                    self.assertEqual(png.size, dims)
+
+
+# --------------------------------------------------------------------------------------------- K4 e K6 (sinais)
+class SinaisK4K6(unittest.TestCase):
+    LEGIVEL = ("A Lei Das Sociedades Por Acoes Trata Da Companhia E Do Acionista Que Tem Direito De Voto Para Eleger "
+               "Os Membros Do Conselho Com Mandato De Tres Anos Sem Perda Da Reeleicao Como Previsto No Estatuto")
+
+    def test_deslocamento_de_ponto_de_codigo_e_de_letra(self):
+        k29 = "".join(chr(ord(c) - 29) if c != " " else c for c in self.LEGIVEL)
+        cesar = "".join(chr((ord(c) - 97 + 3) % 26 + 97) if c.islower() else
+                        (chr((ord(c) - 65 + 3) % 26 + 65) if c.isupper() else c) for c in self.LEGIVEL)
+        a = sinais.legibilidade(k29)
+        self.assertEqual(a["shifted_alphabet"]["k"], 29)
+        self.assertLess(a["common_word_ratio"], 0.02)
+        # Palavra pelo 14.7, item 1: o "A" deslocado vira "$", que some ao aparar as bordas.
+        self.assertEqual(a["word_count"], len(self.LEGIVEL.split()) - self.LEGIVEL.split().count("A") - self.LEGIVEL.split().count("E"))
+        self.assertEqual(sinais.legibilidade(cesar)["shifted_alphabet"]["k"], -3)
+        self.assertIsNone(sinais.legibilidade(self.LEGIVEL)["shifted_alphabet"])
+
+    def test_negativos_e_guarda_de_tokens_curtos(self):
+        for texto in (" ".join(str(i) for i in range(100)), "0 1 " * 40, "I II III IV V VI VII VIII IX X " * 4,
+                      " ".join(f"{i} {'ABCDE'[i % 5]}" for i in range(1, 60)), "CG EJ WH PA XB DK QK BQ WP LT " * 5,
+                      "Hauptversammlungsbeschluss Aufsichtsratsvorsitzender Tochtergesellschaftsbeteiligung " * 10,
+                      "Pacta sunt servanda et rebus sic stantibus " * 6, "Tag along, 150, 152 Índice, 33 " * 10):
+            with self.subTest(texto=texto[:30]):
+                self.assertIsNone(sinais.legibilidade(texto)["shifted_alphabet"])
+        self.assertIsNone(sinais.legibilidade("Ab " * 30)["shifted_alphabet"])  # menos de 25 palavras distintas úteis
+
+    def test_pua_razao_sobre_nao_brancos(self):
+        s = sinais.legibilidade(" item um  item dois")
+        self.assertAlmostEqual(s["private_use_ratio"], 2 / s["nonspace_chars"])
+        self.assertEqual(s["nonspace_chars"], len("itemumitemdois"))
+
+    def test_codificacao_so_detecta(self):
+        self.assertGreater(sinais.codificacao("A aÃ§Ã£o foi proposta.")["utf8_as_1252"], 0)
+        pos = sinais.codificacao("A aÁ„o e a deliberaÁ„o sobre a cess„o de marÁo.")
+        self.assertGreater(pos["mac_roman_for"], 0)
+        for neg in ("IRMÃ", "AMANHÃ", "SIMÕES", "São", "Yalçıner", "the company´s board", "shareholders´ equity",
+                    "dell´impresa", "Ação e sessão de março"):
+            with self.subTest(neg=neg):
+                self.assertEqual(sinais.codificacao(f"O parecer citado por {neg} foi juntado."),
+                                 {"mac_roman_for": 0, "mac_roman_against": 0, "utf8_as_1252": 0, "detached_diacritics": 0}
+                                 if "´" not in neg else sinais.codificacao(f"O parecer citado por {neg} foi juntado.")
+                                 | {"utf8_as_1252": 0, "detached_diacritics": 0})
+        self.assertGreater(sinais.codificacao("Presta c¸ ˜ao de contas")["detached_diacritics"], 0)
+
+    def test_repeticao_degenerada(self):
+        linha = "Os administradores tomaram posse mediante termo lavrado no livro próprio."
+        ruido = [linha, linha.replace("o l", "o-l"), linha.upper(), linha + " e", "x " + linha, linha]
+        self.assertGreater(sinais._repeticao("\n".join(ruido)), 0.5)
+        distintas = ["A assembleia aprovou as contas do exercício social encerrado",
+                     "O conselho fiscal emitiu parecer favorável sem ressalvas relevantes",
+                     "Os acionistas dissidentes exerceram o direito de recesso no prazo",
+                     "A diretoria apresentou o relatório anual da administração ontem",
+                     "Foi eleito novo membro para o conselho com mandato de dois anos",
+                     "O dividendo mínimo obrigatório será pago até o fim do mês"]
+        self.assertFalse(sinais._repeticao("\n".join(distintas)))
+
+
+# --------------------------------------------------------------------------------------------- pagination
+class PaginaImpressa(unittest.TestCase):
+    def test_folio_e_decoracoes(self):
+        for t, esperado in (("12", "12"), ("p. 12", "12"), ("Página 13", "13"), ("— 14 —", "14"), ("xiv", "xiv"),
+                            ("pág. 7", "7"), ("Id.", None), ("Civil", None), ("12 de 30", None), ("CdL", None)):
+            with self.subTest(t=t):
+                self.assertEqual(pagination.folio(t), esperado)
+
+    def _ctx(self, declarados, observados, escaneada=False):
+        paginas = []
+        for i, (d, o) in enumerate(zip(declarados, observados), 1):
+            blocos_ = [] if o is None else [fatos.BlocoF({"text": o, "bbox": [290, 800, 300, 810], "role": "furniture"})]
+            pv = {"index": i, "route": "ocr" if escaneada else "native", "quality_signals": {}}
+            paginas.append(fatos.PaginaF(pv, None, blocos_, escaneada, 595.0, 842.0, d))
+        return fatos.Contexto({}, Document("x.pdf", "0" * 64), None, "pdf", paginas, 11.0, "c", "s")
+
+    def test_estados(self):
+        ctx = self._ctx(["i", "1", "5", None, None], ["i", "2", None, "8", None])
+        pagination.aplicar(ctx)
+        est = [p.v2["labels"]["state"] for p in ctx.paginas]
+        self.assertEqual(est[:2], ["confirmed", "divergent"])
+        self.assertTrue(ctx.paginas[1].v2["labels"]["divergence"])
+        # Só declarado, sem fólio: nunca confirmed (C10); a sequência do vizinho dá inferred.
+        self.assertEqual((est[2], ctx.paginas[2].v2["labels"]["inferred"]), ("inferred", "3"))
+        self.assertEqual(ctx.paginas[4].v2["labels"]["inferred"], "9")
+        ctx = self._ctx(["7"], [None])
+        pagination.aplicar(ctx)
+        self.assertEqual(ctx.paginas[0].v2["labels"]["state"], "unknown")
+        self.assertEqual(est[4], "inferred")
+
+    def test_escaneado_nunca_confirmed(self):
+        ctx = self._ctx(["1", "2"], ["1", "2"], escaneada=True)
+        pagination.aplicar(ctx)
+        self.assertEqual({p.v2["labels"]["state"] for p in ctx.paginas}, {"inferred"})
+
+
+# --------------------------------------------------------------------------------------------- blocos (divisão)
+class DivisaoDeBloco(unittest.TestCase):
+    def _doc(self):
+        texto = "1 Primeira nota do rodapé.\n2 Segunda nota do rodapé."
+        linhas = [{"bbox": [72, 760, 300, 770], "spans": [{"text": "1 Primeira nota do rodapé.", "size": 8.0, "flags": 4,
+                                                           "font": "T", "bbox": [72, 760, 300, 770]}]},
+                  {"bbox": [72, 771, 300, 781], "spans": [{"text": "2 Segunda nota do rodapé.", "size": 8.0, "flags": 4,
+                                                           "font": "T", "bbox": [72, 771, 300, 781]}]}]
+        b = Block("text", texto, [72, 760, 300, 781], engine="pymupdf", role="body", lines=linhas)
+        page = Page(1, "native", [Block("text", "Corpo.", [72, 100, 300, 110], engine="pymupdf", role="body"), b])
+        page.geometry = {"width": 595.0, "height": 842.0, "rotation": 0}
+        doc = Document("x.pdf", "a" * 64, [page], options={"mode": "auto"})
+        return doc, para_v2(doc, layout(doc))
+
+    def test_substrings_exatas_e_render_map_com_os_mesmos_intervalos(self):
+        doc, v2 = self._doc()
+        base = copy.deepcopy(v2)
+        ctx = fatos.coletar(v2, doc, None)
+        pag = ctx.paginas[0]
+        novos = blocos.dividir(ctx, pag, pag.blocos[1], [0, 1])
+        self.assertEqual(len(novos), 2)
+        blocos.reidentificar(ctx)
+        textos = [b["text"] for b in v2["pages"][0]["blocks"]]
+        self.assertEqual("".join(textos), "".join(b["text"] for b in base["pages"][0]["blocks"]))
+        self.assertEqual(textos[1:], ["1 Primeira nota do rodapé.\n", "2 Segunda nota do rodapé."])
+        self.assertEqual([b["ordinal"] for b in v2["pages"][0]["blocks"]], [0, 1, 2])
+        cobre = lambda m: sorted((r["char_start"], r["char_end"]) for r in m)
+        uniao = lambda ivs: [(a, b) for a, b in ivs]
+        self.assertEqual(sum(b - a for a, b in cobre(v2["render_map"])), sum(b - a for a, b in cobre(base["render_map"])))
+        md = layout(doc).markdown
+        for r in v2["render_map"]:
+            b = next(x for x in v2["pages"][0]["blocks"] if x["id"] == r["block_id"])
+            self.assertEqual(md[r["char_start"]:r["char_end"]], b["text"][r["source_start"]:r["source_end"]])
+        self.assertEqual(enrich.validar(v2), [])
+
+    def test_divisao_insegura_nao_muda_nada(self):
+        doc, v2 = self._doc()
+        ctx = fatos.coletar(v2, doc, None)
+        bf = ctx.paginas[0].blocos[1]
+        bf.offs = None
+        self.assertIsNone(blocos.dividir(ctx, ctx.paginas[0], bf, [0, 1]))
+
+
+# --------------------------------------------------------------------------------------------- footnotes
+class Notas(unittest.TestCase):
+    def test_formas_de_marca(self):
+        self.assertEqual(footnotes.forma("12"), ("digits", 12))
+        self.assertEqual(footnotes.forma("*"), ("asterisk", None))
+        self.assertEqual(footnotes.forma("†"), ("dagger", None))
+        self.assertEqual(footnotes.forma("iv"), ("roman", 4))
+
+    def test_achatada_e_lista_negativa(self):
+        achados = lambda t: [m.group(1) for m in footnotes._ACHATADA.finditer(t)
+                             if m.group(1).lower() not in footnotes.NEGATIVOS]
+        self.assertEqual(achados("segue a orientação majoritária.12 Em seguida"), ["majoritária"])
+        for neg in ("art.12 da lei", "arts.12 e 13", "fls.12 dos autos", "cf.12 do", "v.12 ao", "vol.12 da",
+                    "p.12 do", "pp.12-15 e", "n.12 disciplina", "par.12 da", "al.12 do", "inc.4 da", "taxa de 1.5 ao"):
+            with self.subTest(neg=neg):
+                self.assertEqual(achados(neg), [])
+
+
+@unittest.skipUnless(TEM_PDF, "PyMuPDF ausente")
+class NotasEmPdfConstruido(unittest.TestCase):
+    def _pdf(self, root: Path) -> Path:
+        import fitz
+        doc = fitz.open()
+        for n in (1, 2):
+            pg = doc.new_page(width=595, height=842)
+            y = 120
+            for frase in ("O edital indica local e data da assembleia", "e a ordem do dia, sem rubrica genérica"):
+                pg.insert_text((72, y), frase, fontsize=11, fontname="Times-Roman")
+                largura = fitz.get_text_length(frase, fontname="Times-Roman", fontsize=11)
+                pg.insert_text((72 + largura, y - 4), "1" if "edital" in frase else "2", fontsize=6.5, fontname="Times-Roman")
+                y += 14
+            pg.insert_text((72, 770), f"1 Primeira nota da folha {n}.", fontsize=8, fontname="Times-Roman")
+            pg.insert_text((72, 780), f"2 Segunda nota da folha {n}.", fontsize=8, fontname="Times-Roman")
+        caminho = root / "notas.pdf"
+        doc.save(caminho)
+        return caminho
+
+    def test_reinicio_por_pagina_divide_rodape_e_liga_na_propria_folha(self):
+        from traslado.formats import extract
+        with tempfile.TemporaryDirectory() as raw:
+            fonte = self._pdf(Path(raw))
+            doc = Document(fonte.name, hashlib.sha256(fonte.read_bytes()).hexdigest(), options={"mode": "native"})
+            extract(fonte, Path(raw), Options(mode="native"), doc)
+            rend = layout(doc)
+            v2 = enrich.enriquecer_e_validar(para_v2(doc, rend), doc, fonte)
+            por_id = {b["id"]: b for p in v2["pages"] for b in p["blocks"]}
+            ligacoes = [(por_id[r["from"]]["page"], por_id[r["to"]]["page"], por_id[r["to"]]["text"][:1])
+                        for r in v2["relations"] if r["type"] == "footnote_link"]
+            self.assertEqual(sorted(ligacoes), [(1, 1, "1"), (1, 1, "2"), (2, 2, "1"), (2, 2, "2")])
+            self.assertTrue(all(r["state"] == "confirmed" for r in v2["relations"] if r["type"] == "footnote_link"))
+            self.assertEqual(len(v2["notes"]), 4)
+            self.assertEqual(layout(doc).markdown, rend.markdown)  # o Document do classic não muda
+
+
+# --------------------------------------------------------------------------------------------- motores e worker
+class MotoresEWorker(unittest.TestCase):
+    def test_classic_padrao_e_fallback_com_aviso(self):
+        self.assertEqual(motores.escolher(None)[0].nome, "classic")
+        motor, avisos = motores.escolher("pymupdf2")
+        self.assertEqual(motor.nome, "classic")
+        self.assertTrue(avisos and avisos[0].startswith("layout_engine_fallback"))
+
+    def _pedido(self, root: Path, texto: str) -> Path:
+        fonte = root / "fonte.txt"
+        fonte.write_text(texto, encoding="utf-8")
+        (root / "pacote").mkdir()
+        pedido = root / "request.json"
+        pedido.write_text(json.dumps({"source_name": "fonte.txt", "sha256": hashlib.sha256(fonte.read_bytes()).hexdigest(),
+                                      "snapshot": str(fonte), "workspace": str(root / "pacote"),
+                                      "options": asdict(Options(chunks=True))}), encoding="utf-8")
+        return pedido
+
+    def test_violacao_do_contrato_no_enriquecido_e_internal_sem_saida(self):
+        with tempfile.TemporaryDirectory() as raw:
+            pedido = self._pedido(Path(raw), "Texto.\n")
+            real = enrich.enriquecer
+
+            def quebra(v2, documento, snapshot=None):
+                real(v2, documento, snapshot)
+                v2["pages"][0]["quality_signals"]["text"] = {"common_word_ratio": 0, "private_use_ratio": 0,
+                                                             "control_ratio": 0, "shifted_alphabet": None,
+                                                             "word_count": 0, "nonspace_chars": 0}
+                return v2
+            with patch.object(enrich, "enriquecer", quebra), patch.object(sys, "argv", ["worker", str(pedido)]):
+                self.assertEqual(worker.main(), 2)
+            self.assertFalse((Path(raw) / "pacote" / "document.md").exists())
+            self.assertEqual(json.loads((Path(raw) / "worker-error.json").read_text(encoding="utf-8"))["code"], "internal")
+
+    def test_texto_utf8_sai_com_sinal_e_sem_aviso(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            pedido = self._pedido(root, "Ação.\r\n")
+            dados = json.loads(pedido.read_text(encoding="utf-8"))
+            dados["v2_out"] = str(root / "v2.json")
+            pedido.write_text(json.dumps(dados), encoding="utf-8")
+            with patch.object(sys, "argv", ["worker", str(pedido)]):
+                self.assertEqual(worker.main(), 0)
+            v2 = json.loads((root / "v2.json").read_text(encoding="utf-8"))
+            pg = v2["pages"][0]
+            self.assertEqual(pg["quality_signals"]["source_encoding"], {"name": "utf-8", "method": "utf8_valid"})
+            self.assertEqual(pg["warnings"], [])
+            self.assertEqual(pg["blocks"][0]["text"], "Ação.\n")
+
+
+# --------------------------------------------------------------------------------------------- integração
+def _rodar(cmd, env=None, cwd=None, timeout=900):
+    return subprocess.run(cmd, env=env, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+
+
+def _worker(src: Path, fonte: Path, destino: Path) -> tuple[int, dict]:
+    """Roda o worker de `src` com chunks; devolve código e {md, chunks, v2}."""
+    destino.mkdir(parents=True)
+    snapshot = destino / ("input" + fonte.suffix.lower())
+    shutil.copyfile(fonte, snapshot)
+    (destino / "pacote").mkdir()
+    opcoes = {k: v for k, v in asdict(Options(chunks=True)).items() if k != "legacy" or v}
+    pedido = destino / "request.json"
+    pedido.write_text(json.dumps({"source_name": fonte.name, "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
+                                  "snapshot": str(snapshot), "workspace": str(destino / "pacote"), "options": opcoes,
+                                  "v2_out": str(destino / "v2.json")}), encoding="utf-8")
+    env = dict(os.environ, PYTHONPATH=str(src))
+    rc = _rodar([sys.executable, "-P", "-m", "traslado.worker", str(pedido)], env=env, cwd=destino).returncode
+    leia = lambda p: p.read_bytes() if p.is_file() else None
+    v2 = json.loads((destino / "v2.json").read_text(encoding="utf-8")) if (destino / "v2.json").is_file() else None
+    return rc, {"md": leia(destino / "pacote" / "document.md"), "chunks": leia(destino / "pacote" / "chunks" / "chunks.jsonl"),
+                "v2": v2}
+
+
+def _exif(caminho: Path) -> int | None:
+    from PIL import Image
+    with Image.open(caminho) as im:
+        return im.getexif().get(0x0112)
+
+
+@unittest.skipUnless(TEM_PDF and (CORPUS / "gerar.py").is_file() and EMISSOR.is_file(), "Camada A ou PyMuPDF ausente")
+class CamadaAE3(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="e3-")
+        cls.dir = Path(cls.tmp.name)
+        cls.fx = cls.dir / "fx"
+        r = _rodar([sys.executable, str(CORPUS / "gerar.py"), "--saida", str(cls.fx)])
+        if r.returncode != 0:
+            raise unittest.SkipTest("gerar.py falhou: " + r.stderr.decode(errors="replace")[-300:])
+        cls.fixtures = sorted(p for p in cls.fx.iterdir() if p.suffix != ".json")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def _emitir_todas(self) -> Path:
+        saidas = self.dir / "saidas"
+        if saidas.is_dir():
+            return saidas
+        with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+            list(pool.map(lambda f: _rodar([sys.executable, str(EMISSOR), str(f), str(saidas / f.stem)]), self.fixtures))
+        return saidas
+
+    @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente")
+    def test_emissao_valida_em_todas_as_fixtures(self):
+        saidas = self._emitir_todas()
+        docs = sorted(saidas.glob("*/document.json"))
+        falhas = {p.parent.name: json.loads(p.read_text())["codigo"] for p in saidas.glob("*/erro.json")}
+        self.assertEqual(falhas, {"c28-byte-0x81": "malformed"})
+        self.assertEqual(len(docs) + len(falhas), len(self.fixtures))
+        r = _rodar([sys.executable, str(VALIDADOR), *map(str, docs)])
+        self.assertEqual(r.returncode, 0, r.stdout.decode(errors="replace")[-2000:])
+        self.assertNotIn(b"jsonschema ausente", r.stdout)
+
+    @unittest.skipUnless((CORPUS / "avaliar.py").is_file(), "avaliar.py ausente")
+    def test_oraculo_avaliar_com_executar(self):
+        saidas = self.dir / "aval"
+        rel = self.dir / "aval.json"
+        r = _rodar([sys.executable, str(CORPUS / "avaliar.py"), "--fixtures", str(self.fx), "--saidas", str(saidas),
+                    "--executar", f"{sys.executable} {EMISSOR}", "--json", str(rel)], cwd=RAIZ, timeout=1800)
+        dados = json.loads(rel.read_text(encoding="utf-8"))
+        reprovados = {it["id"] for f in dados["fixtures"] for it in f["itens"] if it["gate"] and not it["aprovado"]}
+        self.assertEqual(reprovados, REPROVADOS_DECLARADOS, "reprovados fora da lista declarada")
+        # Com os limites declarados, o oráculo sai 1; nos casos sem limite declarado, sai 0.
+        self.assertEqual(r.returncode, 1 if reprovados else 0)
+        fora = sorted({it["caso"] for f in dados["fixtures"] for it in f["itens"] if it["id"] in REPROVADOS_DECLARADOS})
+        casos = sorted(set(dados["casos_selecionados"]) - set(fora), key=lambda c: int(c[1:]))
+        r2 = _rodar([sys.executable, str(CORPUS / "avaliar.py"), "--fixtures", str(self.fx), "--saidas", str(saidas),
+                     "--casos", ",".join(casos)], cwd=RAIZ)
+        self.assertEqual(r2.returncode, 0, r2.stdout.decode(errors="replace")[-2000:])
+
+    def test_nao_interferencia_frente_a_base_e2(self):
+        if shutil.which("git") is None or _rodar(["git", "-C", str(RAIZ), "cat-file", "-e", BASE_E2 + "^{commit}"]).returncode:
+            self.skipTest("git ou a base 24c20aa ausente")
+        base_src = self.dir / "base-e2"
+        base_src.mkdir()
+        arq = _rodar(["git", "-C", str(RAIZ), "archive", BASE_E2, "src"]).stdout
+        _rodar(["tar", "-x", "-C", str(base_src)], timeout=120) if False else None
+        subprocess.run(["tar", "-x", "-C", str(base_src)], input=arq, check=True)
+
+        def par(f):
+            return f, _worker(base_src / "src", f, self.dir / "ni" / "base" / f.stem), _worker(SRC, f, self.dir / "ni" / "e3" / f.stem)
+        with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
+            resultados = list(pool.map(par, self.fixtures))
+        diferentes = []
+        for f, (rcb, b), (rce, e) in resultados:
+            with self.subTest(fixture=f.name):
+                if (rcb, b["md"], b["chunks"]) != (rce, e["md"], e["chunks"]):
+                    diferentes.append(f.name)
+                    classe_a = (f.suffix in fatos.FONTES_DE_TEXTO and rcb != 0 and e["v2"] is not None
+                                and e["v2"]["pages"][0]["quality_signals"]["source_encoding"]["method"] in ("fallback", "declared", "bom"))
+                    classe_b = (f.suffix in fatos.FONTES_DE_IMAGEM and (_exif(f) or 1) in range(2, 9) and e["v2"] is not None
+                                and e["v2"]["pages"][0]["quality_signals"]["image_orientation"]["applied"])
+                    self.assertTrue(classe_a or classe_b, "difere da base fora das classes A e B")
+                    continue
+                if b["v2"] is None:
+                    continue
+                for pb, pe in zip(b["v2"]["pages"], e["v2"]["pages"]):
+                    self.assertEqual("".join(x["text"] for x in pe["blocks"]), "".join(x["text"] for x in pb["blocks"]))
+                cobre = lambda v: sorted((r["char_start"], r["char_end"]) for r in v["render_map"])
+                self.assertEqual(cobre(e["v2"]), cobre(b["v2"]))
+                self.assertEqual(e["v2"]["representation"], b["v2"]["representation"])
+        self.__class__.diferentes = diferentes
+        esperado = {"c27-cp1252-csv.csv", "c27-cp1252-txt.txt", "c29-utf16le-bom.txt", "c29-utf16be-bom.txt",
+                    "c30-html-meta-charset.html", "c30-html-http-equiv.html",
+                    *(f"c34-exif-{n}.jpg" for n in range(2, 9))}
+        self.assertEqual(set(diferentes), esperado)
+
+
+if __name__ == "__main__":
+    unittest.main()
