@@ -27,6 +27,10 @@ item gate implicito <nome>:contrato_v2: document.json valido por scripts/validar
 `regra` do gabarito: cadeias comparadas em NFC, com brancos colapsados e aparados. Ancoras, notas e relacoes sao
 localizadas pelo contrato v2 (anchor.text_start/text_end sobre block.text, relations footnote_link, notes[].parts);
 o document.md so e lido pelos itens cuja regra fala dele. Campo do contrato ausente: "campo_ausente:<nome>".
+C26: o aviso de repeticao passa so por quality_signals.ocr.repetition > 0 (campo do contrato); codigos de aviso sao
+diagnostico. C28: U+FFFD e procurado so em document.json, document.md e assets/ (nunca em cli-stdout.txt ou
+erro.json). C15: toda ancora footnote_call nao localizada da pagina ligada a nota do negativo conta contra as
+chamadas legitimas declaradas, qualquer que seja a marca.
 Nenhum codigo de src/ e usado; a validade estrutural usa scripts/validar_modelo_v2.py quando existe.
 """
 from __future__ import annotations
@@ -47,8 +51,8 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parents[1]
 CASOS_PADRAO_FORA = {"C1", "C9"}
 LETRA_OU_DIGITO = r"0-9A-Za-zÀ-ÖØ-öø-ÿ"
-# C26: o contrato v2 nao fixa o codigo do aviso de repeticao degenerada; aceitam-se so estes codigos explicitos ou
-# quality_signals.ocr.repetition nao nulo e maior que zero (ou verdadeiro). Substring em outro codigo e diagnostico.
+# C26: o contrato v2 nao fixa o codigo do aviso de repeticao degenerada. O gate e so o campo do contrato
+# quality_signals.ocr.repetition > 0 (numero); os codigos abaixo, ou parecidos, so aparecem como diagnostico no motivo.
 AVISOS_REPETICAO = {"ocr_repetition", "ocr_repetition_suspect", "ocr_degenerate_repetition", "degenerate_repetition",
                     "repetition_degenerate"}
 # C34: tolerancia da diferenca media absoluta (0-255, em cinza) entre o asset e a entrada transposta por EXIF;
@@ -278,24 +282,29 @@ def _numero(trecho):
     return int(m.group()) if m else None
 
 
-def _nao_localizadas_excedentes(ctx, pagina, numero, notas_ids):
-    """Ancoras nao localizadas na pagina, com mark.number = numero e footnote_link para as notas, alem das chamadas
-    legitimas do gabarito (itens ligacao da mesma pagina e numero): podem ser o negativo."""
-    if numero is None:
+def _nao_localizadas_excedentes(ctx, pagina, notas_ids):
+    """Toda ancora footnote_call nao localizada da pagina ligada a nota do negativo, qualquer que seja mark.number ou
+    mark.printed, conta contra as chamadas legitimas declaradas no gabarito (itens ligacao da pagina para essa nota):
+    ha excedente se existe ao menos uma nao localizada ligada e o total de ancoras ligadas passa das legitimas."""
+    if not notas_ids:
         return False
     legitimas = sum(1 for i in (ctx.gab or {}).get("itens", []) if i.get("tipo") == "ligacao"
-                    and i["chamada"]["pagina"] == pagina and i["chamada"].get("mark", {}).get("number") == numero)
-    ligadas = set()
-    soltas = {a["id"] for b in ctx.blocks_pagina(pagina) for a in b.get("anchors") or []
-              if a.get("kind") == "footnote_call" and not a.get("located") and a.get("page") == pagina
-              and (a.get("mark") or {}).get("number") == numero}
+                    and i["chamada"]["pagina"] == pagina and "nota" in i
+                    and {n["id"] for n in ctx.achar_nota(i["nota"])} & notas_ids)
+    ligadas, soltas = set(), set()
     for b in ctx.blocks_pagina(pagina):
         for a in b.get("anchors") or []:
-            if a.get("kind") == "footnote_call" and (a.get("mark") or {}).get("number") == numero:
-                if any(r.get("from_anchor") == a["id"] and r.get("to_note") in notas_ids
+            if a.get("kind") != "footnote_call":
+                continue
+            if not any(r.get("from_anchor") == a["id"] and r.get("to_note") in notas_ids
                        for r in ctx.relations("footnote_link")):
-                    ligadas.add(a["id"])
-    return bool(ligadas & soltas) and len(ligadas) > legitimas
+                continue
+            if a.get("located"):
+                ligadas.add(a["id"])
+            elif a.get("page") == pagina:
+                ligadas.add(a["id"])
+                soltas.add(a["id"])
+    return bool(soltas) and len(ligadas) > legitimas
 
 
 def _notas_da_pagina(ctx, pagina, numero):
@@ -318,8 +327,7 @@ def t_ligacao_proibida(it, ctx):
     else:
         ancoras = [a["id"] for _, a in ctx.achar_chamadas(ch)]
     notas = ctx.achar_nota(it["nota"])
-    if "trecho" in ch and notas and _nao_localizadas_excedentes(ctx, ch["pagina"], _numero(ch["trecho"]),
-                                                                {n["id"] for n in notas}):
+    if "trecho" in ch and notas and _nao_localizadas_excedentes(ctx, ch["pagina"], {n["id"] for n in notas}):
         raise Falha("ancora_nao_localizada_ligada")
     if not ancoras or not notas:
         return True, "ok (sem ancora ou sem nota)"
@@ -342,7 +350,7 @@ def t_ancora_proibida(it, ctx):
         ligada = any(r.get("from_anchor") in ids for r in ctx.relations("footnote_link"))
         raise Falha("ligacao_no_negativo" if ligada else "ancora_no_negativo")
     num = _numero(it["trecho"])
-    if _nao_localizadas_excedentes(ctx, it["pagina"], num, _notas_da_pagina(ctx, it["pagina"], num)):
+    if _nao_localizadas_excedentes(ctx, it["pagina"], _notas_da_pagina(ctx, it["pagina"], num)):
         raise Falha("ancora_nao_localizada_ligada")
     return True, "ok"
 
@@ -668,10 +676,9 @@ def t_repeticao_ocr(it, ctx):
     pg = ctx.page(it["pagina"])
     avisos = list(pg.get("warnings") or []) + [w for b in pg.get("blocks") or [] for w in b.get("warnings") or []]
     rep_qs = ((pg.get("quality_signals") or {}).get("ocr") or {}).get("repetition")
-    if not (set(avisos) & AVISOS_REPETICAO or rep_qs is True or (
-            isinstance(rep_qs, (int, float)) and not isinstance(rep_qs, bool) and rep_qs > 0)):
-        diag = [w for w in avisos if re.search(r"repet|repeat|degenera", w, re.I)]
-        raise Falha("sem_aviso_de_repeticao" + (f" (diagnostico: codigo nao reconhecido {diag[0]})" if diag else ""))
+    diag = [w for w in avisos if w in AVISOS_REPETICAO or re.search(r"repet|repeat|degenera", w, re.I)]
+    if not (isinstance(rep_qs, (int, float)) and not isinstance(rep_qs, bool) and rep_qs > 0):
+        raise Falha("sem_aviso_de_repeticao" + (f" (diagnostico: codigo {diag[0]})" if diag else ""))
     no_mapa = {r.get("block_id") for r in req(ctx.doc, "render_map")}
     alvo = N(it["texto_repetido"])
     blocos = sorted(pg.get("blocks") or [], key=lambda b: b.get("ordinal", 0))
@@ -792,8 +799,9 @@ def t_resultado(it, ctx):
     if ctx.erro.get("codigo") != it["esperado"]:
         raise Falha(f"codigo:{_curto(ctx.erro.get('codigo'))}")
     proib = it["proibido_em_saida"]
-    for arq in ctx.saida.rglob("*"):
-        if arq.is_file() and arq.name != "erro.json":
+    alvos = [ctx.saida / "document.json", ctx.saida / "document.md"] + sorted((ctx.saida / "assets").rglob("*"))
+    for arq in alvos:  # so as saidas do conversor; cli-stdout.txt e erro.json ficam fora
+        if arq.is_file():
             b = arq.read_bytes()
             if proib.encode("utf-8") in b or b"\\ufffd" in b.lower():
                 raise Falha(f"U+FFFD_em:{arq.name}")
