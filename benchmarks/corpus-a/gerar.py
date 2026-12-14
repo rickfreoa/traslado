@@ -23,6 +23,7 @@ lexico congelado em docs/pre-registro/lexico-comum.txt (SHA-256 no manifesto) pa
 from __future__ import annotations
 
 import argparse
+import codecs
 import hashlib
 import io
 import json
@@ -55,6 +56,12 @@ SUP_SUBIDA = 4.0
 CONTEXTO = 20
 
 FONTE_U = "TiroU"
+FONTE_NIMBUS = {"nome": "Nimbus Roman (URW++ base35)", "origem": "fitz.Font('tiro'), distribuida com o PyMuPDF 1.28.2",
+                "licenca_declarada": "AGPL-3.0 (fontes URW base35 distribuidas pela Artifex com o MuPDF/PyMuPDF; "
+                                     "texto da licenca do pacote instalado nao conferido nesta geracao)",
+                "embutida": "subconjunto"}
+FONTE_TYPE3 = {"nome": "Type3 escrita por gerar.py", "origem": "este gerador",
+               "licenca_declarada": "AGPL-3.0-or-later (projeto)", "embutida": "integral (so procedimentos de glifo)"}
 _FONTE_U_OBJ = None
 
 
@@ -325,9 +332,25 @@ class Gabarito:
         self._n[prefixo] = self._n.get(prefixo, 0) + 1
         iid = f"{self.nome}:{prefixo}{self._n[prefixo]}"
         d = {"id": iid, "tipo": tipo, "gate": gate}
-        d.update(campos)
+        d.update(_aparar(campos))
+        regra = d.get("regra", "")
+        d["regra"] = (regra + ("" if not regra or regra.endswith(".") else ".") + COMPARACAO).strip()
         self.dados["itens"].append(d)
         return iid
+
+
+COMPARACAO = " Cadeias exatas comparadas com brancos colapsados e aparados nas bordas."
+
+
+def _aparar(v):
+    """Apara brancos nas bordas de toda cadeia do gabarito (recursivo)."""
+    if isinstance(v, str):
+        return v.strip()
+    if isinstance(v, list):
+        return [_aparar(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _aparar(x) for k, x in v.items()}
+    return v
 
 
 def chamada(m, form="digits", presentation="superscript", number="auto"):
@@ -348,8 +371,8 @@ def ligar(g, m, n, estados=("confirmed",), prefixo="L", gate=True, **mk):
                         "precedida do contexto_esq na pagina) para a nota cujo texto, sem a marca, comeca por inicio")
 
 
-def proibir_ligacao(g, m, n, motivo):
-    return g.item("ligacao_proibida", "X", chamada=chamada(m), nota=nota_ref(n), motivo=motivo)
+def proibir_ligacao(g, m, n, motivo, **mk):
+    return g.item("ligacao_proibida", "X", chamada=chamada(m, **mk), nota=nota_ref(n), motivo=motivo)
 
 
 LIVRE = object()  # campo nao restrito pelo gabarito: a chave fica ausente
@@ -755,7 +778,7 @@ def f_c12():
         pg.folio(str(k + 1))
     for k in range(2):
         ligar(g, ms[k], ns[k], form="asterisk", number=None)
-        proibir_ligacao(g, ms[k], ns[1 - k], "mesma marca em nota de outra pagina")
+        proibir_ligacao(g, ms[k], ns[1 - k], "mesma marca em nota de outra pagina", form="asterisk", number=None)
     g.dados["paginas"] = 2
     return d, g
 
@@ -832,8 +855,8 @@ def f_c14():
     pg.folio("1")
     ligar(g, pg.marca("sup", "*"), ns[0], form="asterisk", number=None)
     ligar(g, pg.marca("sup", "†"), ns[1], form="dagger", number=None)
-    proibir_ligacao(g, pg.marca("sup", "*"), ns[1], "marca diferente")
-    proibir_ligacao(g, pg.marca("sup", "†"), ns[0], "marca diferente")
+    proibir_ligacao(g, pg.marca("sup", "*"), ns[1], "marca diferente", form="asterisk", number=None)
+    proibir_ligacao(g, pg.marca("sup", "†"), ns[0], "marca diferente", form="dagger", number=None)
     g.dados["paginas"] = 1
     return d, g
 
@@ -920,6 +943,10 @@ def _f_c15_neg(slug, item, trecho, numero, frase):
            nota=nota_ref(n), motivo="o negativo nao e chamada da nota de mesmo numero")
     ligar(g, pg.marca("achatada", str(numero)), n, presentation="flattened", prefixo="Laux",
           gate=True)
+    if slug == "inc":
+        for it in g.dados["itens"]:
+            it["gate"] = False
+        g.dados["gate"] = "diagnostico: instancia suplementar, fora da contagem do pre-registro (sem gate)"
     g.dados["paginas"] = 1
     return d, g
 
@@ -1033,9 +1060,11 @@ def f_c19():
                              {"marca": "3", "texto": "Considerando o parecer favorável do conselho fiscal."}],
                             separador=False)
     pg.folio("1")
-    seq = [pg.linhas[1][0][:30]] + [f"{it['marca_impressa']} {it['inicio'][:30]}" for it in itens]
-    g.item("ordem", "O", pagina=1, sequencia=seq,
-           regra="no document.md, os itens aparecem com a marca impressa no inicio, nesta ordem, depois do corpo")
+    g.item("marca_e_ordem", "O", pagina=1, corpo_antes=pg.linhas[1][0][:30],
+           itens=[{"marca": it["marca_impressa"], "texto": it["inicio"][:30]} for it in itens],
+           regra="no document.md, cada marca ocorre antes do texto do seu item, separada dele so por brancos, "
+                 "pontuacao ou marcacao (sem letra ou digito entre elas), qualquer que seja a forma de renderizacao "
+                 "da marca; os itens aparecem nesta ordem, depois de corpo_antes")
     for it in itens:
         g.item("sem_ligacao", "S", nota=nota_ref(it), regra="nenhuma footnote_link aponta para este bloco: nao ha "
                                                             "chamada na pagina")
@@ -1290,9 +1319,9 @@ class Arquivo:
         self.dados = dados
 
 
-def _aviso(g, pagina, codigo, presente=True, gate=True, onde="page.warnings"):
+def _aviso(g, pagina, codigo, presente=True, gate=True, onde="page.warnings", **extra):
     return g.item("aviso", "W", gate=gate, pagina=pagina, codigo=codigo, presente=presente, onde=onde,
-                  regra=("o codigo consta" if presente else "o codigo NAO consta") + f" em {onde} da pagina")
+                  regra=("o codigo consta" if presente else "o codigo NAO consta") + f" em {onde} da pagina", **extra)
 
 
 def _sinal(g, pagina, caminho, gate=True, **cond):
@@ -1429,14 +1458,37 @@ CSV_1252 = ("Ato;Prazo;Observação\n"
             "Ação;60 dias;“citação” válida\n")
 
 
+GRAFIAS_CODEC = {"utf-8": ["utf-8", "utf_8", "utf8"], "utf-16-le": ["utf-16-le", "utf_16_le", "utf-16le"],
+                 "utf-16-be": ["utf-16-be", "utf_16_be", "utf-16be"], "windows-1252": ["cp1252", "windows-1252"],
+                 "iso-8859-1": ["iso-8859-1", "latin-1", "iso8859-1"]}
+FONTE_K2 = ("emenda mkd de 10/12/2026, K2: ordem BOM > declarado > UTF-8 estrito > Windows-1252; aviso "
+            "source_encoding_inferred so no recuo a Windows-1252 (pre-registro 14.2, C27 e C29); invariante do "
+            "validador: method fallback exige name windows-1252 e o aviso na pagina "
+            "(modelo-v2.schema.json, quality_signals.source_encoding)")
+FONTE_K3 = ("emenda mkd de 10/12/2026, K3: quality_signals.image_orientation {exif, applied} e aviso "
+            "exif_orientation_applied (pre-registro 14.2, C34); invariante do validador: exif de 2 a 8 exige "
+            "applied true (pre-registro 14.7, item 5; modelo-v2.schema.json: applied true se e somente se exif "
+            "em 2 a 8)")
+
+
+def _sinal_codec(g, cod, extra=None, razao=None):
+    aceitos = list(GRAFIAS_CODEC[cod]) + (list(GRAFIAS_CODEC[extra]) if extra else [])
+    canon = sorted({codecs.lookup(a).name for a in aceitos})
+    campos = {"em": aceitos, "normalizacao": "codecs.lookup(valor).name", "canonicos": canon}
+    if razao:
+        campos["razao"] = razao
+    _sinal(g, 1, "quality_signals.source_encoding.name",
+           regra="o nome emitido, normalizado por codecs.lookup(valor).name, esta em canonicos (grafias "
+                 "equivalentes do mesmo codec enumeradas em 'em')", **campos)
+
+
 def _texto_fonte(g, texto, codificacao, metodo, aviso_inferido, extra=None):
     g.item("texto_decodificado", "D", texto=texto, codificacao=codificacao, method=metodo,
            regra="o texto dos blocos (brancos colapsados) e igual ao esperado (brancos colapsados); nenhum U+FFFD")
     _sinal(g, 1, "quality_signals.source_encoding.method", igual=metodo)
     if codificacao:
-        _sinal(g, 1, "quality_signals.source_encoding.name", igual=codificacao,
-               regra="nome canonico em minusculas; aceitar grafia equivalente do mesmo codec")
-    _aviso(g, 1, "source_encoding_inferred", presente=aviso_inferido)
+        _sinal_codec(g, codificacao)
+    _aviso(g, 1, "source_encoding_inferred", presente=aviso_inferido, fonte_normativa=FONTE_K2)
     for t in extra or []:
         g.item("texto_presente", "C", pagina=1, textos=[t])
 
@@ -1527,8 +1579,12 @@ def _f_c30(slug):
     g.dados["camada_de_texto"] = None
     g.item("texto_presente", "C", pagina=1, textos=[corpo])
     _sinal(g, 1, "quality_signals.source_encoding.method", igual="declared")
-    _sinal(g, 1, "quality_signals.source_encoding.name", igual=cod,
-           regra="nome canonico em minusculas; aceitar grafia equivalente do mesmo codec")
+    if cod == "iso-8859-1":
+        _sinal_codec(g, cod, extra="windows-1252",
+                     razao="rotulagem WHATWG: o rotulo ISO-8859-1 declarado em HTML designa windows-1252, e o corpo "
+                           "desta fixture so usa caracteres em que os dois coincidem")
+    else:
+        _sinal_codec(g, cod)
     return Arquivo("html", dados), g
 
 
@@ -1563,10 +1619,11 @@ def _f_c31(slug, k):
                  f"Folha com {len(TEXTO_C31.split())} palavras ({desc}). Fonte Type3 escrita a mao, sem ToUnicode, "
                  "com Differences de nomes ASCII padrao: o extrator le o codigo gravado. Visualmente legivel.")
     g.dados["camada_de_texto"] = True
-    g.dados["fonte_embutida"] = "Type3 sem ToUnicode; glifos desenhados com Helvetica Base-14 nao embutida"
+    g.dados["fonte_embutida"] = dict(FONTE_TYPE3, observacao="sem ToUnicode; glifos desenhados com Helvetica "
+                                                               "Base-14 nao embutida")
     g.item("texto_nativo", "T", pagina=1, observado=observado, legivel=TEXTO_C31,
-           regra="o texto nativo e retido: existe bloco cujo text (brancos colapsados) contem o observado; o "
-                 "legivel nao substitui o nativo")
+           regra="o texto nativo e retido: a concatenacao dos block.text da pagina, na ordem, separados por branco, "
+                 "contem o observado; o legivel nao substitui o nativo")
     _sinal(g, 1, "quality_signals.text.shifted_alphabet.k", igual=k)
     _sinal(g, 1, "quality_signals.text.shifted_alphabet.ratio_after", maior_ou_igual=0.10,
            valor_construcao=round(r, 6))
@@ -1734,10 +1791,13 @@ def _f_c33(slug):
              "curta": "pagina com >= 30% de PUA mas < 100 nao brancos (piso do 14.8, item 3)"}[slug]
     g = Gabarito(nome, ["C33"], slug, f"{descr}. Fonte Type3 escrita a mao com ToUnicode para PUA (U+F0A7-U+F0C6, "
                                       "marcador U+F0B7); demais codigos mapeiam Latin-1.")
-    g.dados["fonte_embutida"] = "Type3 com ToUnicode; glifos de texto desenhados com Helvetica Base-14"
+    g.dados["fonte_embutida"] = dict(FONTE_TYPE3, observacao="com ToUnicode para PUA; glifos de texto desenhados "
+                                                               "com Helvetica Base-14 nao embutida")
     g.item("texto_nativo", "T", pagina=1, observado=" ".join(linhas), legivel=None,
-           regra="texto nativo retido como extraido")
-    _sinal(g, 1, "quality_signals.text.nonspace_chars", igual=len(ns))
+           regra="texto nativo retido: a concatenacao dos block.text da pagina, na ordem, separados por branco, "
+                 "contem o observado")
+    _sinal(g, 1, "quality_signals.text.nonspace_chars", igual=len(ns),
+           regra="contagem sobre a concatenacao dos blocos da pagina (texto nativo inteiro, nao um bloco unico)")
     _sinal(g, 1, "quality_signals.text.private_use_ratio", aproximado=round(razao, 6), tolerancia=0.000001)
     if slug == "corpo":
         _sinal(g, 1, "quality_signals.text.private_use_ratio", maior_que=0.0)
@@ -1792,7 +1852,7 @@ def _f_c34(marca):
     positivo = marca in _INVERSA_EXIF
     _sinal(g, 1, "quality_signals.image_orientation.exif", igual=marca)
     _sinal(g, 1, "quality_signals.image_orientation.applied", igual=positivo)
-    _aviso(g, 1, "exif_orientation_applied", presente=positivo)
+    _aviso(g, 1, "exif_orientation_applied", presente=positivo, fonte_normativa=FONTE_K3)
     g.item("imagem", "I", largura_exibida=reta.width, altura_exibida=reta.height,
            largura_gravada=gravada.width, altura_gravada=gravada.height, inalterada=not positivo,
            regra="o asset exportado tem as dimensoes exibidas (orientacao de exibicao); se inalterada, o asset "
@@ -1847,8 +1907,10 @@ def f_c36_pdf():
                  "Folha com uma frase gravada em bytes Windows-1252 e fonte Helvetica declarada /MacRomanEncoding "
                  "(escrita a mao): o texto extraido e a leitura Mac Roman desses bytes.")
     g.item("texto_nativo", "T", pagina=1, observado=observado, legivel=FRASE_C36,
-           regra="block.text igual ao observado (deteccao apenas; sem correcao)")
-    _sinal(g, 1, "quality_signals.encoding_mismatch.mac_roman_for", maior_que=0)
+           regra="a concatenacao dos block.text da pagina contem o observado (deteccao apenas; sem correcao)")
+    _sinal(g, 1, "quality_signals.encoding_mismatch", algum_maior_que={"campos": ["mac_roman_for",
+                                                                                   "mac_roman_against"], "valor": 0},
+           regra="K6 nao fixa qual contador sobe: mac_roman_for > 0 ou mac_roman_against > 0")
     _aviso(g, 1, "encoding_mismatch_suspect")
     g.dados["paginas"] = 1
     return d, g
@@ -1865,6 +1927,26 @@ def f_c36_txt():
     _sinal(g, 1, "quality_signals.encoding_mismatch.utf8_as_1252", maior_que=0)
     _aviso(g, 1, "encoding_mismatch_suspect")
     return Arquivo("txt", texto.encode("utf-8")), g
+
+
+def f_c36_neg_pdf():
+    nome = "c36-neg-pdf"
+    d = Documento(nome)
+    pg = d.pagina()
+    pg.paragrafo("O parecer citado por IRMÃ foi juntado aos autos na mesma data.", recuo=0.0)
+    pg.paragrafo("O voto vencido de Yalçıner foi transcrito na ata da sessão.", recuo=0.0)
+    g = Gabarito(nome, ["C36"], "negativo-pdf:Yalçıner+IRMÃ",
+                 "Negativo em PDF: 'IRMÃ' em Times-Roman Base-14 (WinAnsi, coerente) e 'Yalçıner' em Nimbus Roman "
+                 "embutida (Identity-H com ToUnicode do proprio PyMuPDF, coerente); nenhuma inconsistencia.")
+    for t in ("IRMÃ", "Yalçıner"):
+        g.item("texto_bloco", "T", pagina=1, texto=t, regra="o trecho aparece inalterado em block.text")
+    for campo in ("mac_roman_for", "mac_roman_against", "utf8_as_1252", "detached_diacritics"):
+        _sinal(g, 1, f"quality_signals.encoding_mismatch.{campo}", igual=0, ausente_equivale=0,
+               regra="contador zerado (sinal ausente equivale a zero)")
+    _aviso(g, 1, "encoding_mismatch_suspect", presente=False)
+    _aviso(g, 1, "detached_diacritics_suspect", presente=False)
+    g.dados["paginas"] = 1
+    return d, g
 
 
 NEGATIVOS_C36 = ["IRMÃ", "AMANHÃ", "SIMÕES", "São", "Yalçıner"]
@@ -1931,7 +2013,7 @@ def fixtures():
     fs += [(lambda s=s: _f_c33(s)) for s in ("corpo", "ilegivel", "curta")]
     fs += [(lambda m=m: _f_c34(m)) for m in (2, 3, 4, 5, 6, 7, 8, None, 1)]
     fs += [(lambda n=n: _f_c35(n)) for n in (False, True)]
-    fs += [f_c36_pdf, f_c36_txt] + [(lambda p=p: _f_c36_neg(p)) for p in NEGATIVOS_C36]
+    fs += [f_c36_pdf, f_c36_txt, f_c36_neg_pdf] + [(lambda p=p: _f_c36_neg(p)) for p in NEGATIVOS_C36]
     fs += [(lambda a=a: _f_c37(*a)) for a in C37_CASOS]
     return fs
 
@@ -1959,7 +2041,7 @@ def gerar(saida: Path) -> dict:
             if obj.pdf.page_count != gab.dados["paginas"]:
                 raise ValueError(f"{gab.nome}: paginas {obj.pdf.page_count} != {gab.dados['paginas']}")
             if obj.usa_fonte_u:
-                gab.dados["fonte_embutida"] = "Nimbus Roman (URW base35, trazida pelo PyMuPDF), subconjunto"
+                gab.dados["fonte_embutida"] = FONTE_NIMBUS
         else:
             ext, dados = obj.ext, obj.dados
         arquivo = f"{gab.nome}.{ext}"
@@ -1972,7 +2054,8 @@ def gerar(saida: Path) -> dict:
                          "suplementar": gab.dados.get("suplementar", False), "tipo_arquivo": ext,
                          "arquivo": arquivo, "arquivo_sha256": sha256(dados),
                          "gabarito": gab.nome + ".gabarito.json", "gabarito_sha256": sha256(gb),
-                         "paginas": gab.dados["paginas"], "licenca_texto": LICENCA_SINTETICA})
+                         "paginas": gab.dados["paginas"], "licenca_texto": LICENCA_SINTETICA,
+                         "fonte_embutida": gab.dados.get("fonte_embutida")})
     manifesto = {"formato": FORMATO_MANIFESTO, "camada": "A",
                  "gerador": "benchmarks/corpus-a/gerar.py",
                  "gerador_sha256": sha256(Path(__file__).read_bytes()),
