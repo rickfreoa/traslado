@@ -33,7 +33,12 @@ tem `* -text`: o `gerar.py` é LF em qualquer checkout, e seu hash não muda.
 Fontes: Base-14 não embutidas (Times-Roman, Times-Italic, Helvetica, Helvetica-Bold) para tudo que cabe em Latin-1.
 O `insert_text` do PyMuPDF só codifica Latin-1 nas Base-14; para `†` (C14) e `—` (C23, decoração travessão) usa-se a
 Nimbus Roman (URW base35) que o PyMuPDF traz (`fitz.Font("tiro")`), embutida em subconjunto só nessas fixtures
-(campo `fonte_embutida` do gabarito). Larguras medidas com `fitz.Font(nome).text_length`: `fitz.get_text_length`
+(campo `fonte_embutida` do gabarito e do manifesto, com nome, origem e licença declarada).
+
+Licença das fontes embutidas: a Nimbus Roman é uma das fontes URW++ base35 que a Artifex distribui com o
+MuPDF/PyMuPDF; licença declarada pela distribuição: AGPL-3.0. O texto da licença do pacote instalado não foi
+conferido nesta geração (a tarefa vedava ler fora do repositório). As fontes Type3 do C31 e do C33 são escritas por
+este gerador (AGPL-3.0-or-later, do projeto) e desenham os glifos com Helvetica Base-14 não embutida. Larguras medidas com `fitz.Font(nome).text_length`: `fitz.get_text_length`
 mede mal `ç` e `ã` nas Base-14 nesta versão (sobrescritos ficariam sobre a palavra).
 
 Fontes escritas à mão (§14): o C31 usa fonte Type3 sem ToUnicode, com `Differences` de nomes ASCII padrão; o
@@ -53,7 +58,9 @@ Um `<nome>.gabarito.json` por fixture: `casos`, `instancia`, `paginas`, `camada_
 só diagnóstico) e `regra` em prosa. Termos do contrato v2 (`modelo-v2.schema.json`). Chave ausente = campo não
 restringido. Textos são exatos (NFC, como postos no PDF); `contexto_esq` são os 20 caracteres imediatamente à
 esquerda da chamada ou do trecho, na mesma linha; `inicio` de nota são até 40 caracteres do texto da nota, sem a
-marca, na primeira linha.
+marca, na primeira linha. Toda cadeia do gabarito vem aparada nas bordas, e a regra de cada item declara que a
+comparação é feita com brancos colapsados e aparados; contextos aparados podem ter menos de 20 caracteres, e
+contexto, trecho e contexto direito se casam em sequência com no máximo um branco entre eles.
 
 Tipos: `ligacao` (chamada com página, contexto e `mark` esperado → nota por página, marca e início; estados
 aceitos), `ligacao_proibida`, `ancora_proibida` (C15), `rotulo_pagina` (`declared`/`observed` esperados,
@@ -69,7 +76,7 @@ com `tolerancia`), `texto_decodificado`, `texto_proibido`, `sem_avisos`, `result
 (observado retido; `legivel` é só referência), `texto_bloco`, `imagem` e `texto_ocr` (C34), `carimbo` (C35),
 `margem_k4` e `ocr_illegible` (diagnóstico). Em fixture que não é PDF, `paginas` é nulo e `pagina` é 1.
 
-## Fixtures (97)
+## Fixtures (98)
 
 | Fixture | Caso | O que exercita |
 |---|---|---|
@@ -92,7 +99,7 @@ com `tolerancia`), `texto_decodificado`, `texto_proibido`, `sem_avisos`, `result
 | c16-chamada-repetida | C16 | chamada 1 duas vezes para a nota 1: duas `footnote_link` (n:1). |
 | c17-nota-varios-paragrafos | C17 | nota 1 com dois parágrafos: uma nota. |
 | c18-nota-continua-sem-numero | C18 | continuação sem número acima da nota 2 da folha 2; formas A e B aceitas. |
-| c19-nota-reclassificada-corpo | C19 | itens numerados em corpo 8 sem chamada; marca e ordem preservadas. |
+| c19-nota-reclassificada-corpo | C19 | itens numerados em corpo 8 sem chamada; cada marca precede o texto do seu item, na ordem, qualquer que seja a forma de renderização da marca. |
 | c20-entre-paginas / c20-entre-colunas | C20 | `administra-`/`ção` entre folhas (fólios no meio) e `socie-`/`dade` entre colunas. |
 | c21-paragrafo-interrompido-figura | C21 | parágrafo cortado por imagem e legenda; forma A (`object_position` + `anchored_in`) ou B (`continuation` `candidate`). |
 | c22-formula-display | C22 | fórmula centrada entre dois trechos; fronteira de bloco dos dois lados. |
@@ -109,8 +116,22 @@ com `tolerancia`), `texto_decodificado`, `texto_proibido`, `sem_avisos`, `result
 | c33-pua-corpo / -ilegivel / -curta | C33 | marcadores U+F0B7 em corpo normal (aviso `private_use_glyphs`, não ilegível); ≥ 30% PUA com ≥ 100 não brancos (ilegível); ≥ 30% com < 100 (piso do §14.8, não marca). |
 | c34-exif-2 … c34-exif-8, c34-sem-marca, c34-marca-1 | C34 | JPEG cuja transposição EXIF recupera a imagem reta (conferido no gerador); negativos sem marca e marca 1: `applied: false`, imagem inalterada. |
 | c35-sei-identico / -numerado | C35 | carimbo de assinatura girado 90° na margem direita de 3 folhas, idêntico ou com "pág. N de 3": `direction: 90`, `furniture`, fora do corpo. |
-| c36-pdf-1252-como-macroman / c36-txt-utf8-como-1252 / c36-neg-* (5) | C36 | só detecção (`mac_roman_for`, `utf8_as_1252` > 0, aviso), `block.text` = observado; negativos IRMÃ, AMANHÃ, SIMÕES, São, Yalçıner sem aviso. |
+| c36-pdf-1252-como-macroman / c36-txt-utf8-como-1252 / c36-neg-* (5) / c36-neg-pdf | C36 | só detecção: no PDF, `mac_roman_for` > 0 ou `mac_roman_against` > 0 (K6 não fixa qual) e aviso; no TXT, `utf8_as_1252` > 0 e aviso; texto observado retido. Negativos TXT IRMÃ, AMANHÃ, SIMÕES, São, Yalçıner e negativo PDF com IRMÃ (Base-14 WinAnsi) e Yalçıner (Nimbus embutida com ToUnicode), contadores zerados e sem aviso. |
 | c37-company / -shareholders / -dell / -latex | C37 | apóstrofo U+00B4 não dispara `detached_diacritics` nem é recomposto; "Presta c¸ ˜ao" dispara o aviso, texto inalterado. |
+
+## Nomes de codec e fonte normativa dos avisos (C27, C29, C30, C34)
+
+`source_encoding.name` aceita um conjunto enumerado de grafias do mesmo codec (`em`), comparado depois de
+normalizar por `codecs.lookup(valor).name` (`canonicos`): utf-8/utf_8/utf8; utf-16-le/utf_16_le/utf-16le;
+utf-16-be/utf_16_be/utf-16be; cp1252/windows-1252; iso-8859-1/latin-1/iso8859-1. No HTML declarado ISO-8859-1
+aceita-se também windows-1252, pela rotulagem WHATWG (o rótulo ISO-8859-1 designa windows-1252 em HTML; o corpo da
+fixture só usa caracteres em que os dois coincidem). O gate de `method` não muda.
+
+A ausência de `source_encoding_inferred` no C29 e a presença ou ausência de `exif_orientation_applied` no C34 são
+gate. Fonte normativa (campo `fonte_normativa` dos itens): emenda mkd de 10/12/2026, K2 (ordem BOM > declarado >
+UTF-8 estrito > Windows-1252; aviso só no recuo) e K3 (`quality_signals.image_orientation` {`exif`, `applied`} e
+aviso `exif_orientation_applied`); invariantes do validador: `method: fallback` exige `name` windows-1252 e o aviso
+(`modelo-v2.schema.json`); `exif` de 2 a 8 exige `applied: true` (pré-registro §14.7, item 5).
 
 ## Contagem do C15
 
@@ -118,7 +139,11 @@ O pré-registro diz 16; a lista enumera 15; a 16ª é suplementar, registrada co
 negativos são os itens do §11.1 (art., arts., inc. IV, § 1º, par., al., fls., cf., v., vol., p., pp., n.) com os
 ordinais 1º e 2ª contados em separado. A instância `c15-neg-inc` (`inc.4`, abreviatura colada a algarismo arábico)
 é suplementar: `suplementar: true` no gabarito e no manifesto, instância `suplementar:inc.4`, fora da contagem do
-pré-registro.
+pré-registro, e todos os seus itens têm `gate: false` (diagnóstico).
+
+A positiva (`c15-positiva`) e as ligações auxiliares `Laux` das negativas exigem `confirmed`: o PDF é nascido
+digital, a chamada achatada `doutrina.N`/`majoritária.12` tem nota de mesmo número na mesma página, e o contrato só
+impõe `candidate` em página escaneada (§12.1.3; `ligacao_confirmada_em_scan`).
 
 Cada negativo está colado ao número quando a abreviatura o admite (`art.12`, `fls.12`, `pp.12-15`), que é a forma
 mais próxima de `palavra.12`; `inc. IV`, `§ 1º`, `1º` e `2ª` ficam como listados. Em cada fixture negativa há uma
@@ -126,6 +151,12 @@ nota de mesmo número no rodapé, ligada a uma chamada achatada legítima (`dout
 negativo seja tentador.
 
 ## Limites e aproximações
+
+- **Reprodutibilidade** conferida só em Linux, Python 3.13, PyMuPDF 1.28.2 e Pillow 12.3.0. zlib e libjpeg não são
+  fixados; em outra plataforma, `verificar.py` é o oráculo (sai 1 se os bytes divergirem, 2 se as versões diferirem).
+- **C26** é repetição na fonte (a linha está 28 vezes na imagem), não laço do OCR.
+- **C4 e C25** discriminam cabeçalho, título e mobiliário por texto e posição, não por tamanho de fonte.
+- **C31 `texto_nativo` e C33 `nonspace_chars`** comparam a concatenação dos blocos da página, não um bloco único.
 
 - **C9** não garante falha do layout por construção: o motor não foi lido. A página patológica (vetores densos) é
   a aposta; o gabarito exige a conversão sem perda e, se houver falha ou abstenção, aviso e `fallback_reason`.

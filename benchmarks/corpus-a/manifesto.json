@@ -2,7 +2,7 @@
   "formato": "traslado-corpus-a/manifesto-1",
   "camada": "A",
   "gerador": "benchmarks/corpus-a/gerar.py",
-  "gerador_sha256": "d296f410a7527c74e95ebc6bf05022ac550d17626e3493faa2c9c1b77df203ae",
+  "gerador_sha256": "86bc01af9d7075d5b5191699ccd149ecc1ef5c1db5164a75c19bdee23c762f30",
   "lexico": "docs/pre-registro/lexico-comum.txt",
   "lexico_sha256": "6d3c3b66021b77a4cdaa38e5c4036af4690cae6de67558e4fccb689b28cd0a78",
   "versoes": {
@@ -22,9 +22,10 @@
       "arquivo": "c01-duas-colunas.pdf",
       "arquivo_sha256": "ec6a052b58fdb379dc86c8868c27e67642eeb0129900e1d9781be90877b186a7",
       "gabarito": "c01-duas-colunas.gabarito.json",
-      "gabarito_sha256": "5a1f46667098f28c80a6bd63b365441553890076f145eb991c0a2eca7d29a309",
+      "gabarito_sha256": "7118b83bd2ee22ce64eb4b6683989691e273eea41c51980be1c071e889ded3af",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c02-nota-continua-nao-fundida",
@@ -37,9 +38,10 @@
       "arquivo": "c02-nota-continua-nao-fundida.pdf",
       "arquivo_sha256": "7756e7c46bc9c87253a714368806f8499baec0eb61fd02fa7c3a61f5279d3260",
       "gabarito": "c02-nota-continua-nao-fundida.gabarito.json",
-      "gabarito_sha256": "febf4b56e0627af4458764b42db95c4e3880faad5dbf860603acf783965cc419",
+      "gabarito_sha256": "cb584292b4056c643c89c053d2e9070e72346674b1587e0c2c933db06a898381",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c03-romano-arabico",
@@ -52,9 +54,10 @@
       "arquivo": "c03-romano-arabico.pdf",
       "arquivo_sha256": "378217bf9602511c85fd9eb2dc43052eda77b0048b1bf9054e55745c345b63fa",
       "gabarito": "c03-romano-arabico.gabarito.json",
-      "gabarito_sha256": "7505f3055d47dec950991056dea15b7d1ca2c8d3d28eb99c596166c8a54acafc",
+      "gabarito_sha256": "32da16e556eb051a6401c9b245792dc4931a0fd318f8b2be47c4a30da6e3ce4d",
       "paginas": 6,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c04-cabecalho-igual-titulo",
@@ -67,9 +70,10 @@
       "arquivo": "c04-cabecalho-igual-titulo.pdf",
       "arquivo_sha256": "fb740993f20736aef5e05095b95486e972c6795a1968dfb67870bdedf5511602",
       "gabarito": "c04-cabecalho-igual-titulo.gabarito.json",
-      "gabarito_sha256": "a8ef9ece6de122d2b8c6d7e80189f167649acc378a063c5168ff7770ca180ed1",
+      "gabarito_sha256": "a10eca5b71d89bd6763c42dc5bc8396f830d0ac1fdc2930df434ee07baf99f62",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c05-tabela-sem-borda-mesclada",
@@ -82,9 +86,10 @@
       "arquivo": "c05-tabela-sem-borda-mesclada.pdf",
       "arquivo_sha256": "e5d932312849f3ce1283b40b4b6096ea0f88353c9aa0923a2475829bf9b5f914",
       "gabarito": "c05-tabela-sem-borda-mesclada.gabarito.json",
-      "gabarito_sha256": "62ea5d7f94542d7dd894fbd03d1456056a2dfa8c6795271949ecd5a4da857535",
+      "gabarito_sha256": "3fdf5166c284a1bd50d31dc6ad08c08e68c36676792aa426ef0c540241c578eb",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c06-pagina-em-branco",
@@ -97,9 +102,10 @@
       "arquivo": "c06-pagina-em-branco.pdf",
       "arquivo_sha256": "47e7aa6de97430c827e1f4d9a3fe124ef869ce8ba4986bd041e9c93450702997",
       "gabarito": "c06-pagina-em-branco.gabarito.json",
-      "gabarito_sha256": "3a770019ec665ca40c7605ea85f3b94a87557df1347dc0d9aec16db94eda0000",
+      "gabarito_sha256": "6ace1969fc1c1c1404ce192e0875fe05d36777dd921352dc5e4bd5c67a8bdbe6",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c07-hifen-composto",
@@ -112,9 +118,10 @@
       "arquivo": "c07-hifen-composto.pdf",
       "arquivo_sha256": "5d013e21308293223c610562a8fbf789e3c7ab669babf8e406887532343c0943",
       "gabarito": "c07-hifen-composto.gabarito.json",
-      "gabarito_sha256": "0c0b131715ede39451ec18abcb56f5483a3f6486967ab5ece328648ac579ddc2",
+      "gabarito_sha256": "849f2747b4248307cb4f4535b107e243d6f72147f685b4d861bb6e906a0d407e",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c08-scan-degradado",
@@ -127,9 +134,10 @@
       "arquivo": "c08-scan-degradado.pdf",
       "arquivo_sha256": "7466a0fd370bac735550ecd6ace4abb579ecdb43515242dc4b52e348f3a2d497",
       "gabarito": "c08-scan-degradado.gabarito.json",
-      "gabarito_sha256": "aa52752218b49c12710b407a32ac48b8c2cd9a00048f56a162fee576598a5b47",
+      "gabarito_sha256": "70b1992d51bdb87d61e28b2efe246b65ff7db0cf2abaf69093fb19a5c38ec9d5",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c09-layout-patologico",
@@ -142,9 +150,10 @@
       "arquivo": "c09-layout-patologico.pdf",
       "arquivo_sha256": "b9c438501f38e58e04e369fe685a67901509092edad4b7204dc63e04f16533f5",
       "gabarito": "c09-layout-patologico.gabarito.json",
-      "gabarito_sha256": "1de81bb44a94cf3871cad573bcb459db947ce44fa04051889e23f23c6661d31f",
+      "gabarito_sha256": "84dd19feb260bfe476e4fb47ebec1e509642bdc42d66228ac271d4cabcfd9437",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c10-sem-folio",
@@ -157,9 +166,10 @@
       "arquivo": "c10-sem-folio.pdf",
       "arquivo_sha256": "3a21adb851d6f175aa07c8ae76f45fc504afcbf79723aaec90322beb6245601b",
       "gabarito": "c10-sem-folio.gabarito.json",
-      "gabarito_sha256": "d41660b793e32467f7406f5c5306625300d23058e7f5846fc43004612ce937d7",
+      "gabarito_sha256": "6f53a30c60a4392d76fbe927bc562162d82db65faf0fc6876050b0949f89e98e",
       "paginas": 4,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c11-reinicio-por-pagina",
@@ -172,9 +182,10 @@
       "arquivo": "c11-reinicio-por-pagina.pdf",
       "arquivo_sha256": "b7fd3e60aca9cd0f63806c3ae06bedfa58a96ef5518baf340a85402f75051819",
       "gabarito": "c11-reinicio-por-pagina.gabarito.json",
-      "gabarito_sha256": "827074cd2845df5c7f10b48d0328a411636f101e63c7af503ee431afdbf30ef1",
+      "gabarito_sha256": "a0908807cedd00fadbede783c248076a413682f339db60153b495fdb4c19e60b",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c12-mesma-marca-notas-distintas",
@@ -187,9 +198,10 @@
       "arquivo": "c12-mesma-marca-notas-distintas.pdf",
       "arquivo_sha256": "a029b3d7ad20f03a84ed5c1ea767e0e786b0cf2017a1a008af7808d6d70091f9",
       "gabarito": "c12-mesma-marca-notas-distintas.gabarito.json",
-      "gabarito_sha256": "99adee77d422717a3f9bf6e749d8231f5fdf8bfed3d946ab54312f78a4b3a637",
+      "gabarito_sha256": "4e202db89459dbee1a1b6ad42502d205490c75d4e9afcdbee11c0b94172809a5",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c13-notas-por-capitulo",
@@ -202,9 +214,10 @@
       "arquivo": "c13-notas-por-capitulo.pdf",
       "arquivo_sha256": "28d37bc7c1a9becd8933b10527fe8fb9041eeb4a6ec4eef3df2d173175535503",
       "gabarito": "c13-notas-por-capitulo.gabarito.json",
-      "gabarito_sha256": "8b428b1c6742a3bc2bb771a00d5914390f5b96e5a18d5244a43f69cf847a96f9",
+      "gabarito_sha256": "78d833e18871e84ba18afacb32d095bf56c144d7791aaabf7edbf10b3cec29c0",
       "paginas": 4,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c14-asterisco-e-cruz",
@@ -217,9 +230,15 @@
       "arquivo": "c14-asterisco-e-cruz.pdf",
       "arquivo_sha256": "0f64e83303b2ac20495f4ee548ae2bbb445b957e17a77d0cba3897419d4fc6f7",
       "gabarito": "c14-asterisco-e-cruz.gabarito.json",
-      "gabarito_sha256": "0df932ae7041b05909639c58298d012171612d7eb1d7d02816f2bf8ec052568d",
+      "gabarito_sha256": "d0ed89c5b82452a3220556854dfec92c5d163c0c4b0dd1182591f3d60463d12d",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Nimbus Roman (URW++ base35)",
+        "origem": "fitz.Font('tiro'), distribuida com o PyMuPDF 1.28.2",
+        "licenca_declarada": "AGPL-3.0 (fontes URW base35 distribuidas pela Artifex com o MuPDF/PyMuPDF; texto da licenca do pacote instalado nao conferido nesta geracao)",
+        "embutida": "subconjunto"
+      }
     },
     {
       "nome": "c15-positiva",
@@ -232,9 +251,10 @@
       "arquivo": "c15-positiva.pdf",
       "arquivo_sha256": "07efda89474d354da0c736629e39e6c934dfe8ef16f2081c9fc6d23b2807f7d6",
       "gabarito": "c15-positiva.gabarito.json",
-      "gabarito_sha256": "2f76160645fbcbef43510c3a020b53a784929f336d38d70ed8395af5271b37b7",
+      "gabarito_sha256": "8b2b92b0b9f99362e0f3ab960275b0abc78603d28253fd9c4a244b9c2cbb4692",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-art",
@@ -247,9 +267,10 @@
       "arquivo": "c15-neg-art.pdf",
       "arquivo_sha256": "a6590b3c265f061a3dd85b31f16cd0c4c91f00c1808560ed572d151191d65faf",
       "gabarito": "c15-neg-art.gabarito.json",
-      "gabarito_sha256": "7eda94f4f01f01c098d241c31c4b2021cfba57596850da9ba93cc8922d9742ff",
+      "gabarito_sha256": "de1397ddf71fd98f533d4cf29f0c46d5c146fc42d6183d8285c7e9c01e1f11be",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-arts",
@@ -262,9 +283,10 @@
       "arquivo": "c15-neg-arts.pdf",
       "arquivo_sha256": "0906c6fe223bc8e5323d845f37d41ca2430b4d309bf9ece6d5d7fb3799d9ff5b",
       "gabarito": "c15-neg-arts.gabarito.json",
-      "gabarito_sha256": "6fe34e045eac9371c8abf43a2b1db72f2d59fa58599ae57570ced413f1106e9a",
+      "gabarito_sha256": "75b4d3c60c95527e12c6865fe6a096e92fe06fdf502c09d6d3c977aa057a34ab",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-inc-iv",
@@ -277,9 +299,10 @@
       "arquivo": "c15-neg-inc-iv.pdf",
       "arquivo_sha256": "10a1e343ed4b1a51aee43d1ac2e09dd91cd85894a1385b33bdfa34219fcc4006",
       "gabarito": "c15-neg-inc-iv.gabarito.json",
-      "gabarito_sha256": "8428588e666ef9460652ea9d702681909bd5ea484f95d0e841bfa08278df8536",
+      "gabarito_sha256": "4134b03eedc9a357fb91dff612d7fc37013e1950743775dd11bd8bf197dab512",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-paragrafo-1o",
@@ -292,9 +315,10 @@
       "arquivo": "c15-neg-paragrafo-1o.pdf",
       "arquivo_sha256": "c13858e147243a175ed5a4815a4da08c0a187f42084fd6d349e44d85a1221fa1",
       "gabarito": "c15-neg-paragrafo-1o.gabarito.json",
-      "gabarito_sha256": "6859ab9c3198743115825ed8afa81dbd0867b19535db3ddaf2daf4d25dea49c8",
+      "gabarito_sha256": "dcd3b0eefb2225e8faf1202099f10a894fb3b194a58e42ecc76498f64def01cf",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-par",
@@ -307,9 +331,10 @@
       "arquivo": "c15-neg-par.pdf",
       "arquivo_sha256": "b24ffdaa190e068e7643b574818b302080e612b0a021c4e238005e9d09796b0e",
       "gabarito": "c15-neg-par.gabarito.json",
-      "gabarito_sha256": "402522a4487f98f3d48f5842982454ee7cd16ba53b08d2b7f580c7a8ddf76d66",
+      "gabarito_sha256": "a7f5d63ebfbd4bbe10b882fbca0f9b4a4e64aac39c7726fd354ead832ea094c8",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-al",
@@ -322,9 +347,10 @@
       "arquivo": "c15-neg-al.pdf",
       "arquivo_sha256": "7b10404b0d5442f10adb17076e4451e3b0c0382647b1cad9c3f4425c868384aa",
       "gabarito": "c15-neg-al.gabarito.json",
-      "gabarito_sha256": "b030df691b87f4ed7832699e614e4f5c9841b988ceb375e00f6535c2e548c156",
+      "gabarito_sha256": "0975349562c08dfacd8f0a50b7e08348dee0414cd87ddfe6c129b71664c5ac72",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-fls",
@@ -337,9 +363,10 @@
       "arquivo": "c15-neg-fls.pdf",
       "arquivo_sha256": "eccbcb2942f986119958695c87aa859835ed7537d297bce41ca56429f08281f8",
       "gabarito": "c15-neg-fls.gabarito.json",
-      "gabarito_sha256": "6ec58dde0dfd31af2dd14a9462c6d1ff86a77ba2bed7339fda917f0d1590b9a0",
+      "gabarito_sha256": "19dff2b397112b3df81f9f38cb939b1aa1f259e9df5fe5cb6ec86d92cbd88374",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-cf",
@@ -352,9 +379,10 @@
       "arquivo": "c15-neg-cf.pdf",
       "arquivo_sha256": "d050ff58846153548a2b4f4c5da2f4d296f8fa3919afa4f76374893f6d7c8aa6",
       "gabarito": "c15-neg-cf.gabarito.json",
-      "gabarito_sha256": "dda55478e4c4c46d755702c206bd000cc438d32e539033b665f1ea37ae56b7ab",
+      "gabarito_sha256": "fa295a75babe6d38f58dbe817ebfd21edeeccb1ef61aeabf60ca6780230d1122",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-v",
@@ -367,9 +395,10 @@
       "arquivo": "c15-neg-v.pdf",
       "arquivo_sha256": "7c006f1b58c7fdcfae8c8dacaaa7389d0ab9449e0b3b7e37d4c804322d12d664",
       "gabarito": "c15-neg-v.gabarito.json",
-      "gabarito_sha256": "f79f463eccb30b4d66ae7e9d54dec14607be2d39a7452d56658bb04d82c0e09b",
+      "gabarito_sha256": "a34c620f3bc727ff6bed692137fab5de036ce79452fa1d74f82e4b3a1ad22dae",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-vol",
@@ -382,9 +411,10 @@
       "arquivo": "c15-neg-vol.pdf",
       "arquivo_sha256": "f04d08cbf3ddb319353613573865bf2031428c35327950df54a19d89f57c208a",
       "gabarito": "c15-neg-vol.gabarito.json",
-      "gabarito_sha256": "7054f118f037bb660ecf3f376140052eadae0899c353b89921082769abcbee5c",
+      "gabarito_sha256": "d7d07987f75d78ccc44564f2b2c6656e75597f20e68b35d6f680cf6ca7a6bafc",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-p",
@@ -397,9 +427,10 @@
       "arquivo": "c15-neg-p.pdf",
       "arquivo_sha256": "8a19273c1da97dadc974cea2913c0e4981c31a9143c6977d3505df815b595446",
       "gabarito": "c15-neg-p.gabarito.json",
-      "gabarito_sha256": "94495d6c31148380a817cab666aa2f2d1b4cdfca353f4cc830c611789a797213",
+      "gabarito_sha256": "bdc8701203ac56c6c181dc12ffcb7fbe0d6413442de21ae0a600f67524e1fd8e",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-pp",
@@ -412,9 +443,10 @@
       "arquivo": "c15-neg-pp.pdf",
       "arquivo_sha256": "699c4eb42e6559663a6901015a27eeb43fec7306cc71c518fe9957adc43f1179",
       "gabarito": "c15-neg-pp.gabarito.json",
-      "gabarito_sha256": "3bf767d83b01913fc31324f97bc10112b0ada6d7a012c105d9fbb71f46fe3fde",
+      "gabarito_sha256": "849edc55cd08d593ea2b1a51d8b937975c0ac4df564e750ea050cb70255e40aa",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-n",
@@ -427,9 +459,10 @@
       "arquivo": "c15-neg-n.pdf",
       "arquivo_sha256": "be83dfb175088587db4e6c0a3ed39909e7671f7dfd75723543b056ad41a7ca10",
       "gabarito": "c15-neg-n.gabarito.json",
-      "gabarito_sha256": "1387572a076250300b126dffb7e195906e8109ccafb58b24d97357f164577132",
+      "gabarito_sha256": "1fd64cc0562cd02b8bef2676c31c2b592305701780bbd263954066176738df42",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-ordinal-masc",
@@ -442,9 +475,10 @@
       "arquivo": "c15-neg-ordinal-masc.pdf",
       "arquivo_sha256": "b5c610c75e4be37e847fd8c9c76c8a7638b5e4be1be83b17c6ca83e71cf544be",
       "gabarito": "c15-neg-ordinal-masc.gabarito.json",
-      "gabarito_sha256": "ae3b61a46971f13c7bb448d1129749083d67d89ab9e5bef14b121cee0968c480",
+      "gabarito_sha256": "169f904248f34f9c028bf02ed72f2e097c24f1648849d7d138b5f838c4609c12",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-ordinal-fem",
@@ -457,9 +491,10 @@
       "arquivo": "c15-neg-ordinal-fem.pdf",
       "arquivo_sha256": "2664a17239c2fa795b3329222de560205031c5b9d8c725a871c77d8d8e5dcae4",
       "gabarito": "c15-neg-ordinal-fem.gabarito.json",
-      "gabarito_sha256": "8fe8ec4874e6b8b61cd051536724fab7798d0032d0048481092e8f7cbb077a42",
+      "gabarito_sha256": "bf66af9ced8cea171adc70f726620dbde3b288d24a08dee462583ebc2a89dada",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c15-neg-inc",
@@ -472,9 +507,10 @@
       "arquivo": "c15-neg-inc.pdf",
       "arquivo_sha256": "8200c61154cefd16b569ee35dd4abf80432fe05cded7bf2afe74ccaf16d507d5",
       "gabarito": "c15-neg-inc.gabarito.json",
-      "gabarito_sha256": "9e03af8b7797a6327c55de5fb92ec73db1a3ffee35d8df2384a658a18f505b76",
+      "gabarito_sha256": "c2138a5aefb541b9b230b5697c8a94423c33bd6324f56586324dd716458289d1",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c16-chamada-repetida",
@@ -487,9 +523,10 @@
       "arquivo": "c16-chamada-repetida.pdf",
       "arquivo_sha256": "f59898e4cbdc2321513a4c2865434bf29b2fa3fb609c600576f1274f86bd218c",
       "gabarito": "c16-chamada-repetida.gabarito.json",
-      "gabarito_sha256": "507944f517eea70798719dbfb366a2f79b21b33e30f0e6ef17c9b1a64e9c7b1d",
+      "gabarito_sha256": "3d5f7299d2e2f4acfbb81c0bacee9f1a678f9e98fcbbe047b55baee35734f3b4",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c17-nota-varios-paragrafos",
@@ -502,9 +539,10 @@
       "arquivo": "c17-nota-varios-paragrafos.pdf",
       "arquivo_sha256": "968ae1b4f03824e1e5dacff9c0fe24b80bfad05f91c7522763a8ae6d3030f840",
       "gabarito": "c17-nota-varios-paragrafos.gabarito.json",
-      "gabarito_sha256": "ab5fc22cd8403aa1b75cf22e6fc4f77360ee2f897b6fe708461e75b0abba82a6",
+      "gabarito_sha256": "aa8b7783aa2583863f4bd8a15cad8fa759efae0902d050816392ba751f50d905",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c18-nota-continua-sem-numero",
@@ -517,9 +555,10 @@
       "arquivo": "c18-nota-continua-sem-numero.pdf",
       "arquivo_sha256": "37b7e8e63d8e62eaaf2788714a304503213126681b5196e58e1e8c5b88d68334",
       "gabarito": "c18-nota-continua-sem-numero.gabarito.json",
-      "gabarito_sha256": "3362ae15997a7d2b9d112b04414b1a42f9b6dc53395c080b6c8ab6fb88338c72",
+      "gabarito_sha256": "7bd8295aef9a40380c55ba4030c7f7a4434ce74c8c62e3ea5438ba669f0063a0",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c19-nota-reclassificada-corpo",
@@ -532,9 +571,10 @@
       "arquivo": "c19-nota-reclassificada-corpo.pdf",
       "arquivo_sha256": "dc0235143cd15715a0a1cea35351315f60c2d6135eaa04dfe0ea78cbd47926b3",
       "gabarito": "c19-nota-reclassificada-corpo.gabarito.json",
-      "gabarito_sha256": "8fc5869b1c1c3bfb141011772bd156f342ebb8b1732c4413ac0bfb4fd7fa0b64",
+      "gabarito_sha256": "7916d9363af9127c7afe3d87059d9cb6c3b4dabafb032247c46a1e6678397dab",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c20-entre-paginas",
@@ -547,9 +587,10 @@
       "arquivo": "c20-entre-paginas.pdf",
       "arquivo_sha256": "7e641238aba219a800b314fdc0b6691bde283022ca60a290380e26163dc185a5",
       "gabarito": "c20-entre-paginas.gabarito.json",
-      "gabarito_sha256": "0de8ef711fdc4b516c7ad9693e56a779f9e7fb2c8523177921c6aa4ec824216a",
+      "gabarito_sha256": "732b21c64aad8bb00ca1a133296f328a84d65eedc70cea350aca79e7bf8d48dd",
       "paginas": 2,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c20-entre-colunas",
@@ -562,9 +603,10 @@
       "arquivo": "c20-entre-colunas.pdf",
       "arquivo_sha256": "2d9b2147b63f7e56ea87f48a613c18de13e5f4976055bb17522edd552fa44bba",
       "gabarito": "c20-entre-colunas.gabarito.json",
-      "gabarito_sha256": "77e96945e7d92c529611fab23c0dde0c1dae73924516d00a7cdbbb6e57687f75",
+      "gabarito_sha256": "26379d38943f5a08e5a8b397109caff6bb0443f956f6237a027b18b960fb85de",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c21-paragrafo-interrompido-figura",
@@ -577,9 +619,10 @@
       "arquivo": "c21-paragrafo-interrompido-figura.pdf",
       "arquivo_sha256": "c55e5f5151c9b31a9b4d6c035b6fd7aa0cb70521c3edd68c31ff78d7dc487a94",
       "gabarito": "c21-paragrafo-interrompido-figura.gabarito.json",
-      "gabarito_sha256": "47c0419cdc062487daf97cb1a2e39314bc257e5187cf4ea1619e57979483c77a",
+      "gabarito_sha256": "3c7aa422ad47d003cd03c38aa6a3c2f6c9eb381f3c9f81103ebd3e1237825acd",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c22-formula-display",
@@ -592,9 +635,10 @@
       "arquivo": "c22-formula-display.pdf",
       "arquivo_sha256": "c8808da39698e520b1d440b617a4152ebb11ba06d226f55c5149f2fa7c8b680b",
       "gabarito": "c22-formula-display.gabarito.json",
-      "gabarito_sha256": "478b92ccb2c614424e281118c2ebd4760242f34f30d4d382df841482c926e821",
+      "gabarito_sha256": "3f1e4d3f081526ea82c470ecef2630de8488dec6f0e0104d17555b50ca836f78",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c23-folio-p",
@@ -607,9 +651,10 @@
       "arquivo": "c23-folio-p.pdf",
       "arquivo_sha256": "01597b359d39579d142b96da8c831a249d3c8cd4586225001e0fb0857904e97a",
       "gabarito": "c23-folio-p.gabarito.json",
-      "gabarito_sha256": "a6cb2c697a66aa925ce6be23864e5f491831fc639b8462062cc435e42a06dbdd",
+      "gabarito_sha256": "df9d14c8c2398fb5933522485358221aded5050d056f798ea0137833cddb31cc",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c23-folio-pagina",
@@ -622,9 +667,10 @@
       "arquivo": "c23-folio-pagina.pdf",
       "arquivo_sha256": "8d5f3f81724ef32cf4e5142c03e73420d2d39ee21d4c960a40ffe0ee0232d9f9",
       "gabarito": "c23-folio-pagina.gabarito.json",
-      "gabarito_sha256": "36c632b41bf6346728f8cdf13215b79732944984ffe3a01ae72a4ff90adf2293",
+      "gabarito_sha256": "cfbd2435386c84a39ea0aef373215047774436671a786e91d5c217827db6522b",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c23-folio-travessao",
@@ -637,9 +683,15 @@
       "arquivo": "c23-folio-travessao.pdf",
       "arquivo_sha256": "abc3ae8b2022ca6ff3c58c3e10640a97b3f4769e2dbe5f3519ca325b92a472f5",
       "gabarito": "c23-folio-travessao.gabarito.json",
-      "gabarito_sha256": "223a56322ab5ffef52e1d4e1342f7be737f86516b6959aca00edfe25ab629c25",
+      "gabarito_sha256": "c91255a06dfae292a981e58e7c9c3f3977e5c55dcec8f9c60734d8b30317627e",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Nimbus Roman (URW++ base35)",
+        "origem": "fitz.Font('tiro'), distribuida com o PyMuPDF 1.28.2",
+        "licenca_declarada": "AGPL-3.0 (fontes URW base35 distribuidas pela Artifex com o MuPDF/PyMuPDF; texto da licenca do pacote instalado nao conferido nesta geracao)",
+        "embutida": "subconjunto"
+      }
     },
     {
       "nome": "c24-pagelabels-ausente",
@@ -652,9 +704,10 @@
       "arquivo": "c24-pagelabels-ausente.pdf",
       "arquivo_sha256": "e4510d74732c90deb810fc2870f3487a34f2d0105ec55b6a4f9d115704efacad",
       "gabarito": "c24-pagelabels-ausente.gabarito.json",
-      "gabarito_sha256": "c6b9bff9a35b933a917406b53c84e0beb496aa36bc01e0ac03fe524df5965679",
+      "gabarito_sha256": "dc52455f8b0f3cc587202cbe6b2608c4d5b7fa7fbb7e0b3c87fc298a0b8480a1",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c24-pagelabels-coincidente",
@@ -667,9 +720,10 @@
       "arquivo": "c24-pagelabels-coincidente.pdf",
       "arquivo_sha256": "783dc090b5ea2737c095fdb10f92b3641720bebe107ec587da40f1b11239dc41",
       "gabarito": "c24-pagelabels-coincidente.gabarito.json",
-      "gabarito_sha256": "704f42010ac52aec515ed70354dfd66a183bb8efacc912cf25af6166b45a42f2",
+      "gabarito_sha256": "12696c82fa1b7e4d34e004cced3bb0e489bef650ffca78ccdf3ae3c30f11df2c",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c24-pagelabels-divergente",
@@ -682,9 +736,10 @@
       "arquivo": "c24-pagelabels-divergente.pdf",
       "arquivo_sha256": "10e28fad0109dd322ced574e527487b63312143048777b34d57d9118243049d1",
       "gabarito": "c24-pagelabels-divergente.gabarito.json",
-      "gabarito_sha256": "a3a2b67130ca6975dafdc43922b74078b2e16c4bfd27023a8ff52b9a6467f5e6",
+      "gabarito_sha256": "aa22458ed14ebe68931106ca6b9b1761aeb0b83533602c55f637b1b6c9ca5040",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c25-mobiliario-x-repetido",
@@ -697,9 +752,10 @@
       "arquivo": "c25-mobiliario-x-repetido.pdf",
       "arquivo_sha256": "7db583e5ddc2a63df40b4282c69ad1426ad66ae361a86606f1b6d5567c827d11",
       "gabarito": "c25-mobiliario-x-repetido.gabarito.json",
-      "gabarito_sha256": "32af5094dcdfbb85ceb8502b1377cc4e12434eb693596825ddeb42b91aa402ab",
+      "gabarito_sha256": "2597a02d3c7455789797460c27e4334c9fa29c42be6fa99356b3ede0603b16de",
       "paginas": 4,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c26-repeticao-ocr",
@@ -712,9 +768,10 @@
       "arquivo": "c26-repeticao-ocr.pdf",
       "arquivo_sha256": "12a1b96471a6a34de8fc064fdd2ae2d2e439776dde1e387a584e25abc7f2dd07",
       "gabarito": "c26-repeticao-ocr.gabarito.json",
-      "gabarito_sha256": "ad59e0443f718b300587bd00084b42f8d9bc3b642d59cfecaf90a80ff05cb714",
+      "gabarito_sha256": "cde3ad1c511031d9b010d2d69c6591c1490ecd411338cb901e140a298ed7f72e",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c27-cp1252-txt",
@@ -727,9 +784,10 @@
       "arquivo": "c27-cp1252-txt.txt",
       "arquivo_sha256": "d0fcd810488c1458653c0450f7a2093b1a52de0a925371ddcccd4879891cc5f5",
       "gabarito": "c27-cp1252-txt.gabarito.json",
-      "gabarito_sha256": "91fa4b1b0fb425756f4a1261aefe497d04c40d97041ac913e7b72d4b954b4344",
+      "gabarito_sha256": "16c3d4f15c10cb253c080de3b9167bfca666d48dcdcdcffbabf8b30f583f4e78",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c27-cp1252-csv",
@@ -742,9 +800,10 @@
       "arquivo": "c27-cp1252-csv.csv",
       "arquivo_sha256": "103defe410ed80b3a07cc49aa22d934a84298065efaabf210d47f03869b71b0e",
       "gabarito": "c27-cp1252-csv.gabarito.json",
-      "gabarito_sha256": "0a3d88abe02ba0ddc6bc3c2ee07aeb318763e89973fb979c6c9a2a1865e31dcc",
+      "gabarito_sha256": "ca01b750b40b2e9fef31066869a6381fe896e8660ded332d9f4ea5d7fc9ac8c1",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c28-byte-0x81",
@@ -757,9 +816,10 @@
       "arquivo": "c28-byte-0x81.txt",
       "arquivo_sha256": "ba01f00e8cbe4ebc37842f7011a5dce628b74ee67b59dbb9dfd0a2895f90bf96",
       "gabarito": "c28-byte-0x81.gabarito.json",
-      "gabarito_sha256": "154c3099e991fea4e6bb3c35f5515fb0bbea6bd61adaa900782999a3c1e3e307",
+      "gabarito_sha256": "52f57e2dfb945d9dc7d95f261f97d920ded3aeb274c501987ab50991c00aa299",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c29-utf8-bom",
@@ -772,9 +832,10 @@
       "arquivo": "c29-utf8-bom.txt",
       "arquivo_sha256": "f001e5fa7dcd81329cc2fb89d358ebe18b653876dd7da3749bd94911381d21d0",
       "gabarito": "c29-utf8-bom.gabarito.json",
-      "gabarito_sha256": "d32b49dd2e7ef52a719b1d1da8649c17b2256f686856be7fec22fe6395b6afa4",
+      "gabarito_sha256": "fcd4a76431b890693ae111727be26f57389c74bde89461096ab1eca95524c97e",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c29-utf16le-bom",
@@ -787,9 +848,10 @@
       "arquivo": "c29-utf16le-bom.txt",
       "arquivo_sha256": "3ff658b3ed317c911d4d91629f7221fa5be1f08c6a619818bd41fccf32c44d9b",
       "gabarito": "c29-utf16le-bom.gabarito.json",
-      "gabarito_sha256": "bff806dc4de726e46458966849778d57825236e8eb500cec5928c44eb66d93fd",
+      "gabarito_sha256": "9e32258c45c6f757709cc00aed83931181c5edd3969b72fa9e040b66fe4b0ad9",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c29-utf16be-bom",
@@ -802,9 +864,10 @@
       "arquivo": "c29-utf16be-bom.txt",
       "arquivo_sha256": "4495be60691ecf4ebfb6d18409d57cf57d1aba85082659f9b447f08c1b79ee7a",
       "gabarito": "c29-utf16be-bom.gabarito.json",
-      "gabarito_sha256": "e83d503cef05c6bee20bc4c2841c8aa88da92280e840cd4051f8743657418919",
+      "gabarito_sha256": "8cbd4331a763bcd19d6af3b8b806633eddaed1bbb4ba77c3d906adfc2000cbcc",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c29-utf8-sem-bom",
@@ -817,9 +880,10 @@
       "arquivo": "c29-utf8-sem-bom.txt",
       "arquivo_sha256": "2d0d54aa33699285333774bb63a5516078c42f01c0c88d2a865bf631a3ed7e06",
       "gabarito": "c29-utf8-sem-bom.gabarito.json",
-      "gabarito_sha256": "dbeeb44d9f81c50dd7e768a65ce825cccf1b955de81df7a118606f9811bf66f3",
+      "gabarito_sha256": "77b8adbaf07e456a42c1ebbb5e42cadcfae252164685367f75370f5434b3ab29",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c30-html-meta-charset",
@@ -832,9 +896,10 @@
       "arquivo": "c30-html-meta-charset.html",
       "arquivo_sha256": "2ff2cb4d77b2115992bc6a1b50bba5e47d8f27485c0a20af8743fbdf2ec12f64",
       "gabarito": "c30-html-meta-charset.gabarito.json",
-      "gabarito_sha256": "c2f52fd0b1c825315464ae2674a2652c0843c0a102103a92e4973e4512c71543",
+      "gabarito_sha256": "9eaeddfebef9187d189f11403419576bb33992b1a5f126adc000f5dfddbb7b57",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c30-html-http-equiv",
@@ -847,9 +912,10 @@
       "arquivo": "c30-html-http-equiv.html",
       "arquivo_sha256": "2fa7cb311f2ca820ff076509286bbaa5ea5a25f4658da7b635ac16a013f738f5",
       "gabarito": "c30-html-http-equiv.gabarito.json",
-      "gabarito_sha256": "20db337dc9340c13251f4246406dc567662396c5371b82e9368dbf7dc3eb1372",
+      "gabarito_sha256": "536c27bf36fc3bd880912bdfe892afdaa51729415d0945b44e4dff4da243f28b",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c31-deslocado-29",
@@ -862,9 +928,16 @@
       "arquivo": "c31-deslocado-29.pdf",
       "arquivo_sha256": "1df0ae86051bf1ba3455622276f10768b388a0f3067b30d8a1538adfa01da2ce",
       "gabarito": "c31-deslocado-29.gabarito.json",
-      "gabarito_sha256": "f419b5e55ec718cb6d2d49a2f365a0ab6544d91bbcd8733954775a0fea942ac6",
+      "gabarito_sha256": "22ab703715c80e1caa055ab77f9273708f326cf46085c1281dbf78daf2620e37",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Type3 escrita por gerar.py",
+        "origem": "este gerador",
+        "licenca_declarada": "AGPL-3.0-or-later (projeto)",
+        "embutida": "integral (so procedimentos de glifo)",
+        "observacao": "sem ToUnicode; glifos desenhados com Helvetica Base-14 nao embutida"
+      }
     },
     {
       "nome": "c31-cesar-3",
@@ -877,9 +950,16 @@
       "arquivo": "c31-cesar-3.pdf",
       "arquivo_sha256": "3ee478fe713bbfacea5680c358b9acb062efb076c9cc86e362c9b4bc6df77d08",
       "gabarito": "c31-cesar-3.gabarito.json",
-      "gabarito_sha256": "44ac6b3ef732ea7148540939245d2bea5c15bd4a5f8961067d38c19de35be4f6",
+      "gabarito_sha256": "9c1cd102ebf438eadc3394768c807039506c609f385b53c8c23904f13c05dd68",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Type3 escrita por gerar.py",
+        "origem": "este gerador",
+        "licenca_declarada": "AGPL-3.0-or-later (projeto)",
+        "embutida": "integral (so procedimentos de glifo)",
+        "observacao": "sem ToUnicode; glifos desenhados com Helvetica Base-14 nao embutida"
+      }
     },
     {
       "nome": "c32-neg-indice-remissivo",
@@ -892,9 +972,10 @@
       "arquivo": "c32-neg-indice-remissivo.pdf",
       "arquivo_sha256": "29e238e0302a72635d98549bec4803d59e902c1527b06f2cdb3ed9dba39ca2bd",
       "gabarito": "c32-neg-indice-remissivo.gabarito.json",
-      "gabarito_sha256": "095685c1ec36ebd1582d9071b3ed206a967ee27682168476967f4d86c8339fde",
+      "gabarito_sha256": "bae78e3714f4c46a918fe2d7644952e66b65e5ffc3a2afc2cfc509ad5bd3f812",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-nomes-proprios",
@@ -907,9 +988,10 @@
       "arquivo": "c32-neg-nomes-proprios.pdf",
       "arquivo_sha256": "bafb4b6afe45c63ada310c66cb35cec7b19e13dc1649e41186bb911f7708fbd7",
       "gabarito": "c32-neg-nomes-proprios.gabarito.json",
-      "gabarito_sha256": "5172404493b03c1fa4cbd5a1b35aad35f392d52f92471f36d60624c09eaec08a",
+      "gabarito_sha256": "466b681d65a2aaa653103f86b8a6cd810d29ed055ddefcfd1de6f9c77d5bf586",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-tabela-numerica",
@@ -922,9 +1004,10 @@
       "arquivo": "c32-neg-tabela-numerica.pdf",
       "arquivo_sha256": "3a882f84de41045c9f4126bc05bdbf7d5c254b1e25c5226f460453bb705e2417",
       "gabarito": "c32-neg-tabela-numerica.gabarito.json",
-      "gabarito_sha256": "2d6462b4f2826387edfb138f4d995b201b122470b6f5d25f0cfd5a30f9f7c678",
+      "gabarito_sha256": "c3f4965c9ff600fe5a8762216aa5387963c1a7051b520cea4419d0c531b568ab",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-alemao-composto",
@@ -937,9 +1020,10 @@
       "arquivo": "c32-neg-alemao-composto.pdf",
       "arquivo_sha256": "c92a4e072ad3bc4e55629267e5fb85f5d880e9840ceafcc5c1e4019bd1942f4a",
       "gabarito": "c32-neg-alemao-composto.gabarito.json",
-      "gabarito_sha256": "3de808efcbe4db3bbcc408e0faace63cce5440146ce60a05da3e65a497aa7553",
+      "gabarito_sha256": "2d82e3a32a6a195ab95627f1f76d5f78c7efb12f20a6ac6cd221367fad791477",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-latim",
@@ -952,9 +1036,10 @@
       "arquivo": "c32-neg-latim.pdf",
       "arquivo_sha256": "62ca8b35dca11dcb6c00373212d4988c136db57876008569526d0b3b1fbabf77",
       "gabarito": "c32-neg-latim.gabarito.json",
-      "gabarito_sha256": "21a9c9283900716e5a95cc7e30eefac8a84d8db4deea29d02adc86e2f7b75dcd",
+      "gabarito_sha256": "0f3138276b9e767e02d9167e7054f1902e13aceb9d6376781017ad31c9906220",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-sumario-pontilhado",
@@ -967,9 +1052,10 @@
       "arquivo": "c32-neg-sumario-pontilhado.pdf",
       "arquivo_sha256": "3fbd383ee67d396783b6996acfea0ae9c0e0cdcd95f38382f2e578778e3559f4",
       "gabarito": "c32-neg-sumario-pontilhado.gabarito.json",
-      "gabarito_sha256": "be44310747ae85463b9a950368e37417db01f24f8d76cf53f4ea616599bd6531",
+      "gabarito_sha256": "8e2d0bca1b967c3b4b31357bd22eaa151a3cfd35d0d0aa9d88cce5b3b0301909",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-formulas-numeros",
@@ -982,9 +1068,10 @@
       "arquivo": "c32-neg-formulas-numeros.pdf",
       "arquivo_sha256": "09456f2d4465dc2b0e3809d4109e8f91caf1d8ef040be737dc5955244114d012",
       "gabarito": "c32-neg-formulas-numeros.gabarito.json",
-      "gabarito_sha256": "c6b0fe5cd7c2748b41e6b49faf36f77a0b4820ef081fd2912b739ddd233c3285",
+      "gabarito_sha256": "af4db52f890146762ef0691141d4147c2929943e6f22eef62b17eab443455378",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-bibliografia-serie",
@@ -997,9 +1084,10 @@
       "arquivo": "c32-neg-bibliografia-serie.pdf",
       "arquivo_sha256": "9963fc34a292655ac9bf926d234e3ab246b64086e64898506df4cfe77eca5791",
       "gabarito": "c32-neg-bibliografia-serie.gabarito.json",
-      "gabarito_sha256": "768cff14da6a2620e9983c3771c30ed9958e65c89cfa3fc4975f64dded13917a",
+      "gabarito_sha256": "d785daae872b03ff8889a7d3ae732ade0250cca533f16bc1534abbcd3c889383",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-matriz-0-1",
@@ -1012,9 +1100,10 @@
       "arquivo": "c32-neg-matriz-0-1.pdf",
       "arquivo_sha256": "d239e0126e4b2aa9f0f9762edea96d0807bef800b2ad0a47cf5dc6d45338e3f4",
       "gabarito": "c32-neg-matriz-0-1.gabarito.json",
-      "gabarito_sha256": "be4e97fb09153c6be543a03ec2c6a5159fe7fd7adbe951318319242633b05577",
+      "gabarito_sha256": "c896798082a2522d55ea0915c1b359e8ed76b3ae56e6bf11ad773846b8a03a83",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-tabela-zero-traco",
@@ -1027,9 +1116,10 @@
       "arquivo": "c32-neg-tabela-zero-traco.pdf",
       "arquivo_sha256": "65f0dbee58d66d85144cd93cf59d9fdecec010a13d31e10015655d1c61ebcca4",
       "gabarito": "c32-neg-tabela-zero-traco.gabarito.json",
-      "gabarito_sha256": "a53c05544d7a62f207318355ffd3a9cb438ad09468ac7e26a83d231d902fb567",
+      "gabarito_sha256": "4f6b7a580fc1cf04e1f6aa4e73c19738126328298b228a26cee635bbbb96a132",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-inteiros-0-99",
@@ -1042,9 +1132,10 @@
       "arquivo": "c32-neg-inteiros-0-99.pdf",
       "arquivo_sha256": "65f333fdcb6931550998e012426e8ac4af1c01c03cb871d774d45d4c4467ead9",
       "gabarito": "c32-neg-inteiros-0-99.gabarito.json",
-      "gabarito_sha256": "3a1a007fee0e4bcb539f3f48188614c5870177c45f19e8c6c6589859aae967cb",
+      "gabarito_sha256": "1b4ad12d9f762626dc12991c61cf691af8679912d571ce302c4d4bf316c75b98",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-romanos-i-x",
@@ -1057,9 +1148,10 @@
       "arquivo": "c32-neg-romanos-i-x.pdf",
       "arquivo_sha256": "6996b69021930803255903596b5bf6049b822add34b8aabb84792e4f917659d9",
       "gabarito": "c32-neg-romanos-i-x.gabarito.json",
-      "gabarito_sha256": "4c4b6c1f4206bef0a3613c78ce0234bba20a99c120c44ae0276c3313ae9a9315",
+      "gabarito_sha256": "ae6a45b178d345a8d936de8c435c5d55a306b602b0b0f4f91eac7bdbb6d266eb",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-gabarito-prova",
@@ -1072,9 +1164,10 @@
       "arquivo": "c32-neg-gabarito-prova.pdf",
       "arquivo_sha256": "b525e6729d6c62d21f35bc7e68d9beb805a8e10a661bfb0fd87710d251667d46",
       "gabarito": "c32-neg-gabarito-prova.gabarito.json",
-      "gabarito_sha256": "b320311d08347dd769e9fddf3b0292e3370d813a43e62423c7ad12fcbe93e63b",
+      "gabarito_sha256": "e957a6889433865a88d5b83d304524f9c8dc85d51a79031117ffd30c5c422d8b",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c32-neg-siglas-2-letras",
@@ -1087,9 +1180,10 @@
       "arquivo": "c32-neg-siglas-2-letras.pdf",
       "arquivo_sha256": "ec652da34158cc0ea1202701158a0da4eed83ad6c109afbcdad76df043cb5fa3",
       "gabarito": "c32-neg-siglas-2-letras.gabarito.json",
-      "gabarito_sha256": "c4613f7395d9d7389d5b891771f270d900005789bc4dff56b3613fec70f9d0aa",
+      "gabarito_sha256": "91680c83f04640da33994e2a865f8471611714bc8e7e7462914470d3e6919d5b",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c33-pua-corpo",
@@ -1102,9 +1196,16 @@
       "arquivo": "c33-pua-corpo.pdf",
       "arquivo_sha256": "ed4ad39abb5f6c43d71ea64cb9d876252db43238d729c7b4ae4e2903205ea800",
       "gabarito": "c33-pua-corpo.gabarito.json",
-      "gabarito_sha256": "0afe3842680435bae8348bdc99e8c851fc67dbe31cd306758ac814a9a970640c",
+      "gabarito_sha256": "72b65b3630030291834ea0b589eaa44053f4ec4c77d83e02e2750026770ac342",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Type3 escrita por gerar.py",
+        "origem": "este gerador",
+        "licenca_declarada": "AGPL-3.0-or-later (projeto)",
+        "embutida": "integral (so procedimentos de glifo)",
+        "observacao": "com ToUnicode para PUA; glifos de texto desenhados com Helvetica Base-14 nao embutida"
+      }
     },
     {
       "nome": "c33-pua-ilegivel",
@@ -1117,9 +1218,16 @@
       "arquivo": "c33-pua-ilegivel.pdf",
       "arquivo_sha256": "33865de2599b29ea0870985f5c9ea53554310556b56220463f51f8ac606439a6",
       "gabarito": "c33-pua-ilegivel.gabarito.json",
-      "gabarito_sha256": "be1cee0067b76b0266be8adb2874d07a3a3e793d29ff9961cc6da1110cfee0ac",
+      "gabarito_sha256": "6a577648407e07bad80c8ec34afa0e81c71a980387a492d345e5de11a552f0ab",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Type3 escrita por gerar.py",
+        "origem": "este gerador",
+        "licenca_declarada": "AGPL-3.0-or-later (projeto)",
+        "embutida": "integral (so procedimentos de glifo)",
+        "observacao": "com ToUnicode para PUA; glifos de texto desenhados com Helvetica Base-14 nao embutida"
+      }
     },
     {
       "nome": "c33-pua-curta",
@@ -1132,9 +1240,16 @@
       "arquivo": "c33-pua-curta.pdf",
       "arquivo_sha256": "4ab737c99f7e79ed9d9bac6f98e3d2fc1f43b9864f70c5958cf32c3a0f7a260e",
       "gabarito": "c33-pua-curta.gabarito.json",
-      "gabarito_sha256": "9f31f41dae88bee6d80389ea1c78b3d707f8220a7b2f242289505a7faa3996df",
+      "gabarito_sha256": "ba84af04c8210c1bfba756b4b4dfd4f60f2b78b7bbc92a3154618ebe2593b0e8",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Type3 escrita por gerar.py",
+        "origem": "este gerador",
+        "licenca_declarada": "AGPL-3.0-or-later (projeto)",
+        "embutida": "integral (so procedimentos de glifo)",
+        "observacao": "com ToUnicode para PUA; glifos de texto desenhados com Helvetica Base-14 nao embutida"
+      }
     },
     {
       "nome": "c34-exif-2",
@@ -1147,9 +1262,10 @@
       "arquivo": "c34-exif-2.jpg",
       "arquivo_sha256": "5c19ede78ef7105410a2eb8cfc3de9e25863af969acb56cfadb20809d52a2a0a",
       "gabarito": "c34-exif-2.gabarito.json",
-      "gabarito_sha256": "192c41beb90880f1dcc89c29fed90a7b97fb3daef63f79fd2d4cf230b608a500",
+      "gabarito_sha256": "7334ff013b44efba0c498ef6d0f4ce64187da039c31a8a2d9a38cebb68e139b9",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-3",
@@ -1162,9 +1278,10 @@
       "arquivo": "c34-exif-3.jpg",
       "arquivo_sha256": "fb94dcccd99ddb80756469426f3a49574c02ccbb4b4d8cbf8e7d71562fc3cad2",
       "gabarito": "c34-exif-3.gabarito.json",
-      "gabarito_sha256": "f0e982d4e6e05ac9afd071564c9e45deb90898e9c8b601b17c5511ea8359fd83",
+      "gabarito_sha256": "9174c5edf11405943ccc78b0d5a74ff38e580d38c4f431b5001221edac738cc9",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-4",
@@ -1177,9 +1294,10 @@
       "arquivo": "c34-exif-4.jpg",
       "arquivo_sha256": "5b82d270ae4ea496c64b4a68377c8efd06d63f8b8f74299c0bcddf275afc63bf",
       "gabarito": "c34-exif-4.gabarito.json",
-      "gabarito_sha256": "18494863e1fb49d84d616a2ca571e0695ee5d882ebbfd871d94c89f8ae79de5c",
+      "gabarito_sha256": "cc946c2e536bb69926bf0ab82e73bd1b00d19c28783b950ca19236f5eb0878b9",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-5",
@@ -1192,9 +1310,10 @@
       "arquivo": "c34-exif-5.jpg",
       "arquivo_sha256": "33a3587a1f0ce34cabb225851828a892cd03b0cd8caca7c7b25571c467689ccb",
       "gabarito": "c34-exif-5.gabarito.json",
-      "gabarito_sha256": "d7f2e17e6cccc3e8012af777a449dd66cf307644736e28c51459858fd221ccd0",
+      "gabarito_sha256": "c3ad973701c4af55502bba97e80c7414d2bb5a6fa48ec8810a06fca764386712",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-6",
@@ -1207,9 +1326,10 @@
       "arquivo": "c34-exif-6.jpg",
       "arquivo_sha256": "1751deb4b9d940dac5fb28682298f2b365ce45ba0ea2f8976d6e5d86bb8df629",
       "gabarito": "c34-exif-6.gabarito.json",
-      "gabarito_sha256": "9a50a3395a4f1784a97b44ba94a3e14efdbc3565798d35c254c398f7f608cf25",
+      "gabarito_sha256": "4c42d8105f31b6a2afd9861c8c185921781eb315630da11e133ddb559074f365",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-7",
@@ -1222,9 +1342,10 @@
       "arquivo": "c34-exif-7.jpg",
       "arquivo_sha256": "96c7462a1ce670328d13f0eed58ce36ec7c22bda0a5b258ef6bd34f197215869",
       "gabarito": "c34-exif-7.gabarito.json",
-      "gabarito_sha256": "8db2c6408fc375565d536b69c88f16211e0ee37fb4929e5d1b5b043f5459c56e",
+      "gabarito_sha256": "7c7d08182332a826eeb76108a0fc4596501dcc653f2e7d0869763a7c37b3c050",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-exif-8",
@@ -1237,9 +1358,10 @@
       "arquivo": "c34-exif-8.jpg",
       "arquivo_sha256": "a96b84f84d98d8dd1f09320a37a810024ac5ec01c1ace1a8583c3d89a9672a70",
       "gabarito": "c34-exif-8.gabarito.json",
-      "gabarito_sha256": "3b1635fdc82b359f00668a23ee87a21399e63ffbc4eb9227acb642d13c31f2c5",
+      "gabarito_sha256": "19e4771f5f8e99dd065ef102756270c86b9bd762052b3a5423fdd2bfbadcd894",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-sem-marca",
@@ -1252,9 +1374,10 @@
       "arquivo": "c34-sem-marca.jpg",
       "arquivo_sha256": "f922c94f6d5241a927b51d2a728e61765f281fb81ce03d540c35cae96b8ef8c1",
       "gabarito": "c34-sem-marca.gabarito.json",
-      "gabarito_sha256": "f7467b7580bef209e22f04d12fbfa5673e2bbb6bb85dfa5f1f70296e9c72e413",
+      "gabarito_sha256": "b92d20e47c577c481c47ed84746dc4369edb432355d241b8812de45a48c825aa",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c34-marca-1",
@@ -1267,9 +1390,10 @@
       "arquivo": "c34-marca-1.jpg",
       "arquivo_sha256": "d79e749dfa44afc6987047384679d374f73a576dbae65d3fb69adbc2456924a4",
       "gabarito": "c34-marca-1.gabarito.json",
-      "gabarito_sha256": "89ea0cf08015e3036e4549c05704788c873c769d2c6e90d0ff5e0164bad72b32",
+      "gabarito_sha256": "311b49d6d65a96c3e0133f4a2868903030f5d9723b2861d3fd0afef9e7e94905",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c35-sei-identico",
@@ -1282,9 +1406,10 @@
       "arquivo": "c35-sei-identico.pdf",
       "arquivo_sha256": "12de5b0fa37f93de6be2bc4c5e20b7390fb20166909683e997ed416cb9d8c184",
       "gabarito": "c35-sei-identico.gabarito.json",
-      "gabarito_sha256": "6286548be92bdd37e86c5741ca4b71cc5345134227f3408865bc453400de9e67",
+      "gabarito_sha256": "615b361371687b02ae0b718837d3de80839320d7ec424af8a6a6fc8e91b347d5",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c35-sei-numerado",
@@ -1297,9 +1422,10 @@
       "arquivo": "c35-sei-numerado.pdf",
       "arquivo_sha256": "54daa1c1a4190e68a2721c42ed7a6efb39bb487c66a707ddf18a733b927a761e",
       "gabarito": "c35-sei-numerado.gabarito.json",
-      "gabarito_sha256": "9773c187bc8b75f1e7d18b1fc10bcf1b944cfa52dc86681f5e9fdbbc18b849cb",
+      "gabarito_sha256": "ce537cf48fd7f8a967d20a17a5abc183d7244bdef86383654da93ff9a1e016a5",
       "paginas": 3,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-pdf-1252-como-macroman",
@@ -1312,9 +1438,10 @@
       "arquivo": "c36-pdf-1252-como-macroman.pdf",
       "arquivo_sha256": "9ba7e7624098984fbf8eed15a7c8c8550c1b1dca9c7ca8dee329b35243abce6d",
       "gabarito": "c36-pdf-1252-como-macroman.gabarito.json",
-      "gabarito_sha256": "027e6d787e8864b8a41409be645ae6ec39291c3757c612c931345b53dfb7f4c0",
+      "gabarito_sha256": "296a9a7b0811f7633a5e18fe996f7b593863dd20699c23932c616bddf5e7c5cf",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-txt-utf8-como-1252",
@@ -1327,9 +1454,31 @@
       "arquivo": "c36-txt-utf8-como-1252.txt",
       "arquivo_sha256": "c3e6fa316cffb4ad2b2b42c0c9034d58970b54cb30d0ac73fe6227f7fcf19aae",
       "gabarito": "c36-txt-utf8-como-1252.gabarito.json",
-      "gabarito_sha256": "735856b4145cf7344642e3a9602e49fcfb189d2b851316f58e78ea34c980b886",
+      "gabarito_sha256": "a511ec06d3142518e579f6b9c3ca8b89c76669d6aaf3810ecaeff0540e84547f",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
+    },
+    {
+      "nome": "c36-neg-pdf",
+      "casos": [
+        "C36"
+      ],
+      "instancia": "negativo-pdf:Yalçıner+IRMÃ",
+      "suplementar": false,
+      "tipo_arquivo": "pdf",
+      "arquivo": "c36-neg-pdf.pdf",
+      "arquivo_sha256": "4cb45d024a445aafb3d23a5066c0812833132094fa86a1c34b13848d30691348",
+      "gabarito": "c36-neg-pdf.gabarito.json",
+      "gabarito_sha256": "cb1818701e95896c5261feb6db7d86188362431fdeebb44a42f4babd9f6cc44a",
+      "paginas": 1,
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Nimbus Roman (URW++ base35)",
+        "origem": "fitz.Font('tiro'), distribuida com o PyMuPDF 1.28.2",
+        "licenca_declarada": "AGPL-3.0 (fontes URW base35 distribuidas pela Artifex com o MuPDF/PyMuPDF; texto da licenca do pacote instalado nao conferido nesta geracao)",
+        "embutida": "subconjunto"
+      }
     },
     {
       "nome": "c36-neg-irma",
@@ -1342,9 +1491,10 @@
       "arquivo": "c36-neg-irma.txt",
       "arquivo_sha256": "9fd6e00423401428893deb5461d3f92ff837999e37b347e5de30e3da2724d34c",
       "gabarito": "c36-neg-irma.gabarito.json",
-      "gabarito_sha256": "37d8ae1e5992e3e353a2e56fd1bd2791109c28730c1eaafb31f355b2e8abc1f9",
+      "gabarito_sha256": "8b1c23ea7f92b237a150b733d8a52e66ffe617f998a34d679e4e83852910519b",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-neg-amanha",
@@ -1357,9 +1507,10 @@
       "arquivo": "c36-neg-amanha.txt",
       "arquivo_sha256": "f6fa2f47eb6dec4ecc5e9939b9269b6330ef13782b7a75f28e6f3cc2e34faaf5",
       "gabarito": "c36-neg-amanha.gabarito.json",
-      "gabarito_sha256": "1f04e2ab0b41d89617e868d104da207015bcdb400577c2e043f9596e088e1637",
+      "gabarito_sha256": "d2ae164e686c9fc0f2638620748b7ba189cb141951aa6e1220e05b39a084af15",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-neg-simoes",
@@ -1372,9 +1523,10 @@
       "arquivo": "c36-neg-simoes.txt",
       "arquivo_sha256": "38300d4cf0397730cb9b1bce061ea74a383bf3c8cfb94931d6e2868c5f752b1b",
       "gabarito": "c36-neg-simoes.gabarito.json",
-      "gabarito_sha256": "f8752a570fa15e747d735f0bff215731d51ee9e30ff6c91da345f91d2b3a7ae5",
+      "gabarito_sha256": "59fb874178d8cd61fefa909ac1260ed7a8cd000cb300d03b7ac82272c6a96bb3",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-neg-sao",
@@ -1387,9 +1539,10 @@
       "arquivo": "c36-neg-sao.txt",
       "arquivo_sha256": "6db95371659dd705be636a20637cfa203fb205f426df0a65e972532a79a4cd50",
       "gabarito": "c36-neg-sao.gabarito.json",
-      "gabarito_sha256": "203427a30e3c48fe62001349374806c3b0c29addfd8f6e3a55d436ee288688cf",
+      "gabarito_sha256": "dbcb5cc9755f4d04e7a0a07407f220a005c30e7431331ec4a2571209182b5125",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c36-neg-yalciner",
@@ -1402,9 +1555,10 @@
       "arquivo": "c36-neg-yalciner.txt",
       "arquivo_sha256": "c671c89ead6acdaf894c02f2e3b7508e0d11781203ef6a79c0c7bf8c4d0bbb2c",
       "gabarito": "c36-neg-yalciner.gabarito.json",
-      "gabarito_sha256": "cb005a3d3700dd20e6f9f3243520d34c74ebc91b6317c4bddcf6604766f003cc",
+      "gabarito_sha256": "982a39d11ac3ff84395c947a19394ecd97c838a2ab913fdec07cdfda48fda654",
       "paginas": null,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c37-company",
@@ -1417,9 +1571,10 @@
       "arquivo": "c37-company.pdf",
       "arquivo_sha256": "71f21927670038b40a0a60c1bfaadb36db7815b4fa50a9ff4dd8ae42eabf849d",
       "gabarito": "c37-company.gabarito.json",
-      "gabarito_sha256": "c00230e41c0f2e579f7e15bb171f77ac780e8bfeaf790415675e01be72a3076c",
+      "gabarito_sha256": "5968bcd7a297fcf46be9009eb587a727f08b44f01bb61a431d89a76d9b85dd69",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c37-shareholders",
@@ -1432,9 +1587,10 @@
       "arquivo": "c37-shareholders.pdf",
       "arquivo_sha256": "aca3d93151e12789c80b586ef9014662190cf48b30ae352a9920a3de7b559fac",
       "gabarito": "c37-shareholders.gabarito.json",
-      "gabarito_sha256": "05cf72c24f934765bdc7e9ef2202120883f18c9be936b4c205ccc2d23da66cd2",
+      "gabarito_sha256": "3638ba9bad7afb88a99fd6c8e33666ab931cec60a5f7eddcbf44a80ea9a16cd7",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c37-dell",
@@ -1447,9 +1603,10 @@
       "arquivo": "c37-dell.pdf",
       "arquivo_sha256": "aeb9cddd3d8badaa23966300e1fe8c4446dc52298026634f5e5d391b2199413e",
       "gabarito": "c37-dell.gabarito.json",
-      "gabarito_sha256": "5f727cd90e7f8e9558f1df1f3a2171e7128b75c693bc4971edf43965ad6c38a9",
+      "gabarito_sha256": "3ef5726bc3663f7519e83f24589e1fa09740e87e77403a7f0dad1c02eb631ed4",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": null
     },
     {
       "nome": "c37-latex",
@@ -1462,9 +1619,15 @@
       "arquivo": "c37-latex.pdf",
       "arquivo_sha256": "c877e0283fdaaa4367d38febb8eedbdd5926576d13e8c6883fe81eb91c9c432a",
       "gabarito": "c37-latex.gabarito.json",
-      "gabarito_sha256": "97ed538d33bc0523429fab009fbee9d9fc1b3305f59479111560677f143e38a2",
+      "gabarito_sha256": "2709d87d676e7ba3fbfc7bd74e893edbfbd4d7074432aa222d88d267c935b5cc",
       "paginas": 1,
-      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)"
+      "licenca_texto": "sintetico (texto escrito para esta fixture; AGPL-3.0-or-later com o projeto)",
+      "fonte_embutida": {
+        "nome": "Nimbus Roman (URW++ base35)",
+        "origem": "fitz.Font('tiro'), distribuida com o PyMuPDF 1.28.2",
+        "licenca_declarada": "AGPL-3.0 (fontes URW base35 distribuidas pela Artifex com o MuPDF/PyMuPDF; texto da licenca do pacote instalado nao conferido nesta geracao)",
+        "embutida": "subconjunto"
+      }
     }
   ]
 }
