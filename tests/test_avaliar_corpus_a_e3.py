@@ -398,7 +398,7 @@ class AvaliarCorpusA(unittest.TestCase):
         no_corpo = documento([pagina(1, [bloco(1, "Corpo do despacho. Documento assinado eletronicamente"),
                                          bloco(1, c, "furniture", direction=90)])])
         sem_dir = documento([pagina(1, [bloco(1, c, "furniture")])])
-        self.par(item, (bom, ""), (no_corpo, ""), "carimbo_no_corpo")
+        self.par(item, (bom, ""), (no_corpo, ""), "carimbo_fora_do_mobiliario")
         self.par(item, (bom, ""), (sem_dir, ""), "sem_bloco_girado")
 
     # -- emenda mkd: sinais, avisos, fontes de texto e imagem ---------------------------------------------------------
@@ -490,25 +490,156 @@ class AvaliarCorpusA(unittest.TestCase):
             self.par(item, self.ctx(None, None, {"codigo": "malformed"}, boa),
                      self.ctx(documento([pagina(1, [])]), "", None, boa), "sem_erro")
 
+    def _jpeg_exif(self, t, marca):
+        from PIL import Image, ImageDraw
+        reta = Image.new("L", (84, 26), 255)
+        ImageDraw.Draw(reta).rectangle((2, 2, 30, 12), fill=0)  # assimetrica: espelho e giro mudam os pixels
+        transp = {2: Image.Transpose.FLIP_LEFT_RIGHT, 6: Image.Transpose.ROTATE_90}
+        gravada = reta.transpose(transp[marca]) if marca in transp else reta
+        exif = Image.Exif()
+        kw = {}
+        if marca:
+            exif[0x0112] = marca
+            kw["exif"] = exif.tobytes()
+        entrada = t / f"entrada-{marca}.jpg"
+        gravada.save(entrada, format="JPEG", quality=95, **kw)
+        return reta, gravada, entrada
+
     def test_imagem(self):
         from PIL import Image
-        item = {"id": "x:I1", "tipo": "imagem", "gate": True, "largura_exibida": 40, "altura_exibida": 20,
-                "largura_gravada": 20, "altura_gravada": 40, "inalterada": False, "regra": R}
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
             (t / "assets").mkdir()
-            Image.new("L", (40, 20), 255).save(t / "assets" / "certa.png")
-            Image.new("L", (20, 40), 255).save(t / "assets" / "girada.png")
             doc = lambda nome: documento([pagina(1, [bloco(1, "", "figure", asset=f"assets/{nome}")])])
-            self.par(item, self.ctx(doc("certa.png"), "", None, t), self.ctx(doc("girada.png"), "", None, t), "dimensoes")
-            self.assertEqual(self.av.avaliar_item(item, self.ctx(documento([pagina(1, [])]), "", None, t)),
+            for marca in (6, 2):
+                reta, gravada, entrada = self._jpeg_exif(t, marca)
+                reta.save(t / "assets" / f"certa{marca}.png")
+                gravada.save(t / "assets" / f"bruta{marca}.png")
+                reta.transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(t / "assets" / f"espelho{marca}.png")
+                item = {"id": "x:I1", "tipo": "imagem", "gate": True, "largura_exibida": reta.width,
+                        "altura_exibida": reta.height, "largura_gravada": gravada.width,
+                        "altura_gravada": gravada.height, "inalterada": False, "regra": R}
+                with self.subTest(marca=marca):
+                    m = self.par(item, self.ctx(doc(f"certa{marca}.png"), "", None, t, entrada),
+                                 self.ctx(doc(f"bruta{marca}.png"), "", None, t, entrada))
+                    self.assertTrue(m.startswith("dimensoes" if marca == 6 else "pixels_divergem"), m)
+                    self.par(item, self.ctx(doc(f"certa{marca}.png"), "", None, t, entrada),
+                             self.ctx(doc(f"espelho{marca}.png"), "", None, t, entrada), "pixels_divergem")
+            self.assertEqual(self.av.avaliar_item(item, self.ctx(documento([pagina(1, [])]), "", None, t, entrada)),
                              (False, "campo_ausente:block.asset"))
-            entrada = t / "entrada.png"
-            Image.new("L", (40, 20), 255).save(entrada)
-            Image.new("L", (40, 20), 0).save(t / "assets" / "preta.png")
-            inal = dict(item, inalterada=True)
-            self.par(inal, self.ctx(doc("certa.png"), "", None, t, entrada),
-                     self.ctx(doc("preta.png"), "", None, t, entrada), "pixels_alterados")
+            reta, gravada, entrada = self._jpeg_exif(t, None)
+            Image.open(entrada).save(t / "assets" / "igual.png")
+            Image.new("L", reta.size, 0).save(t / "assets" / "preta.png")
+            inal = dict(item, largura_exibida=reta.width, altura_exibida=reta.height, largura_gravada=reta.width,
+                        altura_gravada=reta.height, inalterada=True)
+            self.par(inal, self.ctx(doc("igual.png"), "", None, t, entrada),
+                     self.ctx(doc("preta.png"), "", None, t, entrada), "pixels")
+
+    # -- revisao cega: correcoes ------------------------------------------------------------------------------------
+    def test_casos_sem_fixture_sai_2(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "manifesto.json").write_text(json.dumps({"fixtures": [
+                {"nome": "c06-x", "casos": ["C6"], "arquivo": "c06-x.pdf", "gabarito": "c06-x.gabarito.json"}]}),
+                encoding="utf-8")
+            rc = self.av.main(["--fixtures", str(t), "--saidas", str(t / "sv"), "--casos", "C30",
+                               "--json", str(t / "r.json")])
+            self.assertEqual(rc, 2)
+            self.assertIs(json.loads((t / "r.json").read_text(encoding="utf-8"))["aprovado"], False)
+
+    def test_executar_preserva_caminho_windows(self):
+        cmd = r'C:\Python313\python.exe -m traslado convert --schema 2'
+        self.assertEqual(self.av.montar_comando(cmd, None, "E", "S", windows=True)[0], r"C:\Python313\python.exe")
+        lista = self.av.montar_comando(None, json.dumps([r"C:\P\py.exe", "-m", "traslado"]), "E", "S", windows=False)
+        self.assertEqual(lista, [r"C:\P\py.exe", "-m", "traslado", "E", "S"])
+        self.assertEqual(self.av.montar_comando("py -m t", None, "E", "S", windows=False), ["py", "-m", "t", "E", "S"])
+
+    def test_resultado_pelo_stdout_da_cli(self):
+        item = {"id": "x:K1", "tipo": "resultado", "gate": True, "esperado": "malformed", "proibido_em_saida": "\ufffd",
+                "regra": R}
+        with tempfile.TemporaryDirectory() as t:
+            sv = Path(t) / "sv"
+            stdout = json.dumps({"files": [{"input": "c28.txt", "status": "failed", "error": "x",
+                                            "error_code": "malformed"}]})
+            self.av.registrar_execucao(sv, 3, stdout, "")
+            self.assertEqual(json.loads((sv / "erro.json").read_text())["codigo"], "malformed")
+            ctx = self.av.Contexto({"casos": ["C28"]}, sv, None)
+            self.assertEqual(self.av.avaliar_item(item, ctx), (True, "ok"))
+            sv2 = Path(t) / "sv2"
+            self.av.registrar_execucao(sv2, 0, '{"status": "failed", "error_code": "internal"}\n', "")
+            self.assertEqual(self.av.avaliar_item(item, self.av.Contexto({"casos": ["C28"]}, sv2, None))[1],
+                             "codigo:internal")
+
+    def test_repeticao_aviso_explicito_e_blocos_consecutivos(self):
+        linha = "Os administradores tomaram posse."
+        item = {"id": "x:D1", "tipo": "repeticao_ocr", "gate": True, "pagina": 1, "texto_repetido": linha,
+                "repeticoes_na_imagem": 3, "max_ocorrencias_md": 1, "regra": R}
+        def doc(avisos=(), qs=None, consecutivos=False):
+            reps = [bloco(1, linha) for _ in range(3)] if consecutivos else [bloco(1, " ".join([linha] * 3))]
+            return documento([pagina(1, [bloco(1, "Termo.")] + reps, route="ocr", warnings=list(avisos),
+                                     quality_signals=qs or {})])
+        self.par(item, (doc(["ocr_repetition_suspect"]), ""), (doc(["texto_repetido_qualquer"]), ""),
+                 "sem_aviso_de_repeticao")
+        self.par(item, (doc(qs={"ocr": {"repetition": 0.9}}), ""), (doc(qs={"ocr": {"repetition": 0}}), ""),
+                 "sem_aviso_de_repeticao")
+        self.assertEqual(self.av.avaliar_item(item, self.ctx(doc(["ocr_repetition_suspect"], consecutivos=True)))[0],
+                         True)
+
+    def test_carimbo_fora_de_qualquer_papel_nao_furniture(self):
+        c = "Documento assinado eletronicamente por Servidor Sintético, em 01/12/2026"
+        item = {"id": "x:S1", "tipo": "carimbo", "gate": True, "pagina": 1, "texto": c, "direction": 90,
+                "role": "furniture", "regra": R}
+        girado = bloco(1, c, "furniture", direction=90)
+        self.par(item, (documento([pagina(1, [bloco(1, "Corpo."), girado])]), ""),
+                 (documento([pagina(1, [bloco(1, "Documento assinado eletronicamente", "unknown"), girado])]), ""),
+                 "carimbo_fora_do_mobiliario")
+
+    def _negativo_nao_localizado(self, com_link):
+        corpo = bloco(1, "Neste ponto, a matéria é regulada pelo art.12 da lei sintética e pela doutrina.12 Fim.")
+        legit = ancora(corpo, "12", ocorrencia=2, presentation="flattened")
+        nb = bloco(1, "12 Nota tentadora.", "footnote")
+        n = nota(nb, printed="12")
+        solta = {"id": aid(), "kind": "footnote_call", "located": False, "text_start": None, "text_end": None,
+                 "page": 1, "bbox": [0, 0, 1, 1], "evidence": ["flattened_pattern"], "confidence": 0.5,
+                 "mark": {"printed": "12", "form": "digits", "presentation": "flattened", "number": 12}}
+        corpo["anchors"].append(solta)
+        rels = [link(corpo, legit, n)] + ([link(corpo, solta, n)] if com_link else [])
+        return documento([pagina(1, [corpo, nb])], [n], rels)
+
+    def test_proibidas_consideram_ancora_nao_localizada(self):
+        gab = {"casos": ["C15"], "itens": [{"tipo": "ligacao", "chamada": {"pagina": 1, "impressa": "12",
+                                                                           "mark": {"number": 12}}}]}
+        a = {"id": "x:A1", "tipo": "ancora_proibida", "gate": True, "pagina": 1, "trecho": "art.12",
+             "contexto_esq": "ria é regulada pelo", "contexto_dir": "da lei sintética e", "ocorrencia": 1,
+             "negativo": "art.", "regra": R}
+        x = {"id": "x:X1", "tipo": "ligacao_proibida", "gate": True,
+             "chamada": {"pagina": 1, "trecho": "art.12", "contexto_esq": "ria é regulada pelo"},
+             "nota": {"pagina": 1, "marca_impressa": "12", "inicio": "Nota tentadora."}, "motivo": "t", "regra": R}
+        for item in (a, x):
+            with self.subTest(tipo=item["tipo"]):
+                bom = self.av.Contexto.de_objetos(gab, self._negativo_nao_localizado(False), "")
+                ruim = self.av.Contexto.de_objetos(gab, self._negativo_nao_localizado(True), "")
+                self.par(item, bom, ruim, "ancora_nao_localizada_ligada")
+
+    def test_csv_tabela_sem_rows_pelo_texto(self):
+        item = {"id": "x:T8", "tipo": "texto_decodificado", "gate": True, "texto": "Ato;Prazo\nCessão;30 dias\n",
+                "codificacao": "windows-1252", "method": "fallback", "regra": R}
+        tab = lambda t: documento([pagina(1, [bloco(1, t, "table", rows=None)])])
+        self.par(item, (tab("Ato | Prazo\nCessão | 30 dias"), ""), (tab("Ato | Prazo\nCessao | 30 dias"), ""))
+
+    def test_contrato_v2_implicito(self):
+        gab = {"fixture": "c06-x", "casos": ["C6"], "itens": []}
+        ctx = self.av.Contexto.de_objetos(gab, documento([pagina(1, [])]), "")
+        it = self.av.item_contrato_v2(gab)
+        self.assertEqual((it["id"], it["caso"] if "caso" in it else "C6", it["gate"]), ("c06-x:contrato_v2", "C6", True))
+        with mock.patch.object(self.av, "validar_v2", return_value=[]):
+            self.assertEqual(self.av.avaliar_item(it, ctx), (True, "ok"))
+        with mock.patch.object(self.av, "validar_v2", return_value=["schema"]):
+            self.assertEqual(self.av.avaliar_item(it, ctx), (False, "v2_invalido:schema"))
+        if (RAIZ / "scripts" / "validar_modelo_v2.py").exists() and importlib.util.find_spec("jsonschema"):
+            self.assertIs(self.av.avaliar_item(it, ctx)[0], False)  # documento sintetico minimo nao e v2 valido
+        self.assertIsNone(self.av.item_contrato_v2({"fixture": "c28", "casos": ["C28"],
+                                                    "itens": [{"tipo": "resultado"}]}))
 
     def test_diagnosticos_nao_contam(self):
         for tipo in ("margem_k4", "ocr_illegible", "diagnostico_intercalacao"):
@@ -546,27 +677,30 @@ class AvaliarCorpusA(unittest.TestCase):
             (sv / "c06-pagina-em-branco").mkdir(parents=True)
             (sv / "c06-pagina-em-branco" / "document.json").write_text(json.dumps(doc), encoding="utf-8")
             (sv / "c06-pagina-em-branco" / "document.md").write_text("Página um.\n\n" + texto + "\n", encoding="utf-8")
-            cmd = [sys.executable, str(CORPUS / "avaliar.py"), "--fixtures", str(fx), "--saidas", str(sv),
-                   "--casos", "C6", "--json", str(t / "r.json"), "--relatorio-md", str(t / "r.md")]
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            args = ["--fixtures", str(fx), "--saidas", str(sv), "--casos", "C6", "--json", str(t / "r.json"),
+                    "--relatorio-md", str(t / "r.md")]
+            with mock.patch.object(self.av, "validar_v2", return_value=[]):
+                rc = self.av.main(args)
             rel_ = json.loads((t / "r.json").read_text(encoding="utf-8"))
-            self.assertEqual(r.returncode, 0, rel_)
-            self.assertEqual(rel_["por_caso"], {"C6": {"aprovados": 3, "total": 3}})
+            self.assertEqual(rc, 0, rel_)
+            self.assertEqual(rel_["por_caso"], {"C6": {"aprovados": 4, "total": 4}})
+            self.assertIn("c06-pagina-em-branco:contrato_v2", [i["id"] for i in rel_["fixtures"][0]["itens"]])
             self.assertIn("APROVADO", (t / "r.md").read_text(encoding="utf-8"))
             doc["pages"][1]["blocks"].append(bloco(2, "ruído"))
             (sv / "c06-pagina-em-branco" / "document.json").write_text(json.dumps(doc), encoding="utf-8")
-            r = subprocess.run(cmd, capture_output=True, text=True)
-            self.assertEqual(r.returncode, 1)
+            with mock.patch.object(self.av, "validar_v2", return_value=[]):
+                rc = self.av.main(args)
+            self.assertEqual(rc, 1)
             itens = json.loads((t / "r.json").read_text(encoding="utf-8"))["fixtures"][0]["itens"]
             self.assertEqual([i["motivo"] for i in itens if i["aprovado"] is False], ["blocos:1"])
             # --executar: comando que nao produz nada vira erro.json e reprova
             sv2 = t / "sv2"
-            cmd2 = cmd[:5] + [str(sv2), "--casos", "C6", "--json", str(t / "r2.json"),
-                              "--executar", f"{sys.executable} -c \"import sys; sys.exit(3)\""]
-            r = subprocess.run(cmd2, capture_output=True, text=True)
+            r = subprocess.run([sys.executable, str(CORPUS / "avaliar.py"), "--fixtures", str(fx), "--saidas", str(sv2),
+                                "--casos", "C6", "--json", str(t / "r2.json"),
+                                "--executar-json", json.dumps([sys.executable, "-c", "import sys; sys.exit(3)"])],
+                               capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
             self.assertEqual(json.loads((sv2 / "c06-pagina-em-branco" / "erro.json").read_text())["codigo"], "exit_3")
-
 
 if __name__ == "__main__":
     unittest.main()
