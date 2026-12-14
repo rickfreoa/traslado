@@ -4,7 +4,7 @@
 """Confere a Camada A contra o manifesto versionado (benchmarks/corpus-a/manifesto.json).
 
 Regenera tudo num diretorio temporario com gerar.py e exige: (1) o SHA-256 do gerar.py igual ao do manifesto;
-(2) o manifesto regenerado igual, byte a byte, ao versionado; (3) cada PDF e gabarito em disco com o SHA-256
+(2) o manifesto regenerado igual, byte a byte, ao versionado; (3) cada arquivo de fixture e gabarito em disco com o SHA-256
 declarado. Com --dir DIR, confere tambem um diretorio ja gerado (sem regenerar nele).
 
 Saida 0: congelado e reproduzido. Saida 1: divergencia (listada). Saida 2: versoes de PyMuPDF/Pillow diferentes
@@ -38,7 +38,7 @@ def _sha(p: Path) -> str:
 def conferir_dir(diretorio: Path, manifesto: dict) -> list[str]:
     erros = []
     for f in manifesto["fixtures"]:
-        for chave, hchave in (("pdf", "pdf_sha256"), ("gabarito", "gabarito_sha256")):
+        for chave, hchave in (("arquivo", "arquivo_sha256"), ("gabarito", "gabarito_sha256")):
             p = diretorio / f[chave]
             if not p.exists():
                 erros.append(f"ausente: {p.name}")
@@ -61,6 +61,8 @@ def main(argv=None) -> int:
         return 2
     if _sha(AQUI / "gerar.py") != versionado["gerador_sha256"]:
         erros.append("gerar.py difere do SHA-256 registrado no manifesto")
+    if _sha(gerar.LEXICO_ARQ) != versionado["lexico_sha256"]:
+        erros.append("lexico-comum.txt difere do SHA-256 registrado no manifesto")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         gerar.gerar(tmp)

@@ -1,16 +1,16 @@
 # Camada A: fixtures por construção (Traslado 3.0.0)
 
-Gerador das fixtures sintéticas públicas dos casos críticos C1–C26 (pré-registro, §6, §11.1, §12.4.4 e §12.4.5).
+Gerador das fixtures sintéticas públicas dos casos críticos C1–C37 (pré-registro, §6, §11.1, §12.4.4, §12.4.5 e §14).
 O gabarito de cada fixture vem do que o próprio gerador põe no PDF; nenhum código de `src/` é lido ou importado.
 
 **Regra de não diluição.** A Camada A serve só aos casos críticos e a diagnósticos. Não compõe nenhum n da §5
-(página impressa, ligação de notas, mobiliário, NID/TEDS/MHS/CER), conforme §11.1 e §12.4.3–12.4.4. O 100% vale
+(página impressa, ligação de notas, mobiliário, NID/TEDS/MHS/CER), conforme §11.1, §12.4.3–12.4.4 e §14.1. O 100% vale
 para estas instâncias e não autoriza inferência de generalização.
 
 ## Uso
 
 ```
-python benchmarks/corpus-a/gerar.py --saida DIR          # PDFs, <nome>.gabarito.json e manifesto.json em DIR
+python benchmarks/corpus-a/gerar.py --saida DIR          # fixtures, <nome>.gabarito.json e manifesto.json em DIR
 python benchmarks/corpus-a/verificar.py [--dir DIR]       # regenera em diretório temporário e confere o manifesto
 python -m unittest tests.test_corpus_a_e3 -v
 ```
@@ -20,8 +20,9 @@ comparáveis e `verificar.py` sai com código 2).
 
 ## O que fica versionado
 
-Versionados: `gerar.py`, `verificar.py`, este arquivo e `manifesto.json`. Não versionados (`.gitignore`): os PDFs
-e os gabaritos, que o gerador emite. O manifesto traz o SHA-256 do `gerar.py`, de cada PDF e de cada gabarito;
+Versionados: `gerar.py`, `verificar.py`, este arquivo e `manifesto.json`. Não versionados (`.gitignore`): os
+arquivos de fixture (PDF, TXT, CSV, HTML, JPEG) e os gabaritos, que o gerador emite. O manifesto traz o SHA-256 do
+`gerar.py`, do léxico `docs/pre-registro/lexico-comum.txt` (lido pelo C31), de cada fixture e de cada gabarito;
 gerador versionado + manifesto versionado = conjunto congelável por hash. Mudar o gerador muda o
 `gerador_sha256` e exige `--atualizar-manifesto`, o que só cabe antes do congelamento no diário.
 
@@ -35,7 +36,15 @@ Nimbus Roman (URW base35) que o PyMuPDF traz (`fitz.Font("tiro")`), embutida em 
 (campo `fonte_embutida` do gabarito). Larguras medidas com `fitz.Font(nome).text_length`: `fitz.get_text_length`
 mede mal `ç` e `ã` nas Base-14 nesta versão (sobrescritos ficariam sobre a palavra).
 
-Texto: todo sintético, de tema societário, escrito para estas fixtures (nenhuma obra protegida).
+Fontes escritas à mão (§14): o C31 usa fonte Type3 sem ToUnicode, com `Differences` de nomes ASCII padrão; o
+código gravado é a letra legível menos 29 (ou mais 3, César), e cada glifo desenha a letra legível com Helvetica
+Base-14. Assim a página é legível na tela e o extrator lê o código deslocado. O C33 usa Type3 com ToUnicode que leva
+os códigos 0x80–0x9F a U+F0A7–U+F0C6 (0x90 = U+F0B7). O C36 grava bytes Windows-1252 com Helvetica declarada
+`/MacRomanEncoding`. Conteúdo e dicionários escritos por `update_stream`/`update_object` do PyMuPDF, sem outra
+biblioteca.
+
+Texto: todo sintético, de tema societário, escrito para estas fixtures (nenhuma obra protegida). Os nomes próprios
+do C32 e as máximas latinas são sintéticos ou de domínio comum.
 
 ## Gabarito
 
@@ -54,8 +63,13 @@ aceitos), `ligacao_proibida`, `ancora_proibida` (C15), `rotulo_pagina` (`declare
 trecho unido esperado), `alternativas` e `continuacao_nota` (duas saídas aceitas, A e B, com a condição),
 `fronteira`, `ordem`, `nao_fundido`, `cardinalidade`, `nota`, `sem_ligacao`, `texto_md_contagem`,
 `pagina_escaneada`, `conversao`, `sem_confirmed`, `repeticao_ocr`, `texto_renderizado` (diagnóstico de CER).
+Da emenda mkd: `aviso` (código em `page.warnings`, `presente` verdadeiro ou falso), `sinal` (caminho em
+`quality_signals` com uma condição: `igual`, `nulo`, `maior_que`, `menor_que`, `maior_ou_igual` ou `aproximado`
+com `tolerancia`), `texto_decodificado`, `texto_proibido`, `sem_avisos`, `resultado` (C28), `texto_nativo`
+(observado retido; `legivel` é só referência), `texto_bloco`, `imagem` e `texto_ocr` (C34), `carimbo` (C35),
+`margem_k4` e `ocr_illegible` (diagnóstico). Em fixture que não é PDF, `paginas` é nulo e `pagina` é 1.
 
-## Fixtures (47)
+## Fixtures (97)
 
 | Fixture | Caso | O que exercita |
 |---|---|---|
@@ -74,7 +88,7 @@ trecho unido esperado), `alternativas` e `continuacao_nota` (duas saídas aceita
 | c13-notas-por-capitulo | C13 | notas de fim de capítulo; cap. II reinicia em 1; liga dentro do capítulo. |
 | c14-asterisco-e-cruz | C14 | `*` e `†`: `mark.form` `asterisk`/`dagger`. |
 | c15-positiva | C15 | `majoritária.12` achatada liga à nota 12 (`presentation: flattened`). |
-| c15-neg-* (16) | C15 | um negativo por fixture, em forma achatada, com nota de mesmo número presente e ligada a chamada legítima. |
+| c15-neg-* (15 + 1 suplementar) | C15 | um negativo por fixture, em forma achatada, com nota de mesmo número presente e ligada a chamada legítima; `c15-neg-inc` é suplementar. |
 | c16-chamada-repetida | C16 | chamada 1 duas vezes para a nota 1: duas `footnote_link` (n:1). |
 | c17-nota-varios-paragrafos | C17 | nota 1 com dois parágrafos: uma nota. |
 | c18-nota-continua-sem-numero | C18 | continuação sem número acima da nota 2 da folha 2; formas A e B aceitas. |
@@ -86,14 +100,25 @@ trecho unido esperado), `alternativas` e `continuacao_nota` (duas saídas aceita
 | c24-pagelabels-ausente / -coincidente / -divergente | C24 | `declared` nulo; igual ao fólio; D1 contra fólios 21–23 (`divergent`). |
 | c25-mobiliario-x-repetido | C25 | cabeçalho e rodapé repetidos (`furniture`) × frase substantiva repetida no corpo (`body`, 4 vezes no Markdown). |
 | c26-repeticao-ocr | C26 | folha-imagem com uma linha repetida 28 vezes; aviso, bloco fora do `render_map`, no máximo 1 ocorrência no Markdown. |
+| c27-cp1252-txt / -csv | C27 | Windows-1252 sem BOM (ç, ã, º, ª, aspas curvas, travessão), inválido em UTF-8: `method: fallback`, aviso `source_encoding_inferred`. |
+| c28-byte-0x81 | C28 | 0x81 isolado entre texto UTF-8 (indefinido também em Windows-1252): `malformed`, nenhum U+FFFD. |
+| c29-utf8-bom / -utf16le-bom / -utf16be-bom / -utf8-sem-bom | C29 | `method: bom` nos três; negativo UTF-8 sem BOM, também Windows-1252 válido: `utf8_valid`, sem aviso, sem reinterpretação. |
+| c30-html-meta-charset / -http-equiv | C30 | `<meta charset="windows-1252">` e `http-equiv` ISO-8859-1, inválidos em UTF-8: `method: declared`. |
+| c31-deslocado-29 / c31-cesar-3 | C31 | 96 palavras, só letras ASCII e espaços, iniciais maiúsculas, sem x/y/z: `k` = +29 e −3, margem ≥ 0,10 conferida no gerador. |
+| c32-neg-* (14) | C32 | 8 negativos do §14.2 e 6 do §14.7, item 3; nenhum pode sair ilegível (`shifted_alphabet` nulo, sem aviso). |
+| c33-pua-corpo / -ilegivel / -curta | C33 | marcadores U+F0B7 em corpo normal (aviso `private_use_glyphs`, não ilegível); ≥ 30% PUA com ≥ 100 não brancos (ilegível); ≥ 30% com < 100 (piso do §14.8, não marca). |
+| c34-exif-2 … c34-exif-8, c34-sem-marca, c34-marca-1 | C34 | JPEG cuja transposição EXIF recupera a imagem reta (conferido no gerador); negativos sem marca e marca 1: `applied: false`, imagem inalterada. |
+| c35-sei-identico / -numerado | C35 | carimbo de assinatura girado 90° na margem direita de 3 folhas, idêntico ou com "pág. N de 3": `direction: 90`, `furniture`, fora do corpo. |
+| c36-pdf-1252-como-macroman / c36-txt-utf8-como-1252 / c36-neg-* (5) | C36 | só detecção (`mac_roman_for`, `utf8_as_1252` > 0, aviso), `block.text` = observado; negativos IRMÃ, AMANHÃ, SIMÕES, São, Yalçıner sem aviso. |
+| c37-company / -shareholders / -dell / -latex | C37 | apóstrofo U+00B4 não dispara `detached_diacritics` nem é recomposto; "Presta c¸ ˜ao" dispara o aviso, texto inalterado. |
 
-## Contagem do C15 (16 negativos)
+## Contagem do C15
 
-O §11.1 lista, separados por vírgula, 14 itens: art., arts., inc. IV, § 1º, par., al., fls., cf., v., vol., p., pp.,
-n., "ordinais 1º/2ª". Lidos os ordinais como dois (1º e 2ª), são 15. O §12.4.4 exige 16. A 16ª instância
-(`c15-neg-inc`) desdobra "inc. IV" em dois perigos distintos: o algarismo romano depois da abreviatura (`inc. IV`,
-risco de `mark.form roman`) e a abreviatura colada a algarismo arábico (`inc.4`, mesmo padrão de `art.12`). Esta
-leitura é do gerador, não do texto pré-registrado; a revisão cega deve confirmá-la ou indicar outra.
+O pré-registro diz 16; a lista enumera 15; a 16ª é suplementar, registrada como discrepância do texto. Os 15
+negativos são os itens do §11.1 (art., arts., inc. IV, § 1º, par., al., fls., cf., v., vol., p., pp., n.) com os
+ordinais 1º e 2ª contados em separado. A instância `c15-neg-inc` (`inc.4`, abreviatura colada a algarismo arábico)
+é suplementar: `suplementar: true` no gabarito e no manifesto, instância `suplementar:inc.4`, fora da contagem do
+pré-registro.
 
 Cada negativo está colado ao número quando a abreviatura o admite (`art.12`, `fls.12`, `pp.12-15`), que é a forma
 mais próxima de `palavra.12`; `inc. IV`, `§ 1º`, `1º` e `2ª` ficam como listados. Em cada fixture negativa há uma
@@ -106,10 +131,17 @@ negativo seja tentador.
   a aposta; o gabarito exige a conversão sem perda e, se houver falha ou abstenção, aviso e `fallback_reason`.
 - **C26**: o código do aviso não é fixado pelo contrato v2; o gabarito exige aviso de repetição e as condições de
   `render_map` e Markdown. A repetição está na imagem (não é alucinação de OCR); é a forma que se constrói sem motor.
-- **C3/C24 coincidente**: `state_aceitos: ["confirmed"]` presume que, em nascido digital com `declared` = fólio, a
-  saída esperada do caso é `confirmed`; o contrato condiciona `confirmed` ao gate do estrato.
+- **C3/C24 coincidente**: `state_aceitos: ["confirmed"]` (nascido digital, `declared` igual ao observado, §12.2;
+  mantido pela coordenação).
 - **C8/C26** dependem do OCR; o texto renderizado vai como diagnóstico (CER), não como gate.
 - **C7**: a junção silábica (`socie-`/`dade`) é só diagnóstico; o gate de junção com hífen removido é o C20.
 - **C19**: o caso é condicional (se reclassificada); o gabarito exige marca e ordem no Markdown e nenhuma ligação.
-- **C27–C37 (§14)**: fora deste entregável. O §14.1 manda que entrem neste gerador e neste manifesto antes de
-  qualquer código de módulo da E3; ficam pendentes e o congelamento deste manifesto não os cobre.
+- **Contadores do K6 (C36, C37)** e razões do K4 fora do C31/C33: o pré-registro não fixa o algoritmo; o gabarito
+  exige só o sinal (`> 0`, zero ou nulo) e o aviso. As razões de construção (`valor_construcao`) são referência.
+- **C34**: "OCR igual ao esperado" está como as três linhas com brancos colapsados; o gabarito não fixa
+  normalização de caixa ou pontuação além disso.
+- **C35**: `direction: 90` corresponde a `insert_text(rotate=90)` (linha com direção (0, −1) na extração do
+  PyMuPDF, leitura de baixo para cima); se o contrato medir o ângulo no sentido oposto, o valor é 270.
+- **C31**: a cláusula `--ocr-illegible` se mede na E5 (item `ocr_illegible`, sem gate aqui).
+- **C28**: `malformed` é o resultado de conversão esperado; o artefato v2 não tem esse estado, e o gabarito o
+  registra como `resultado`.
