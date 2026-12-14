@@ -384,8 +384,8 @@ class AvaliarCorpusA(unittest.TestCase):
             if no_mapa:
                 rm.append({"char_start": 16, "char_end": 20, "block_id": rep["id"], "transform": "literal",
                            "source_start": 0, "source_end": 4})
-            return documento([pagina(1, [outro, rep], route="ocr", warnings=["ocr_repetition_suspect"] if aviso else [])],
-                             render_map=rm)
+            return documento([pagina(1, [outro, rep], route="ocr",
+                                     quality_signals={"ocr": {"repetition": 0.8 if aviso else 0.0}})], render_map=rm)
         self.par(item, (doc(), "Termo de posse."), (doc(aviso=False), "Termo de posse."), "sem_aviso")
         self.par(item, (doc(), "Termo de posse."), (doc(no_mapa=True), "Termo de posse."), "repeticao_no_render_map")
         self.par(item, (doc(), linha), (doc(), linha + "\n" + linha), "md_ocorrencias")
@@ -570,6 +570,20 @@ class AvaliarCorpusA(unittest.TestCase):
             self.assertEqual(self.av.avaliar_item(item, self.av.Contexto({"casos": ["C28"]}, sv2, None))[1],
                              "codigo:internal")
 
+    def test_resultado_varre_so_saidas_do_conversor(self):
+        item = {"id": "x:K1", "tipo": "resultado", "gate": True, "esperado": "malformed", "proibido_em_saida": "\ufffd",
+                "regra": R}
+        with tempfile.TemporaryDirectory() as t:
+            sv = Path(t)
+            (sv / "erro.json").write_text(json.dumps({"codigo": "malformed", "error": "byte \ufffd"}), encoding="utf-8")
+            (sv / "cli-stdout.txt").write_text('{"error": "inv\ufffdlido"}', encoding="utf-8")
+            (sv / "outro.log").write_text("\ufffd", encoding="utf-8")
+            ctx = self.ctx(None, None, {"codigo": "malformed"}, sv)
+            self.assertEqual(self.av.avaliar_item(item, ctx), (True, "ok"))
+            (sv / "assets").mkdir()
+            (sv / "assets" / "t.txt").write_text("a\ufffd", encoding="utf-8")
+            self.assertEqual(self.av.avaliar_item(item, ctx), (False, "U+FFFD_em:t.txt"))
+
     def test_repeticao_aviso_explicito_e_blocos_consecutivos(self):
         linha = "Os administradores tomaram posse."
         item = {"id": "x:D1", "tipo": "repeticao_ocr", "gate": True, "pagina": 1, "texto_repetido": linha,
@@ -578,11 +592,16 @@ class AvaliarCorpusA(unittest.TestCase):
             reps = [bloco(1, linha) for _ in range(3)] if consecutivos else [bloco(1, " ".join([linha] * 3))]
             return documento([pagina(1, [bloco(1, "Termo.")] + reps, route="ocr", warnings=list(avisos),
                                      quality_signals=qs or {})])
-        self.par(item, (doc(["ocr_repetition_suspect"]), ""), (doc(["texto_repetido_qualquer"]), ""),
+        # so o campo do contrato decide; codigo de aviso e diagnostico
+        self.par(item, (doc(qs={"ocr": {"repetition": 0.9}}), ""), (doc(["ocr_repetition_suspect"]), ""),
                  "sem_aviso_de_repeticao")
         self.par(item, (doc(qs={"ocr": {"repetition": 0.9}}), ""), (doc(qs={"ocr": {"repetition": 0}}), ""),
                  "sem_aviso_de_repeticao")
-        self.assertEqual(self.av.avaliar_item(item, self.ctx(doc(["ocr_repetition_suspect"], consecutivos=True)))[0],
+        self.par(item, (doc(qs={"ocr": {"repetition": 0.9}}), ""), (doc(qs={"ocr": {"repetition": True}}), ""),
+                 "sem_aviso_de_repeticao")
+        ok, m = self.av.avaliar_item(item, self.ctx(doc(["ocr_repetition_suspect"])))
+        self.assertIn("diagnostico", m)
+        self.assertEqual(self.av.avaliar_item(item, self.ctx(doc(qs={"ocr": {"repetition": 0.5}}, consecutivos=True)))[0],
                          True)
 
     def test_carimbo_fora_de_qualquer_papel_nao_furniture(self):
@@ -608,7 +627,8 @@ class AvaliarCorpusA(unittest.TestCase):
 
     def test_proibidas_consideram_ancora_nao_localizada(self):
         gab = {"casos": ["C15"], "itens": [{"tipo": "ligacao", "chamada": {"pagina": 1, "impressa": "12",
-                                                                           "mark": {"number": 12}}}]}
+                                                                           "mark": {"number": 12}},
+                                            "nota": {"pagina": 1, "marca_impressa": "12", "inicio": "Nota tentadora."}}]}
         a = {"id": "x:A1", "tipo": "ancora_proibida", "gate": True, "pagina": 1, "trecho": "art.12",
              "contexto_esq": "ria é regulada pelo", "contexto_dir": "da lei sintética e", "ocorrencia": 1,
              "negativo": "art.", "regra": R}
@@ -620,6 +640,24 @@ class AvaliarCorpusA(unittest.TestCase):
                 bom = self.av.Contexto.de_objetos(gab, self._negativo_nao_localizado(False), "")
                 ruim = self.av.Contexto.de_objetos(gab, self._negativo_nao_localizado(True), "")
                 self.par(item, bom, ruim, "ancora_nao_localizada_ligada")
+
+    def test_proibidas_nao_localizada_com_outra_marca(self):
+        gab = {"casos": ["C15"], "itens": [{"tipo": "ligacao", "chamada": {"pagina": 1, "impressa": "12",
+                                                                           "mark": {"number": 12}},
+                                            "nota": {"pagina": 1, "marca_impressa": "12", "inicio": "Nota tentadora."}}]}
+        doc = self._negativo_nao_localizado(True)
+        solta = doc["pages"][0]["blocks"][0]["anchors"][-1]
+        solta["mark"].update(printed="7", number=7)
+        a = {"id": "x:A1", "tipo": "ancora_proibida", "gate": True, "pagina": 1, "trecho": "art.12",
+             "contexto_esq": "ria é regulada pelo", "contexto_dir": "da lei sintética e", "ocorrencia": 1,
+             "negativo": "art.", "regra": R}
+        x = {"id": "x:X1", "tipo": "ligacao_proibida", "gate": True,
+             "chamada": {"pagina": 1, "trecho": "art.12", "contexto_esq": "ria é regulada pelo"},
+             "nota": {"pagina": 1, "marca_impressa": "12", "inicio": "Nota tentadora."}, "motivo": "t", "regra": R}
+        for item in (a, x):
+            with self.subTest(tipo=item["tipo"]):
+                bom = self.av.Contexto.de_objetos(gab, self._negativo_nao_localizado(False), "")
+                self.par(item, bom, self.av.Contexto.de_objetos(gab, doc, ""), "ancora_nao_localizada_ligada")
 
     def test_csv_tabela_sem_rows_pelo_texto(self):
         item = {"id": "x:T8", "tipo": "texto_decodificado", "gate": True, "texto": "Ato;Prazo\nCessão;30 dias\n",
