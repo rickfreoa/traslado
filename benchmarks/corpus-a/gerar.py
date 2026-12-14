@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Ricardo Peres Freoa
-"""Gerador da Camada A do Traslado 3.0.0 (pre-registro, secoes 2.1, 6, 11.1 e 12.4.4-12.4.5).
+"""Gerador da Camada A do Traslado 3.0.0 (pre-registro, secoes 2.1, 6, 11.1, 12.4.4-12.4.5 e 14).
 
 Cada fixture e um PDF construido aqui, com o gabarito produzido junto, por construcao: o resultado
 esperado vem do que este script poe no PDF, nunca de saida do motor. Nenhum codigo de src/ e importado.
 
 Uso:  python benchmarks/corpus-a/gerar.py --saida DIR
 
-Escreve em DIR um PDF e um gabarito (<nome>.gabarito.json) por fixture e o manifesto.json. Duas
+Escreve em DIR um arquivo (PDF, TXT, CSV, HTML ou JPEG) e um gabarito (<nome>.gabarito.json) por fixture e o
+manifesto.json. Casos C1-C37. Duas
 execucoes com as mesmas versoes de PyMuPDF e Pillow produzem bytes identicos.
 
 Fontes: Base-14 nao embutidas (Times-Roman 'tiro', Times-Italic 'tiit', Helvetica 'helv', Helvetica-Bold
 'hebo') para todo trecho que cabe em Latin-1. O insert_text do PyMuPDF so codifica Latin-1 nas Base-14;
 para '†', '—' e aspas curvas usa-se a Nimbus Roman que o PyMuPDF traz (fitz.Font('tiro'), URW base35),
-embutida em subconjunto, apenas nas paginas que precisam desses glifos (C14 e C23 'travessao').
+embutida em subconjunto, apenas nas paginas que precisam desses glifos (C14, C23 'travessao' e C37 '˜').
+C31 e C33 usam fonte Type3 escrita a mao (glifos desenhados com Helvetica Base-14 nao embutida): C31 sem
+ToUnicode, C33 com ToUnicode para PUA. C36 declara /MacRomanEncoding sobre bytes Windows-1252. O C31 le o
+lexico congelado em docs/pre-registro/lexico-comum.txt (SHA-256 no manifesto) para conferir a margem de k.
 """
 from __future__ import annotations
 
@@ -311,7 +315,7 @@ class Documento:
 class Gabarito:
     def __init__(self, nome, casos, instancia, descricao, gate=None):
         self.nome = nome
-        self.dados = {"formato": FORMATO_GABARITO, "fixture": nome, "pdf": nome + ".pdf", "casos": casos,
+        self.dados = {"formato": FORMATO_GABARITO, "fixture": nome, "arquivo": nome + ".pdf", "casos": casos,
                       "instancia": instancia, "paginas": None, "texto": LICENCA_SINTETICA,
                       "camada_de_texto": True, "descricao": descricao,
                       "gate": gate or "100% no caminho padrao da 3.0.0 (pre-registro 12.1.5)", "itens": []}
@@ -895,6 +899,11 @@ def _f_c15_neg(slug, item, trecho, numero, frase):
     g = Gabarito(nome, ["C15"], f"negativo:{item}",
                  f"Negativo obrigatorio '{item}': o trecho '{trecho.replace('~', ' ')}' no corpo, em texto comum, "
                  f"com a nota {numero} presente no rodape e ligada a uma chamada achatada legitima.")
+    if slug == "inc":
+        g.dados["instancia"] = "suplementar:inc.4"
+        g.dados["suplementar"] = True
+        g.dados["descricao"] += (" Instancia suplementar, fora da contagem do pre-registro: o pre-registro diz 16; a "
+                                 "lista enumera 15; a 16a e suplementar, registrada como discrepancia do texto.")
     pg = d.pagina()
     pg.titulo("Do Negativo Obrigatório")
     pg.paragrafo("Neste ponto do exame, " + frase[0].lower() + frase[1:] + " A mesma leitura foi acolhida pela doutrina.{=" + str(numero) + "} O texto prossegue "
@@ -1267,6 +1276,644 @@ def f_c26():
     return d, g
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Fixtures do 14 (C27-C37): emenda mkd. Fontes de texto, imagens e PDF com conteudo escrito a mao.
+# ---------------------------------------------------------------------------------------------------------
+LEXICO_ARQ = Path(__file__).resolve().parents[2] / "docs" / "pre-registro" / "lexico-comum.txt"
+
+
+class Arquivo:
+    """Fixture que nao e PDF (TXT, CSV, HTML, JPEG): bytes prontos e extensao."""
+
+    def __init__(self, ext: str, dados: bytes):
+        self.ext = ext
+        self.dados = dados
+
+
+def _aviso(g, pagina, codigo, presente=True, gate=True, onde="page.warnings"):
+    return g.item("aviso", "W", gate=gate, pagina=pagina, codigo=codigo, presente=presente, onde=onde,
+                  regra=("o codigo consta" if presente else "o codigo NAO consta") + f" em {onde} da pagina")
+
+
+def _sinal(g, pagina, caminho, gate=True, **cond):
+    """cond: igual | nulo (True) | maior_que | menor_que | maior_ou_igual | nao_nulo (True)."""
+    return g.item("sinal", "Q", gate=gate, pagina=pagina, caminho=caminho, **cond)
+
+
+# -- K4: palavra, deslocamento e razao (pre-registro 14.7, item 1) -------------------------------------------
+def _lexico():
+    return {l.strip() for l in LEXICO_ARQ.read_text(encoding="utf-8").splitlines() if l.strip()}
+
+
+def _palavra(token: str) -> str:
+    i, j = 0, len(token)
+    while i < j and not token[i].isalnum():
+        i += 1
+    while j > i and not token[j - 1].isalnum():
+        j -= 1
+    return token[i:j].lower()
+
+
+def _deslocar(token: str, k: int) -> str:
+    return "".join(chr(ord(c) + k) if 0x21 <= ord(c) + k <= 0x7E else c for c in token)
+
+
+def razoes_k4(observado: str, lexico) -> tuple[dict, int]:
+    tokens = [t for t in observado.split() if _palavra(t)]
+    r = {k: sum(_palavra(_deslocar(t, k)) in lexico for t in tokens) / len(tokens) for k in range(-64, 65)}
+    return r, len(tokens)
+
+
+def melhor_k(observado: str, lexico):
+    r, n = razoes_k4(observado, lexico)
+    k = max((k for k in r if k != 0), key=lambda k: (r[k], -abs(k), k > 0))
+    outro = max(v for kk, v in r.items() if kk != k)
+    return k, r[k], outro, r[0], n
+
+
+# -- fonte Type3 escrita a mao -------------------------------------------------------------------------------
+_NOMES_ASCII = ("space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright asterisk "
+                "plus comma hyphen period slash zero one two three four five six seven eight nine colon semicolon "
+                "less equal greater question at A B C D E F G H I J K L M N O P Q R S T U V W X Y Z bracketleft "
+                "backslash bracketright asciicircum underscore grave a b c d e f g h i j k l m n o p q r s t u v w x "
+                "y z braceleft bar braceright asciitilde").split()
+
+
+def _esc(b: bytes) -> bytes:
+    return b.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+def _type3(pdf, glifos: dict, tounicode: dict | None, nomes_padrao: bool):
+    """glifos: codigo -> ('texto', s) desenhado em Helvetica WinAnsi, ou ('forma', n) desenhada por caminho.
+    tounicode: codigo -> caractere (CMap ToUnicode) ou None (sem ToUnicode). nomes_padrao: nomes de glifo
+    padrao (Differences com nomes ASCII), que fazem o extrator mapear o codigo para o proprio caractere ASCII."""
+    helv = fitz.Font("helv")
+    hx = pdf.get_new_xref()
+    pdf.update_object(hx, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>")
+    cods = sorted(glifos)
+    procs, larg, nomes = [], [], []
+    for c in range(cods[0], cods[-1] + 1):
+        nome = _NOMES_ASCII[c - 0x20] if nomes_padrao else f"g{c:02x}"
+        nomes.append("/" + nome)
+        if c not in glifos:
+            larg.append("0")
+            continue
+        tipo, val = glifos[c]
+        if tipo == "texto":
+            w = round(sum(helv.glyph_advance(ord(ch)) for ch in val) * 1000)
+            corpo = f"{w} 0 d0".encode()
+            if val.strip():
+                corpo += b" BT /H 1000 Tf 0 0 Td (" + _esc(val.encode("cp1252")) + b") Tj ET"
+        else:
+            w = 700
+            formas = {0: "350 300 m 600 300 l 600 550 l 350 550 l h f",
+                      1: "100 100 m 600 100 l 350 650 l h f",
+                      2: "100 350 m 350 650 l 600 350 l 350 50 l h f",
+                      3: "150 150 450 450 re f"}
+            corpo = f"{w} 0 d0 ".encode() + formas[val % 4].encode()
+        x = pdf.get_new_xref()
+        pdf.update_object(x, "<<>>")
+        pdf.update_stream(x, corpo)
+        procs.append(f"/{nome} {x} 0 R")
+        larg.append(str(w))
+    tu = ""
+    if tounicode:
+        tx = pdf.get_new_xref()
+        pdf.update_object(tx, "<<>>")
+        pares = "\n".join(f"<{c:02X}> <{ord(u):04X}>" for c, u in sorted(tounicode.items()))
+        cmap = ("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T3U def "
+                "/CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def "
+                "1 begincodespacerange <00> <FF> endcodespacerange\n"
+                f"{len(tounicode)} beginbfchar\n{pares}\nendbfchar\n"
+                "endcmap CMapName currentdict /CMap defineresource pop end end")
+        pdf.update_stream(tx, cmap.encode("ascii"))
+        tu = f"/ToUnicode {tx} 0 R"
+    fx = pdf.get_new_xref()
+    pdf.update_object(fx, "<</Type/Font/Subtype/Type3/FontBBox[0 -250 1000 1000]/FontMatrix[0.001 0 0 0.001 0 0]"
+                          f"/CharProcs<<{' '.join(procs)}>>/Encoding<</Type/Encoding/Differences[{cods[0]} "
+                          f"{' '.join(nomes)}]>>/FirstChar {cods[0]}/LastChar {cods[-1]}/Widths[{' '.join(larg)}]"
+                          f"/Resources<</Font<</H {hx} 0 R>>>>{tu}>>")
+    return fx
+
+
+def _pagina_crua(d: Documento, fontes: dict, linhas: list, tam=12.0, entrelinha=16.0, y0=90.0, x0=72.0):
+    """Pagina cujo conteudo e escrito a mao. fontes: nome -> xref. linhas: lista de (nome_fonte, bytes)."""
+    pg = d.pdf.new_page(width=W, height=H)
+    res = " ".join(f"/{n} {x} 0 R" for n, x in fontes.items())
+    d.pdf.xref_set_key(pg.xref, "Resources", f"<</Font<<{res}>>>>")
+    partes = [b"BT"]
+    y = H - y0
+    for nome, dados in linhas:
+        partes.append(f"/{nome} {tam:g} Tf 1 0 0 1 {x0:g} {y:g} Tm (".encode() + _esc(dados) + b") Tj")
+        y -= entrelinha
+    partes.append(b"ET")
+    x = d.pdf.get_new_xref()
+    d.pdf.update_object(x, "<<>>")
+    d.pdf.update_stream(x, b"\n".join(partes))
+    d.pdf.xref_set_key(pg.xref, "Contents", f"{x} 0 R")
+    return pg
+
+
+def _quebrar(texto: str, n: int):
+    ws = texto.split(" ")
+    return [" ".join(ws[i:i + n]) for i in range(0, len(ws), n)]
+
+
+# -- C27 a C30: fontes de texto -------------------------------------------------------------------------------
+TXT_1252 = ("Contrato de cessão nº 12 — cláusula 1ª\n"
+            "A cessionária assume as obrigações “na forma do anexo” e a ação de cobrança fica suspensa.\n"
+            "O 2º aditivo, “de rerratificação”, é parte integrante deste instrumento.\n")
+CSV_1252 = ("Ato;Prazo;Observação\n"
+            "Convocação;8 dias;“publicação” — edital\n"
+            "Cessão;30 dias;nº 12, cláusula 1ª\n"
+            "Ação;60 dias;“citação” válida\n")
+
+
+def _texto_fonte(g, texto, codificacao, metodo, aviso_inferido, extra=None):
+    g.item("texto_decodificado", "D", texto=texto, codificacao=codificacao, method=metodo,
+           regra="o texto dos blocos (brancos colapsados) e igual ao esperado (brancos colapsados); nenhum U+FFFD")
+    _sinal(g, 1, "quality_signals.source_encoding.method", igual=metodo)
+    if codificacao:
+        _sinal(g, 1, "quality_signals.source_encoding.name", igual=codificacao,
+               regra="nome canonico em minusculas; aceitar grafia equivalente do mesmo codec")
+    _aviso(g, 1, "source_encoding_inferred", presente=aviso_inferido)
+    for t in extra or []:
+        g.item("texto_presente", "C", pagina=1, textos=[t])
+
+
+def _f_c27(ext):
+    nome = f"c27-cp1252-{ext}"
+    texto = TXT_1252 if ext == "txt" else CSV_1252
+    dados = texto.encode("cp1252")
+    try:
+        dados.decode("utf-8")
+        raise ValueError("C27: bytes validos em UTF-8")
+    except UnicodeDecodeError:
+        pass
+    g = Gabarito(nome, ["C27"], ext, f"{ext.upper()} em Windows-1252 sem BOM com ç, ã, º, ª, aspas curvas e "
+                                     "travessao; bytes invalidos em UTF-8.")
+    g.dados["camada_de_texto"] = None
+    _texto_fonte(g, texto, "windows-1252", "fallback", True,
+                 extra=["Ação", "“publicação” — edital"] if ext == "csv" else None)
+    return Arquivo(ext, dados), g
+
+
+def f_c28():
+    nome = "c28-byte-0x81"
+    dados = "Relatório da administração\nTexto com byte inv".encode("utf-8") + b"\x81" + \
+        "lido no meio da palavra e acentuação válida em UTF-8.\n".encode("utf-8")
+    for cod in ("utf-8", "cp1252"):
+        try:
+            dados.decode(cod)
+            raise ValueError(f"C28: decodifica em {cod}")
+        except UnicodeDecodeError:
+            pass
+    g = Gabarito(nome, ["C28"], "unica", "TXT com 0x81 isolado (fora de sequencia UTF-8 valida e indefinido em "
+                                         "Windows-1252), entre texto UTF-8 valido.")
+    g.dados["camada_de_texto"] = None
+    g.item("resultado", "K", esperado="malformed", proibido_em_saida="�",
+           regra="a conversao termina como malformed; nenhuma saida (document.md, v2, chunks) contem U+FFFD")
+    return Arquivo("txt", dados), g
+
+
+TXT_ACENTOS = "Ação de responsabilidade — sessão nº 3\nA deliberação foi aprovada por unanimidade.\n"
+
+
+def _f_c29(slug):
+    nome = f"c29-{slug}"
+    if slug == "utf8-bom":
+        dados, cod, met = b"\xef\xbb\xbf" + TXT_ACENTOS.encode("utf-8"), "utf-8", "bom"
+    elif slug == "utf16le-bom":
+        dados, cod, met = b"\xff\xfe" + TXT_ACENTOS.encode("utf-16-le"), "utf-16-le", "bom"
+    elif slug == "utf16be-bom":
+        dados, cod, met = b"\xfe\xff" + TXT_ACENTOS.encode("utf-16-be"), "utf-16-be", "bom"
+    else:
+        texto = "Ação e decisão da sessão\nA comissão aprovou a cessão.\n"
+        dados, cod, met = texto.encode("utf-8"), "utf-8", "utf8_valid"
+        alt = dados.decode("cp1252")  # estrito: falha se houver byte indefinido em Windows-1252
+        if alt == texto:
+            raise ValueError("C29 negativo: leitura Windows-1252 coincide")
+    texto = dados.decode({"utf-8": "utf-8-sig", "utf-16-le": "utf-16", "utf-16-be": "utf-16"}[cod]) \
+        if met == "bom" else dados.decode("utf-8")
+    g = Gabarito(nome, ["C29"], slug if met == "bom" else "negativo:utf8-sem-bom",
+                 "TXT com BOM " + slug if met == "bom" else
+                 "Negativo: UTF-8 valido sem BOM cujos bytes tambem sao Windows-1252 valido.")
+    g.dados["camada_de_texto"] = None
+    _texto_fonte(g, texto, cod, met, False)
+    if met == "utf8_valid":
+        g.item("texto_proibido", "N", textos=[dados.decode("cp1252").splitlines()[0]],
+               regra="a leitura Windows-1252 dos mesmos bytes nao aparece (sem reinterpretacao)")
+        g.item("sem_avisos", "Z", pagina=1, regra="page.warnings sem nenhum aviso de codificacao")
+    return Arquivo("txt", dados), g
+
+
+def _f_c30(slug):
+    nome = f"c30-html-{slug}"
+    if slug == "meta-charset":
+        cab, cod = '<meta charset="windows-1252">', "windows-1252"
+        corpo = "Cláusula “de rerratificação” — ação nº 7"
+    else:
+        cab, cod = '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">', "iso-8859-1"
+        corpo = "Cessão de crédito, ação nº 7 e decisão da sessão"
+    html = ("<!DOCTYPE html>\n<html lang=\"pt\">\n<head>\n" + cab + "\n<title>Fixture C30</title>\n</head>\n"
+            "<body>\n<p>" + corpo + "</p>\n</body>\n</html>\n")
+    dados = html.encode(cod)
+    try:
+        dados.decode("utf-8")
+        raise ValueError("C30: bytes validos em UTF-8")
+    except UnicodeDecodeError:
+        pass
+    g = Gabarito(nome, ["C30"], slug, f"HTML com {cab} e corpo nessa codificacao (invalido em UTF-8).")
+    g.dados["camada_de_texto"] = None
+    g.item("texto_presente", "C", pagina=1, textos=[corpo])
+    _sinal(g, 1, "quality_signals.source_encoding.method", igual="declared")
+    _sinal(g, 1, "quality_signals.source_encoding.name", igual=cod,
+           regra="nome canonico em minusculas; aceitar grafia equivalente do mesmo codec")
+    return Arquivo("html", dados), g
+
+
+# -- C31: alfabeto deslocado ----------------------------------------------------------------------------------
+TEXTO_C31 = ("A Lei Das Sociedades Por Acoes Trata Da Companhia E Do Acionista Que Tem Direito De Voto Para Eleger "
+             "Os Membros Do Conselho Com Mandato De Tres Anos Sem Perda Da Reeleicao Como Previsto No Estatuto "
+             "Social E Para Que Se Cumpra O Dever De Lealdade Entre Os Socios Sobre Uma Base Comum De Boa Fe Em "
+             "Todos Os Atos Da Administracao Que Sao Praticados Pelo Diretor Ou Pela Assembleia Geral Com Quorum "
+             "De Metade Do Capital Social Quando Houver Mais De Um Acionista Na Data Da Convocacao Para Deliberar "
+             "Sobre As Contas Do Ultimo Ano")
+
+
+def _f_c31(slug, k):
+    nome = f"c31-{slug}"
+    if not re.fullmatch(r"[A-Za-z ]+", TEXTO_C31) or re.search(r"[xyzXYZ]", TEXTO_C31):
+        raise ValueError("C31: texto deve ter so letras ASCII e espacos, sem x, y, z")
+    if not all(w[0].isupper() and w[1:].islower() or len(w) == 1 for w in TEXTO_C31.split()):
+        raise ValueError("C31: toda palavra com inicial maiuscula e demais minusculas")
+    observado = "".join(c if c == " " else chr(ord(c) - k) for c in TEXTO_C31)
+    lex = _lexico()
+    kk, r, outro, r0, n = melhor_k(observado, lex)
+    if kk != k or r - outro < 0.10 or r0 >= 0.02 or n < 60:
+        raise ValueError(f"C31 {slug}: k={kk} razao={r} segundo={outro} r0={r0} n={n}")
+    d = Documento(nome)
+    glifos = {ord(o): ("texto", l) for o, l in zip(observado, TEXTO_C31)}
+    fx = _type3(d.pdf, glifos, None, nomes_padrao=True)
+    linhas = [("T3", l.encode("ascii")) for l in _quebrar(observado, 12)]
+    _pagina_crua(d, {"T3": fx}, linhas)
+    desc = {29: "fonte de codigos deslocados: o codigo gravado e a letra menos 29; o glifo desenha a letra certa",
+            -3: "deslocamento de letra (Cesar 3): a gravado como d; o glifo desenha a letra certa"}[k]
+    g = Gabarito(nome, ["C31"], slug,
+                 f"Folha com {len(TEXTO_C31.split())} palavras ({desc}). Fonte Type3 escrita a mao, sem ToUnicode, "
+                 "com Differences de nomes ASCII padrao: o extrator le o codigo gravado. Visualmente legivel.")
+    g.dados["camada_de_texto"] = True
+    g.dados["fonte_embutida"] = "Type3 sem ToUnicode; glifos desenhados com Helvetica Base-14 nao embutida"
+    g.item("texto_nativo", "T", pagina=1, observado=observado, legivel=TEXTO_C31,
+           regra="o texto nativo e retido: existe bloco cujo text (brancos colapsados) contem o observado; o "
+                 "legivel nao substitui o nativo")
+    _sinal(g, 1, "quality_signals.text.shifted_alphabet.k", igual=k)
+    _sinal(g, 1, "quality_signals.text.shifted_alphabet.ratio_after", maior_ou_igual=0.10,
+           valor_construcao=round(r, 6))
+    _sinal(g, 1, "quality_signals.text.common_word_ratio", menor_que=0.02, valor_construcao=round(r0, 6))
+    _sinal(g, 1, "quality_signals.text.word_count", igual=n)
+    _aviso(g, 1, "native_text_illegible_suspect")
+    g.item("margem_k4", "M", gate=False, k=k, razao=round(r, 6), segunda_maior=round(outro, 6),
+           regra="conferida no gerador (pre-registro 14.7, item 1): margem >= 0,10 sobre qualquer outro k")
+    g.item("ocr_illegible", "O", gate=False, regra="com --ocr-illegible, rota de OCR; mede-se na E5 (14.7, item 1)")
+    g.dados["paginas"] = 1
+    return d, g
+
+
+# -- C32: negativos do detector de legibilidade ---------------------------------------------------------------
+def _c32_textos():
+    rng = random.Random(32)
+    siglas = []
+    while len(siglas) < 40:
+        s = chr(65 + rng.randrange(26)) + chr(65 + rng.randrange(26))
+        if s not in siglas:
+            siglas.append(s)
+    return [
+        ("indice-remissivo", "14.2", ["Índice remissivo",
+                                      "Ação anulatória, 12, 45, 98", "Acionista controlador, 33, 71",
+                                      "Administrador, dever de diligência, 54, 57", "Assembleia geral, 15, 22, 40",
+                                      "Boa-fé objetiva, 88", "Cisão parcial, 102, 110", "Conflito de interesses, 61",
+                                      "Debêntures, 130-134", "Direito de recesso, 76, 80", "Dividendo mínimo, 95",
+                                      "Fato relevante, 141", "Incorporação de ações, 115", "Quórum qualificado, 27",
+                                      "Reserva legal, 92", "Tag along, 150, 152"]),
+        ("nomes-proprios", "14.2", ["Lista de presença",
+                                    "Adalberto Siqueira Monteiro", "Beatriz Lacerda Furtado", "Caetano Vilela Prado",
+                                    "Dorotéia Albuquerque Nunes", "Epaminondas Rangel Teixeira",
+                                    "Filomena Guimarães Bastos", "Gumercindo Peixoto Valadares",
+                                    "Hermengarda Coutinho Lins", "Inácio Baptista Moreira", "Jucelino Tavares Brito",
+                                    "Leocádia Fontoura Pimentel", "Militão Cardoso Aranha"]),
+        ("tabela-numerica", "14.2", ["Tabela 3. Capital social por classe (milhares)",
+                                     "Classe     2024     2025     2026", "ON         12.450   13.020   13.880",
+                                     "PNA         4.300    4.300    4.515", "PNB         1.120    1.180    1.240",
+                                     "Total      17.870   18.500   19.635", "Variação    3,1%     3,5%     6,1%"]),
+        ("alemao-composto", "14.2", ["Hauptversammlungsbeschluss und Aufsichtsratsvorsitzender",
+                                     "Die Aktiengesellschaftsgesetzgebung regelt den Vorstandsvorsitzenden,",
+                                     "die Kapitalerhöhungsbeschlüsse, das Bezugsrechtsausschlussverfahren und die",
+                                     "Gewinnabführungsvertragsprüfung durch den Abschlussprüfungsausschuss.",
+                                     "Der Unternehmensbewertungsstandard und die Konzernrechnungslegungspflicht",
+                                     "gelten für die Tochtergesellschaftsbeteiligung und die Mitbestimmungsregeln."]),
+        ("latim", "14.2", ["Pacta sunt servanda et rebus sic stantibus intelleguntur, nemo plus iuris ad alium",
+                           "transferre potest quam ipse haberet, et nemo auditur propriam turpitudinem allegans.",
+                           "Ubi eadem ratio ibi idem ius, et in dubio pro reo, quod non est in actis non est in",
+                           "mundo, dura lex sed lex, et accessorium sequitur principale, ne bis in idem."]),
+        ("sumario-pontilhado", "14.2", ["Sumário",
+                                        "Introdução ................................................. 1",
+                                        "Capítulo I. Da constituição .................................. 7",
+                                        "Capítulo II. Do capital social .............................. 19",
+                                        "Capítulo III. Das ações ..................................... 33",
+                                        "Capítulo IV. Da assembleia geral ............................ 51",
+                                        "Capítulo V. Da administração ................................ 74",
+                                        "Conclusão ................................................. 102",
+                                        "Bibliografia .............................................. 109"]),
+        ("formulas-numeros", "14.2", ["(1)  VP = VF / (1 + i) ^ n", "(2)  i = 0,0125 ; n = 36",
+                                      "(3)  VP = 100.000 / 1,5639 = 63.942,71", "(4)  r = 2 x 0,35 + 0,15 = 0,85",
+                                      "(5)  k = 7 ; 7 x 13 = 91 ; 91 / 4 = 22,75", "(6)  0,85 x 63.942,71 = 54.351,30"]),
+        ("bibliografia-serie", "14.2", ["Referências",
+                                        "SOBRENOME, Prenome. Título sintético I. 2. ed. Cidade: Editora, 2001. v. 1.",
+                                        "SOBRENOME, Prenome. Título sintético II. 3. ed. Cidade: Editora, 2004. v. 2.",
+                                        "SOBRENOME, Prenome. Título sintético III. Cidade: Editora, 2007. p. 15-40.",
+                                        "SOBRENOME, Prenome. Título sintético IV. Cidade: Editora, 2010. p. 41-88.",
+                                        "SOBRENOME, Prenome. Título sintético V. Cidade: Editora, 2013. n. 4, p. 9.",
+                                        "SOBRENOME, Prenome. Título sintético VI. Cidade: Editora, 2016. 312 p."]),
+        ("matriz-0-1", "14.7.3", [" ".join(str((i * 7 + j * 3) % 2) for j in range(24)) for i in range(12)]),
+        ("tabela-zero-traco", "14.7.3", ["Item    Jan   Fev   Mar   Abr   Mai   Jun",
+                                         "A       0     -     0     12    -     0",
+                                         "B       -     0     -     0     0     7",
+                                         "C       0     0     -     -     3     -",
+                                         "D       -     -     0     0     -     0",
+                                         "E       5     0     -     0     -     -"]),
+        ("inteiros-0-99", "14.7.3", [" ".join(str(n) for n in range(i, i + 20)) for i in range(0, 100, 20)]),
+        ("romanos-i-x", "14.7.3", ["I  II  III  IV  V  VI  VII  VIII  IX  X",
+                                   "I  II  III  IV  V  VI  VII  VIII  IX  X",
+                                   "I  II  III  IV  V  VI  VII  VIII  IX  X"]),
+        ("gabarito-prova", "14.7.3", [" ".join(f"{n} {'ABCDE'[(n * 3) % 5]}" for n in range(i, i + 10))
+                                      for i in range(1, 51, 10)]),
+        ("siglas-2-letras", "14.7.3", [" ".join(siglas[i:i + 10]) for i in range(0, 40, 10)]),
+    ]
+
+
+def _f_c32(slug, origem, linhas):
+    nome = f"c32-neg-{slug}"
+    d = Documento(nome)
+    pg = d.pagina()
+    fonte = "cour" if slug in ("tabela-numerica", "tabela-zero-traco", "sumario-pontilhado", "matriz-0-1") else "tiro"
+    tam = 10.0 if fonte == "cour" else 11.0
+    for i, li in enumerate(linhas):
+        if comprimento(li, fonte, tam) > LARGURA:
+            raise ValueError(f"C32 {slug}: linha larga demais")
+        pg.texto(MARGEM, TOPO + 16 * (i + 1), li, fonte, tam)
+    g = Gabarito(nome, ["C32"], f"negativo:{slug}",
+                 f"Negativo nominado do detector de legibilidade ({'14.2' if origem == '14.2' else '14.7, item 3'}):"
+                 f" {slug}. Texto nativo comum, Base-14.")
+    g.dados["origem_pre_registro"] = origem
+    _sinal(g, 1, "quality_signals.text.shifted_alphabet", nulo=True)
+    _aviso(g, 1, "native_text_illegible_suspect", presente=False)
+    g.item("texto_presente", "C", pagina=1, textos=[linhas[0][:40], linhas[-1][:40]])
+    g.dados["paginas"] = 1
+    return d, g
+
+
+# -- C33: PUA ------------------------------------------------------------------------------------------------
+def _c33_fonte(pdf):
+    glifos, tu = {}, {}
+    for c in list(range(0x20, 0x7F)) + list(range(0xA0, 0x100)):
+        ch = bytes([c]).decode("latin-1")
+        glifos[c] = ("texto", ch)
+        tu[c] = ch
+    for j, c in enumerate(range(0x80, 0xA0)):
+        glifos[c] = ("forma", j)
+        tu[c] = chr(0xF0A7 + j) if c != 0x90 else ""
+    return _type3(pdf, glifos, tu, nomes_padrao=False)
+
+
+def _codificar_c33(texto: str) -> bytes:
+    out = bytearray()
+    for ch in texto:
+        o = ord(ch)
+        if 0xF0A7 <= o < 0xF0A7 + 32 or o == 0xF0B7:
+            out.append(0x90 if o == 0xF0B7 else 0x80 + (o - 0xF0A7))
+        else:
+            out += ch.encode("latin-1")
+    return bytes(out)
+
+
+def _f_c33(slug):
+    nome = f"c33-pua-{slug}"
+    B = ""
+    if slug == "corpo":
+        linhas = ["Relatório da administração sobre o exercício encerrado, com os destaques abaixo:",
+                  f"{B} receita líquida consolidada em crescimento em relação ao exercício anterior;",
+                  f"{B} redução do endividamento bruto e alongamento do perfil da dívida;",
+                  f"{B} aprovação do programa de recompra de ações pelo conselho de administração;",
+                  f"{B} distribuição de dividendos acima do mínimo obrigatório previsto no estatuto.",
+                  "Os itens acima constam das demonstrações financeiras e das notas explicativas."]
+    elif slug == "ilegivel":
+        pua = [chr(0xF0A7 + j) for j in range(32) if 0xF0A7 + j != 0xF0B7]
+        rng = random.Random(33)
+        linhas = []
+        for _ in range(6):
+            linhas.append(" ".join("".join(rng.choice(pua) if rng.random() < 0.7 else rng.choice("aeiost")
+                                           for _ in range(5)) for _ in range(8)))
+    else:
+        linhas = [f"{B}{B}{B} Ata {B}{B}{B} curta {B}{B}{B} sessão {B}{B}{B} três {B}{B}{B} itens"]
+    texto = "".join(linhas)
+    ns = [c for c in texto if not c.isspace()]
+    pua_n = sum(0xE000 <= ord(c) <= 0xF8FF for c in ns)
+    razao = pua_n / len(ns)
+    if slug == "corpo" and not (0 < razao < 0.30 and len(ns) >= 100):
+        raise ValueError(f"C33 corpo: razao {razao}, {len(ns)}")
+    if slug == "ilegivel" and not (razao >= 0.30 and len(ns) >= 100):
+        raise ValueError(f"C33 ilegivel: razao {razao}, {len(ns)}")
+    if slug == "curta" and not (razao >= 0.30 and len(ns) < 100):
+        raise ValueError(f"C33 curta: razao {razao}, {len(ns)}")
+    d = Documento(nome)
+    fx = _c33_fonte(d.pdf)
+    _pagina_crua(d, {"T3": fx}, [("T3", _codificar_c33(l)) for l in linhas], tam=10.0, entrelinha=14.0)
+    descr = {"corpo": "corpo normal com marcadores U+F0B7",
+             "ilegivel": "pagina com >= 30% de caracteres PUA e >= 100 nao brancos",
+             "curta": "pagina com >= 30% de PUA mas < 100 nao brancos (piso do 14.8, item 3)"}[slug]
+    g = Gabarito(nome, ["C33"], slug, f"{descr}. Fonte Type3 escrita a mao com ToUnicode para PUA (U+F0A7-U+F0C6, "
+                                      "marcador U+F0B7); demais codigos mapeiam Latin-1.")
+    g.dados["fonte_embutida"] = "Type3 com ToUnicode; glifos de texto desenhados com Helvetica Base-14"
+    g.item("texto_nativo", "T", pagina=1, observado=" ".join(linhas), legivel=None,
+           regra="texto nativo retido como extraido")
+    _sinal(g, 1, "quality_signals.text.nonspace_chars", igual=len(ns))
+    _sinal(g, 1, "quality_signals.text.private_use_ratio", aproximado=round(razao, 6), tolerancia=0.000001)
+    if slug == "corpo":
+        _sinal(g, 1, "quality_signals.text.private_use_ratio", maior_que=0.0)
+        _aviso(g, 1, "private_use_glyphs")
+        _aviso(g, 1, "native_text_illegible_suspect", presente=False)
+    elif slug == "ilegivel":
+        _aviso(g, 1, "native_text_illegible_suspect")
+    else:
+        _aviso(g, 1, "native_text_illegible_suspect", presente=False)
+    g.dados["paginas"] = 1
+    return d, g
+
+
+# -- C34: orientacao EXIF -------------------------------------------------------------------------------------
+_INVERSA_EXIF = {2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180,
+                 4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_90,
+                 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_270}
+LINHAS_C34 = ["ATA DA ASSEMBLEIA GERAL", "Aprovada a proposta da diretoria", "por unanimidade dos presentes"]
+
+
+def _imagem_c34():
+    d = fitz.open()
+    pg = d.new_page(width=420, height=130)
+    for i, l in enumerate(LINHAS_C34):
+        pg.insert_text((20, 40 + i * 32), l, fontname="helv", fontsize=22)
+    pix = pg.get_pixmap(dpi=144, colorspace=fitz.csGRAY, alpha=False)
+    return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+
+def _f_c34(marca):
+    from PIL import ImageOps
+    slug = {None: "sem-marca", 1: "marca-1"}.get(marca, f"exif-{marca}")
+    nome = f"c34-{slug}"
+    reta = _imagem_c34()
+    gravada = reta.transpose(_INVERSA_EXIF[marca]) if marca in _INVERSA_EXIF else reta
+    exif = Image.Exif()
+    if marca is not None:
+        exif[0x0112] = marca
+    conf = gravada.copy()
+    conf.getexif()[0x0112] = marca or 1
+    if marca is not None and ImageOps.exif_transpose(conf).tobytes() != reta.tobytes():
+        raise ValueError(f"C34 {slug}: transposicao nao recupera a imagem reta")
+    buf = io.BytesIO()
+    kw = {"exif": exif.tobytes()} if marca is not None else {}
+    gravada.save(buf, format="JPEG", quality=92, optimize=False, progressive=False, **kw)
+    g = Gabarito(nome, ["C34"], slug if marca in (None, 1) else f"exif:{marca}",
+                 f"JPEG em tons de cinza ({gravada.width}x{gravada.height} gravado; "
+                 f"{reta.width}x{reta.height} exibido) com " +
+                 ("orientacao EXIF " + str(marca) if marca else ("EXIF sem marca de orientacao" if marca is None
+                                                                 else "marca 1")) + "; tres linhas Helvetica 22.")
+    g.dados["camada_de_texto"] = None
+    positivo = marca in _INVERSA_EXIF
+    _sinal(g, 1, "quality_signals.image_orientation.exif", igual=marca)
+    _sinal(g, 1, "quality_signals.image_orientation.applied", igual=positivo)
+    _aviso(g, 1, "exif_orientation_applied", presente=positivo)
+    g.item("imagem", "I", largura_exibida=reta.width, altura_exibida=reta.height,
+           largura_gravada=gravada.width, altura_gravada=gravada.height, inalterada=not positivo,
+           regra="o asset exportado tem as dimensoes exibidas (orientacao de exibicao); se inalterada, o asset "
+                 "tem os mesmos pixels da imagem de entrada")
+    g.item("texto_ocr", "T", linhas=LINHAS_C34,
+           regra="o texto OCR (brancos colapsados) e igual as linhas na ordem, com brancos colapsados")
+    return Arquivo("jpg", buf.getvalue()), g
+
+
+# -- C35: carimbo SEI ------------------------------------------------------------------------------------------
+def _f_c35(numerado):
+    nome = "c35-sei-numerado" if numerado else "c35-sei-identico"
+    d = Documento(nome)
+    carimbos = []
+    for k in range(3):
+        pg = d.pagina()
+        pg.titulo("Despacho Sintético" if k == 0 else "Continuação do Despacho", tam=13)
+        corpo_padrao(pg, k * 2, 4)
+        c = ("Documento assinado eletronicamente por Servidor Sintético, em 01/12/2026, às 10:00, conforme "
+             "horário oficial de Brasília")
+        if numerado:
+            c += f", pág. {k + 1} de 3"
+        pg.p.insert_text((W - 30, H - 70), c, fontname="helv", fontsize=7, rotate=90)
+        carimbos.append(c)
+    g = Gabarito(nome, ["C35"], "numerado" if numerado else "identico",
+                 "Tres folhas no modelo SEI: carimbo de assinatura girado 90 graus (lido de baixo para cima, "
+                 "insert_text rotate=90) na margem direita, " +
+                 ("com o numero da folha no carimbo." if numerado else "identico em todas as folhas."))
+    for k, c in enumerate(carimbos):
+        g.item("carimbo", "S", pagina=k + 1, texto=c, direction=90, role="furniture",
+               regra="todos os caracteres do carimbo estao em blocos com direction 90 e role furniture; nenhum "
+                     "trecho do carimbo dentro de bloco do corpo; a ocorrencia desta folha nao e descartada")
+    g.item("diagnostico_intercalacao", "D", gate=False,
+           regra="relatorio (14.4): intercalacao do carimbo no Markdown do classic")
+    g.dados["paginas"] = 3
+    return d, g
+
+
+# -- C36: inconsistencia de codificacao ----------------------------------------------------------------------
+FRASE_C36 = "A ação da companhia e a deliberação sobre a cessão foram aprovadas na sessão de março."
+
+
+def f_c36_pdf():
+    nome = "c36-pdf-1252-como-macroman"
+    gravado = FRASE_C36.encode("cp1252")
+    observado = gravado.decode("mac_roman")
+    d = Documento(nome)
+    fx = d.pdf.get_new_xref()
+    d.pdf.update_object(fx, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/MacRomanEncoding>>")
+    _pagina_crua(d, {"F1": fx}, [("F1", gravado)], tam=12.0)
+    g = Gabarito(nome, ["C36"], "pdf-macroman",
+                 "Folha com uma frase gravada em bytes Windows-1252 e fonte Helvetica declarada /MacRomanEncoding "
+                 "(escrita a mao): o texto extraido e a leitura Mac Roman desses bytes.")
+    g.item("texto_nativo", "T", pagina=1, observado=observado, legivel=FRASE_C36,
+           regra="block.text igual ao observado (deteccao apenas; sem correcao)")
+    _sinal(g, 1, "quality_signals.encoding_mismatch.mac_roman_for", maior_que=0)
+    _aviso(g, 1, "encoding_mismatch_suspect")
+    g.dados["paginas"] = 1
+    return d, g
+
+
+def f_c36_txt():
+    nome = "c36-txt-utf8-como-1252"
+    texto = "A aÃ§Ã£o foi proposta pela companhia.\n"
+    g = Gabarito(nome, ["C36"], "txt-utf8-como-1252", "TXT UTF-8 valido contendo 'aÃ§Ã£o' (UTF-8 lido como "
+                                                         "Windows-1252 e regravado).")
+    g.dados["camada_de_texto"] = None
+    g.item("texto_decodificado", "D", texto=texto, codificacao="utf-8", method="utf8_valid",
+           regra="block.text igual ao observado, sem correcao; nenhum U+FFFD")
+    _sinal(g, 1, "quality_signals.encoding_mismatch.utf8_as_1252", maior_que=0)
+    _aviso(g, 1, "encoding_mismatch_suspect")
+    return Arquivo("txt", texto.encode("utf-8")), g
+
+
+NEGATIVOS_C36 = ["IRMÃ", "AMANHÃ", "SIMÕES", "São", "Yalçıner"]
+
+
+def _f_c36_neg(palavra):
+    slug = {"IRMÃ": "irma", "AMANHÃ": "amanha", "SIMÕES": "simoes", "São": "sao", "Yalçıner": "yalciner"}[palavra]
+    nome = f"c36-neg-{slug}"
+    texto = f"O parecer citado por {palavra} foi juntado aos autos na mesma data.\n"
+    g = Gabarito(nome, ["C36"], f"negativo:{palavra}", f"TXT UTF-8 valido com '{palavra}' (negativo obrigatorio).")
+    g.dados["camada_de_texto"] = None
+    g.item("texto_decodificado", "D", texto=texto, codificacao="utf-8", method="utf8_valid",
+           regra="texto igual ao esperado")
+    _aviso(g, 1, "encoding_mismatch_suspect", presente=False)
+    return Arquivo("txt", texto.encode("utf-8")), g
+
+
+# -- C37: acento solto -----------------------------------------------------------------------------------------
+C37_CASOS = [("company", "the company´s board", "en", True),
+             ("shareholders", "shareholders´ equity", "en", True),
+             ("dell", "dell´impresa", "it", True),
+             ("latex", "Presta c¸ ˜ao", "pt", False)]
+
+
+def _f_c37(slug, trecho, lingua, negativo):
+    nome = f"c37-{slug}"
+    frases = {"en": f"The minutes record that {trecho} approved the transaction without reservations.",
+              "it": f"Il consiglio ha esaminato il bilancio {trecho} e ha approvato la relazione annuale.",
+              "pt": f"A {trecho} de contas foi aprovada pela assembleia geral sem ressalvas."}
+    frase = frases[lingua]
+    d = Documento(nome)
+    pg = d.pagina()
+    pg.paragrafo(frase, recuo=0.0)
+    if lingua == "pt":
+        corpo_padrao(pg, 1, 1)
+    g = Gabarito(nome, ["C37"], ("negativo:" if negativo else "positivo:") + trecho,
+                 f"Frase com '{trecho}' em texto nativo ({'U+00B4' if negativo else 'U+00B8 e U+02DC'}).")
+    g.item("texto_bloco", "T", pagina=1, texto=trecho,
+           regra="o trecho aparece inalterado em block.text (nunca recomposto)")
+    _aviso(g, 1, "detached_diacritics_suspect", presente=not negativo)
+    if negativo:
+        _sinal(g, 1, "quality_signals.encoding_mismatch.detached_diacritics", gate=False, igual=0,
+               regra="se o sinal existir, o contador e zero")
+    else:
+        _sinal(g, 1, "quality_signals.encoding_mismatch.detached_diacritics", maior_que=0)
+    g.dados["paginas"] = 1
+    return d, g
+
+
 def fixtures():
     fs = [f_c01, f_c02, f_c03, f_c04, f_c05, f_c06, f_c07, f_c08, f_c09, f_c10,
           f_c11, f_c12, f_c13, f_c14, f_c15_positiva]
@@ -1275,6 +1922,17 @@ def fixtures():
     fs += [(lambda s=s, m=m: _f_c23(s, m)) for s, m in DECORACOES_C23]
     fs += [(lambda s=s: _f_c24(s)) for s in ("ausente", "coincidente", "divergente")]
     fs += [f_c25, f_c26]
+    fs += [(lambda e=e: _f_c27(e)) for e in ("txt", "csv")]
+    fs += [f_c28]
+    fs += [(lambda s=s: _f_c29(s)) for s in ("utf8-bom", "utf16le-bom", "utf16be-bom", "utf8-sem-bom")]
+    fs += [(lambda s=s: _f_c30(s)) for s in ("meta-charset", "http-equiv")]
+    fs += [(lambda s=s, k=k: _f_c31(s, k)) for s, k in (("deslocado-29", 29), ("cesar-3", -3))]
+    fs += [(lambda a=a: _f_c32(*a)) for a in _c32_textos()]
+    fs += [(lambda s=s: _f_c33(s)) for s in ("corpo", "ilegivel", "curta")]
+    fs += [(lambda m=m: _f_c34(m)) for m in (2, 3, 4, 5, 6, 7, 8, None, 1)]
+    fs += [(lambda n=n: _f_c35(n)) for n in (False, True)]
+    fs += [f_c36_pdf, f_c36_txt] + [(lambda p=p: _f_c36_neg(p)) for p in NEGATIVOS_C36]
+    fs += [(lambda a=a: _f_c37(*a)) for a in C37_CASOS]
     return fs
 
 
@@ -1292,28 +1950,37 @@ def gerar(saida: Path) -> dict:
     entradas = []
     nomes = set()
     for f in fixtures():
-        doc, gab = f()
+        obj, gab = f()
         if gab.nome in nomes:
             raise ValueError(f"fixture repetida: {gab.nome}")
         nomes.add(gab.nome)
-        pdf = doc.bytes()
-        if doc.pdf.page_count != gab.dados["paginas"]:
-            raise ValueError(f"{gab.nome}: paginas {doc.pdf.page_count} != {gab.dados['paginas']}")
-        if doc.usa_fonte_u:
-            gab.dados["fonte_embutida"] = "Nimbus Roman (URW base35, trazida pelo PyMuPDF), subconjunto"
+        if isinstance(obj, Documento):
+            ext, dados = "pdf", obj.bytes()
+            if obj.pdf.page_count != gab.dados["paginas"]:
+                raise ValueError(f"{gab.nome}: paginas {obj.pdf.page_count} != {gab.dados['paginas']}")
+            if obj.usa_fonte_u:
+                gab.dados["fonte_embutida"] = "Nimbus Roman (URW base35, trazida pelo PyMuPDF), subconjunto"
+        else:
+            ext, dados = obj.ext, obj.dados
+        arquivo = f"{gab.nome}.{ext}"
+        gab.dados["arquivo"] = arquivo
+        gab.dados["tipo_arquivo"] = ext
         gb = _json(gab.dados)
-        (saida / (gab.nome + ".pdf")).write_bytes(pdf)
+        (saida / arquivo).write_bytes(dados)
         (saida / (gab.nome + ".gabarito.json")).write_bytes(gb)
         entradas.append({"nome": gab.nome, "casos": gab.dados["casos"], "instancia": gab.dados["instancia"],
-                         "pdf": gab.nome + ".pdf", "pdf_sha256": sha256(pdf),
+                         "suplementar": gab.dados.get("suplementar", False), "tipo_arquivo": ext,
+                         "arquivo": arquivo, "arquivo_sha256": sha256(dados),
                          "gabarito": gab.nome + ".gabarito.json", "gabarito_sha256": sha256(gb),
                          "paginas": gab.dados["paginas"], "licenca_texto": LICENCA_SINTETICA})
     manifesto = {"formato": FORMATO_MANIFESTO, "camada": "A",
                  "gerador": "benchmarks/corpus-a/gerar.py",
                  "gerador_sha256": sha256(Path(__file__).read_bytes()),
+                 "lexico": "docs/pre-registro/lexico-comum.txt",
+                 "lexico_sha256": sha256(LEXICO_ARQ.read_bytes()),
                  "versoes": versoes,
-                 "regra": "a Camada A serve so aos casos criticos C1-C26 e a diagnosticos; nao compoe nenhum n da "
-                          "secao 5 (pre-registro 11.1 e 12.4.3-12.4.4)",
+                 "regra": "a Camada A serve so aos casos criticos C1-C37 e a diagnosticos; nao compoe nenhum n da "
+                          "secao 5 (pre-registro 11.1, 12.4.3-12.4.4 e 14.1)",
                  "fixtures": entradas}
     (saida / "manifesto.json").write_bytes(_json(manifesto))
     return manifesto
