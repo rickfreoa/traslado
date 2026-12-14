@@ -45,6 +45,72 @@ class HTMLText(HTMLParser):
             self.parts.append(data)
 
 
+_BOMS = ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"))
+# HTML: rótulos que a codificação WHATWG trata como windows-1252 (o ISO-8859-1 declarado designa windows-1252).
+_WHATWG_1252 = {"ascii", "us-ascii", "iso-8859-1", "iso8859-1", "latin1", "latin-1", "l1", "cp819", "ibm819",
+                "windows-1252", "cp1252", "x-cp1252"}
+_HTML_META = re.compile(rb"""<meta\b[^>]*?\bcharset\s*=\s*["']?\s*([A-Za-z0-9_.:-]{1,40})""", re.I)
+_XML_DECL = re.compile(rb"""^<\?xml\b[^>]*?\bencoding\s*=\s*["']([A-Za-z0-9_.:-]{1,40})["']""")
+
+
+def _declared_encoding(data: bytes, suffix: str) -> str | None:
+    """Codificação declarada no próprio arquivo (K2, item 2): `<meta charset>`/`http-equiv` em HTML, `encoding` em XML."""
+    import codecs
+    if suffix in {".html", ".htm"}:
+        found = _HTML_META.search(data[:4096])
+    elif suffix == ".xml":
+        found = _XML_DECL.search(data[:512])
+    else:
+        return None
+    if not found:
+        return None
+    label = found.group(1).decode("ascii", "replace").strip().lower()
+    if suffix in {".html", ".htm"} and label in _WHATWG_1252:
+        return "windows-1252"
+    try:
+        name = codecs.lookup(label).name
+    except LookupError:
+        return None
+    if name.startswith("utf-16") or name.startswith("utf-32"):
+        return None  # declaração de 16/32 bits sem BOM não se lê sobre bytes ASCII: ignorada
+    return "utf-8" if name == "utf-8" else ("windows-1252" if name == "cp1252" else name)
+
+
+def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
+    """Codificação de entrada dos formatos de texto (emenda mkd, K2): BOM > declarada > UTF-8 estrito > Windows-1252.
+
+    Devolve o texto e {"name", "method"}. Byte sem caractere atribuído (0x81, 0x8D, 0x8F, 0x90, 0x9D no recuo a
+    Windows-1252) ou sequência inválida na codificação escolhida mantém `malformed`, sem substituição."""
+    def strict(encoding: str, payload: bytes) -> str:
+        try:
+            return payload.decode(encoding, errors="strict")
+        except UnicodeDecodeError as exc:
+            raise ConversionError('malformed', "Texto deve estar em UTF-8; converta a codificação antes de processar") from exc
+    for bom, name in _BOMS:
+        if data.startswith(bom):
+            return strict(name, data[len(bom):]), {"name": name, "method": "bom"}
+    declared = _declared_encoding(data, suffix)
+    if declared is not None:
+        return strict(declared, data), {"name": declared, "method": "declared"}
+    try:
+        return data.decode("utf-8", errors="strict"), {"name": "utf-8", "method": "utf8_valid"}
+    except UnicodeDecodeError:
+        pass
+    return strict("cp1252", data), {"name": "windows-1252", "method": "fallback"}
+
+
+def _read_text_source(path: Path, page: Page) -> str:
+    text, encoding = decode_text_source(path.read_bytes(), path.suffix.lower())
+    # Mesma tradução de quebras de linha da leitura em modo texto da 2.x (newline=None): saída idêntica.
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # Atributo de instância fora dos campos da dataclass (como Page.geometry): alimenta só o v2 e não muda o
+    # document.json v1. O aviso do recuo segue a classe A da emenda (K7): documento que antes falhava.
+    page.source_encoding = encoding
+    if encoding["method"] == "fallback":
+        page.warnings.append("source_encoding_inferred")
+    return text
+
+
 def _parser_call(call, *args, **kwargs):
     """Only a third-party parser operation, never our extraction logic."""
     try:
@@ -452,6 +518,22 @@ def _extract_pptx(path: Path, workspace: Path, options: Options, document: Docum
                     page.blocks.append(Block("image", asset=f"assets/{target.name}", engine="python-pptx"))
 
 
+def _display_orientation(image):
+    """Orientação EXIF (emenda mkd, K3): marca 2 a 8 transposta antes do OCR e da gravação do asset.
+
+    Devolve o quadro na orientação de exibição e {"exif", "applied"}; marca ausente, 1 ou fora de 1 a 8 não muda
+    a imagem."""
+    from PIL import ImageOps
+    try:
+        value = image.getexif().get(0x0112)
+    except Exception:  # EXIF ilegível: a imagem segue como gravada, sem marca registrada
+        value = None
+    exif = value if type(value) is int and 1 <= value <= 8 else None
+    if exif is None or exif == 1:
+        return image, {"exif": exif, "applied": False}
+    return ImageOps.exif_transpose(image), {"exif": exif, "applied": True}
+
+
 def _extract_image(path: Path, workspace: Path, options: Options, document: Document) -> None:
     suffix = path.suffix.lower()
     assets = workspace / "assets"
@@ -469,9 +551,14 @@ def _extract_image(path: Path, workspace: Path, options: Options, document: Docu
                 raise ConversionError('resource_limit', "Imagem excede limite de pixels")
             _load_image(source)
             target = assets / f"image-{index+1}.png"
-            source.convert("RGB").save(target, "PNG")
+            frame, orientation = _display_orientation(source)
+            frame.convert("RGB").save(target, "PNG")
             page = Page(index+1, "image" if options.mode == "native" else "ocr")
-            page.geometry = {"width": float(source.width), "height": float(source.height), "rotation": 0}
+            page.geometry = {"width": float(frame.width), "height": float(frame.height), "rotation": 0}
+            # Atributo de instância só do v2 (como Page.geometry); o aviso segue a classe B da emenda (K7).
+            page.image_orientation = orientation
+            if orientation["applied"]:
+                page.warnings.append("exif_orientation_applied")
             document.pages.append(page)
             if options.images:
                 page.blocks.append(Block("image", asset=f"assets/{target.name}", engine="pillow"))
@@ -495,10 +582,7 @@ def _extract_csv(path: Path, workspace: Path, options: Options, document: Docume
     assets = workspace / "assets"
     page = Page(1, "native")
     document.pages.append(page)
-    try:
-        text = path.read_text(encoding="utf-8-sig", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise ConversionError('malformed', "Texto deve estar em UTF-8; converta a codificação antes de processar") from exc
+    text = _read_text_source(path, page)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter="\t" if suffix == ".tsv" else ",")
     rows, count = [], 0
     for row in reader:
@@ -518,10 +602,7 @@ def _extract_html(path: Path, workspace: Path, options: Options, document: Docum
     assets = workspace / "assets"
     page = Page(1, "native")
     document.pages.append(page)
-    try:
-        text = path.read_text(encoding="utf-8-sig", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise ConversionError('malformed', "Texto deve estar em UTF-8; converta a codificação antes de processar") from exc
+    text = _read_text_source(path, page)
     parser = HTMLText()
     parser.feed(text)
     page.blocks.append(Block("text", "".join(parser.parts), engine="html.parser"))
@@ -537,10 +618,7 @@ def _extract_text(path: Path, workspace: Path, options: Options, document: Docum
     assets = workspace / "assets"
     page = Page(1, "native")
     document.pages.append(page)
-    try:
-        text = path.read_text(encoding="utf-8-sig", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise ConversionError('malformed', "Texto deve estar em UTF-8; converta a codificação antes de processar") from exc
+    text = _read_text_source(path, page)
     if suffix in {".json", ".xml"}:
         fence = "`" * max(3, 1 + max((len(x) for x in __import__('re').findall(r'`+', text)), default=0))
         page.blocks.append(Block("text", f"{fence}{suffix[1:]}\n{text}\n{fence}"))
