@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Ricardo Peres Freoa
+"""Página impressa (E3): `declared` do catálogo, `observed` do fólio visível, `inferred` da sequência.
+
+Regra de estado (pré-registro 12.2, D-M4 e C10): `declared` e `observed` iguais dão `confirmed`; diferentes dão
+`divergent`, com o registro em `divergence`. Só `observed`, coerente com a sequência de um vizinho, dá `confirmed`;
+isolado, `inferred`. Sem fólio, nunca `confirmed`: a sequência dos vizinhos pode dar `inferred`, senão `unknown`.
+Página escaneada (rota `ocr` ou página-imagem no original) nunca é `confirmed`: o melhor estado é `inferred`.
+O fólio é procurado só em blocos de uma linha nas faixas de margem: número isolado, `p. 12`, `pág. 12`,
+`Página 12`, `— 12 —` ou romano canônico em uma só caixa.
+"""
+from __future__ import annotations
+
+import re
+
+from .fatos import Contexto
+
+_ROMANO = re.compile(r"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")
+_NUCLEO = r"(\d{1,4}|[ivxlcdm]{1,8}|[IVXLCDM]{1,8})"
+_FORMAS = (re.compile(rf"{_NUCLEO}"), re.compile(rf"(?:p|pp|pág|pag)\.\s*{_NUCLEO}", re.I),
+           re.compile(rf"página\s+{_NUCLEO}", re.I), re.compile(rf"[—–-]\s*{_NUCLEO}\s*[—–-]"))
+
+
+def _romano(token: str) -> int | None:
+    if not (token.isupper() or token.islower()) or not _ROMANO.fullmatch(token.upper()):
+        return None
+    valores = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    total, anterior = 0, 0
+    for c in reversed(token.upper()):
+        v = valores[c]
+        total = total - v if v < anterior else total + v
+        anterior = max(anterior, v)
+    return total or None
+
+
+def folio(texto: str) -> str | None:
+    """O número do fólio (como impresso, sem a decoração) ou None."""
+    t = " ".join(texto.split())
+    for forma in _FORMAS:
+        m = forma.fullmatch(t)
+        if m:
+            token = m.group(1)
+            if token.isdigit() or _romano(token) is not None:
+                return token
+    return None
+
+
+def _valor(rotulo: str) -> tuple[str, int] | None:
+    if rotulo.isdigit():
+        return ("arabic", int(rotulo))
+    r = _romano(rotulo)
+    return None if r is None else ("roman_upper" if rotulo.isupper() else "roman_lower", r)
+
+
+def _formatar(tipo: str, n: int) -> str | None:
+    if tipo == "arabic":
+        return str(n) if n >= 0 else None
+    if n <= 0 or n >= 4000:
+        return None
+    pares = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+             (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"))
+    s = ""
+    for v, r in pares:
+        while n >= v:
+            s, n = s + r, n - v
+    return s if tipo == "roman_upper" else s.lower()
+
+
+def _observado(pag) -> str | None:
+    achados = set()
+    for bf in pag.blocos:
+        b = bf.v2
+        if "\n" in b["text"].strip() or pag.faixa(b.get("bbox")) is None:
+            continue
+        f = folio(b["text"])
+        if f is not None:
+            achados.add(f)
+    return achados.pop() if len(achados) == 1 else None
+
+
+def aplicar(ctx: Contexto) -> None:
+    obs = [_observado(p) if ctx.tipo == "pdf" else None for p in ctx.paginas]
+    vals = [None if o is None else _valor(o) for o in obs]
+    n = len(ctx.paginas)
+    for i, pag in enumerate(ctx.paginas):
+        declarado, observado = pag.declarado, obs[i]
+        coerente = any(0 <= j < n and vals[j] is not None and vals[i] is not None and vals[j][0] == vals[i][0]
+                       and vals[j][1] - vals[i][1] == j - i for j in (i - 1, i + 1))
+        inferido = None
+        if observado is None:
+            for j in (i - 1, i + 1):
+                if 0 <= j < n and vals[j] is not None:
+                    inferido = _formatar(vals[j][0], vals[j][1] + (i - j))
+                    if inferido is not None:
+                        break
+        rot = {"declared": declarado, "observed": observado, "inferred": None, "state": "unknown"}
+        if declarado is not None and observado is not None:
+            if declarado == observado:
+                rot["state"] = "confirmed"
+            else:
+                rot["state"], rot["divergence"] = "divergent", f"declared={declarado}; observed={observado}"
+        elif observado is not None:
+            if coerente:
+                rot["state"] = "confirmed"
+            else:
+                rot["inferred"], rot["state"] = observado, "inferred"
+        elif inferido is not None:
+            rot["inferred"], rot["state"] = inferido, "inferred"
+        if pag.escaneada and rot["state"] == "confirmed":
+            # D-M4: em scan, página impressa sai `inferred`, nunca `confirmed`.
+            rot["inferred"], rot["state"] = observado or declarado, "inferred"
+        pag.v2["labels"] = rot

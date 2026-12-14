@@ -1,0 +1,1268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rickfreoa/traslado/docs/contratos/modelo-v2.schema.json",
+  "title": "Traslado - modelo de documento v2 (document.json, schema_version 2)",
+  "description": "Contrato congelado na E0 da 3.0.0. Autor: Ricardo Peres Freoa | Stocche Forbes Advogados. Offsets em pontos de codigo Unicode, intervalo semiaberto, sobre o document.md final, quebra de linha LF, sem normalizacao posterior. Emenda D2 de 09/11/2026 (pdf-craft) aplicada em 17/11/2026. Emenda tecnica de 23/11/2026 (E0): bbox de bloco e dimensoes de pagina admitem null em fonte sem geometria. Na mesma data: quality_signals.page_image (pagina-imagem no original e previa exportada). Tentativa 2 do congelamento (23/11/2026): invariantes de rotulos, escaneado (D-M4), notas, render_map e secoes em scripts/validar_modelo_v2.py, que integra o contrato e entra no hash. Adendo de 10/12/2026 (emenda mkd, pre-registro 14), aplicado em 11/12/2026: quality_signals.source_encoding, image_orientation, text e encoding_mismatch; block.direction; invariantes novas em scripts/validar_modelo_v2.py. Adendo de 12/12/2026 (pre-registro 14.8): quality_signals.text.word_count e nonspace_chars; piso de 100 caracteres do PUA.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_name",
+    "source_sha256",
+    "converter_version",
+    "status",
+    "fidelity",
+    "config",
+    "engines",
+    "representation",
+    "pages",
+    "sections",
+    "notes",
+    "relations",
+    "render_map",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "source_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "converter_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial"
+      ]
+    },
+    "fidelity": {
+      "const": "unverified",
+      "description": "Por documento, a fidelidade continua nao verificada; a qualidade e sinalizada por pagina."
+    },
+    "duration_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "config_sha256",
+        "options"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "config_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 do JSON canonico (sort_keys, separadores (',', ':'), UTF-8) de options sem as opcoes operacionais que nao alteram resultado bem-sucedido (job_timeout, ocr_timeout, ocr_workers, advanced_timeout, max_memory_mb, overwrite) e sem caminhos absolutos (tesseract, tessdata)."
+        },
+        "options": {
+          "type": "object"
+        }
+      }
+    },
+    "engines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "version",
+          "role",
+          "models"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "layout",
+              "ocr",
+              "table",
+              "structure"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "sha256"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "representation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "markdown_file",
+        "markdown_sha256",
+        "offset_unit",
+        "interval"
+      ],
+      "properties": {
+        "markdown_file": {
+          "const": "document.md"
+        },
+        "markdown_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "offset_unit": {
+          "const": "unicode_code_points"
+        },
+        "interval": {
+          "const": "half_open"
+        }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/page"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/section"
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
+    "render_map": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/render_interval"
+      }
+    },
+    "projections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema1": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "markdown_sha256",
+            "intervals"
+          ],
+          "properties": {
+            "markdown_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "intervals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "v2_char_start",
+                  "v2_char_end",
+                  "schema1_char_start",
+                  "schema1_char_end"
+                ],
+                "properties": {
+                  "v2_char_start": {
+                    "$ref": "#/$defs/offset"
+                  },
+                  "v2_char_end": {
+                    "$ref": "#/$defs/offset"
+                  },
+                  "schema1_char_start": {
+                    "$ref": "#/$defs/offset"
+                  },
+                  "schema1_char_end": {
+                    "$ref": "#/$defs/offset"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bbox": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "items": false,
+      "minItems": 4
+    },
+    "block_id": {
+      "type": "string",
+      "pattern": "^b-[0-9a-f]{32}$",
+      "description": "b- + 32 primeiros hex de SHA-256(source_sha256|config_sha256|pagina|ordinal|bbox canonico|SHA-256 do texto). Deterministico para mesma fonte, configuracao e resultado; sem promessa entre motores."
+    },
+    "fragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page",
+        "bbox",
+        "block_id",
+        "text_start",
+        "text_end"
+      ],
+      "description": "Regiao observada de um bloco logico com duas ou mais regioes (pagina seguinte, coluna seguinte, paragrafo interrompido por figura). text_start/text_end em pontos de codigo, semiaberto, sobre block.text. Fragmentos e block.generated particionam block.text, sem lacuna nem sobreposicao.",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bbox": {
+          "$ref": "#/$defs/bbox"
+        },
+        "block_id": {
+          "$ref": "#/$defs/block_id",
+          "description": "Bloco que contem o fragmento (o proprio bloco logico)."
+        },
+        "text_start": {
+          "$ref": "#/$defs/offset"
+        },
+        "text_end": {
+          "$ref": "#/$defs/offset"
+        }
+      }
+    },
+    "page_labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declared",
+        "observed",
+        "inferred",
+        "state"
+      ],
+      "description": "Campos distintos: declared vem de /PageLabels, observed do folio visivel, inferred da sequencia. Nenhum substitui outro. Sem fonte: null.",
+      "properties": {
+        "declared": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null quando o catalogo do PDF nao declara /PageLabels; rotulo sintetizado pela biblioteca de PDF e recusado."
+        },
+        "observed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inferred": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "inferred",
+            "divergent",
+            "unknown"
+          ],
+          "description": "confirmed exige o gate da tabela normativa para o estrato e um valor em declared ou observed; inferred exige valor em inferred; divergent exige divergence. Na 3.0.0 (D-M4), pagina escaneada (route 'ocr' ou quality_signals.page_image.in_source) nunca e confirmed."
+        },
+        "divergence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "quality_signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ocr": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "coverage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "invalid_char_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "fragmentation": {
+              "type": "number",
+              "minimum": 0
+            },
+            "repetition": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "lexicon": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "chosen": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "versions": {
+              "type": "object"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "structure_confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fallback_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "page_image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_source",
+            "preview_exported"
+          ],
+          "description": "Pagina inteira como imagem no original (scan) e se a previa reduzida foi exportada; alimenta o LEIA-AVISOS da projecao --schema 1.",
+          "properties": {
+            "in_source": {
+              "type": "boolean"
+            },
+            "preview_exported": {
+              "type": "boolean"
+            }
+          }
+        },
+        "source_encoding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "method"
+          ],
+          "description": "Codificacao de entrada de fonte de texto (K2): BOM, declarada, UTF-8 estrito ou recuo a Windows-1252. method fallback exige name windows-1252 e aviso source_encoding_inferred na pagina.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "enum": [
+                "bom",
+                "declared",
+                "utf8_valid",
+                "fallback"
+              ]
+            }
+          }
+        },
+        "image_orientation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exif",
+            "applied"
+          ],
+          "description": "Orientacao EXIF da imagem de entrada (K3), so em fonte de imagem. applied true se e somente se exif em 2 a 8.",
+          "properties": {
+            "exif": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 8
+            },
+            "applied": {
+              "type": "boolean"
+            }
+          }
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "common_word_ratio",
+            "private_use_ratio",
+            "control_ratio",
+            "shifted_alphabet",
+            "word_count",
+            "nonspace_chars"
+          ],
+          "description": "Sinais de legibilidade do texto nativo de PDF (K4), em qualquer pagina de PDF, qualquer que seja a rota (pre-registro 14.7). shifted_alphabet nao nulo, ou private_use_ratio >= 0,30 com nonspace_chars >= 100 (pre-registro 14.8), exige aviso native_text_illegible_suspect na pagina; shifted_alphabet nao nulo exige common_word_ratio < 0,02, ratio_after >= 0,10 e word_count >= 25.",
+          "properties": {
+            "common_word_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "private_use_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "control_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "shifted_alphabet": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "k",
+                    "ratio_after"
+                  ],
+                  "properties": {
+                    "k": {
+                      "type": "integer",
+                      "minimum": -64,
+                      "maximum": 64,
+                      "not": {
+                        "const": 0
+                      }
+                    },
+                    "ratio_after": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "word_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Palavras do texto nativo da pagina pela definicao do pre-registro 14.7, item 1."
+            },
+            "nonspace_chars": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Caracteres nao brancos do texto nativo da pagina; denominador do private_use_ratio."
+            }
+          }
+        },
+        "encoding_mismatch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mac_roman_for",
+            "mac_roman_against",
+            "utf8_as_1252",
+            "detached_diacritics"
+          ],
+          "description": "Contadores de inconsistencia de codificacao (K6), so deteccao, em pagina de PDF ou de fonte de texto (C36; pre-registro 14.7); o texto do bloco continua o observado.",
+          "properties": {
+            "mac_roman_for": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mac_roman_against": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "utf8_as_1252": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "detached_diacritics": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "width",
+        "height",
+        "rotation",
+        "route",
+        "labels",
+        "blocks",
+        "quality_signals",
+        "warnings"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Indice fisico (folha), a partir de 1."
+        },
+        "width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "null so em fonte sem geometria de pagina (DOCX, TXT, XLSX...); width e height nulos juntos, e entao nenhuma caixa na pagina."
+        },
+        "height": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "description": "null so em fonte sem geometria de pagina (DOCX, TXT, XLSX...); width e height nulos juntos, e entao nenhuma caixa na pagina."
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "route": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labels": {
+          "$ref": "#/$defs/page_labels"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "quality_signals": {
+          "$ref": "#/$defs/quality_signals"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "page",
+        "ordinal",
+        "bbox",
+        "coord_system",
+        "text",
+        "role",
+        "level",
+        "engine",
+        "warnings"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Ordem normalizada de leitura na pagina, contigua a partir de 0."
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/bbox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null quando o motor nao observa caixa (fonte sem geometria, previa de pagina escaneada); nunca caixa inventada. Fragmentos e ancoras nao localizadas continuam exigindo caixa."
+        },
+        "coord_system": {
+          "const": "pdf_points_top_left"
+        },
+        "text": {
+          "type": "string",
+          "description": "Texto observado, sempre sem remocao (o hifen de fim de linha permanece). Remocao so na renderizacao (render_map.removed)."
+        },
+        "role": {
+          "enum": [
+            "body",
+            "heading",
+            "list_item",
+            "footnote",
+            "caption",
+            "table",
+            "figure",
+            "furniture",
+            "unknown"
+          ],
+          "description": "footnote_ref saiu do enum (emenda D2): chamada de nota e anchor, nao bloco."
+        },
+        "role_confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Nivel de titulo; null = desconhecido ou nao aplicavel."
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rows": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "asset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^assets/[a-zA-Z0-9_.-]+$"
+        },
+        "fragments": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/fragment"
+          },
+          "description": "Todo bloco logico com duas ou mais regioes; proveniencia por fragmento. Fragmentos em ordem de texto e de pagina; o primeiro esta na pagina do bloco (o bloco transpaginal mora na pagina do primeiro fragmento); so paginas existentes."
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "generated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/generated"
+          }
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "direction": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 359,
+          "description": "Direcao do texto do bloco em graus (K5), quando difere da pagina exibida; ausente equivale a 0. Bloco com direction diferente de 0 repetido em duas ou mais paginas (espacos colapsados, cada sequencia de digitos como um marcador) tem role furniture."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "heading"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "level": {
+                "const": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "level",
+        "title_block_id",
+        "block_ids",
+        "char_start",
+        "char_end",
+        "children"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^s-[0-9a-f]{32}$"
+        },
+        "level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "title_block_id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "block_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block_id"
+          }
+        },
+        "char_start": {
+          "$ref": "#/$defs/offset"
+        },
+        "char_end": {
+          "$ref": "#/$defs/offset"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "from",
+        "to",
+        "state",
+        "method",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^r-[0-9a-f]{32}$"
+        },
+        "type": {
+          "enum": [
+            "footnote_link",
+            "caption_of",
+            "continuation",
+            "anchored_in"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/block_id"
+        },
+        "to": {
+          "$ref": "#/$defs/block_id"
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "candidate"
+          ],
+          "description": "Continuidade entre paginas so vira confirmed com evidencia adicional. Na 3.0.0 (D-M4), footnote_link cujo bloco de origem esta em pagina escaneada e sempre candidate."
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "superscript",
+              "smaller_font",
+              "numbering",
+              "page_sequence",
+              "layout_footnote_region",
+              "geometry",
+              "lexical",
+              "explicit_marker",
+              "flattened_pattern"
+            ]
+          }
+        },
+        "from_anchor": {
+          "$ref": "#/$defs/anchor_id"
+        },
+        "to_note": {
+          "$ref": "#/$defs/note_id"
+        }
+      },
+      "description": "footnote_link: from = bloco da chamada, from_anchor = chamada, to = primeira parte da nota, to_note = nota; chamadas repetidas geram varias relacoes para a mesma nota (n:1). anchored_in: from_anchor = ancora object_position, to = figura. caption_of so para legenda.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "footnote_link"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "from_anchor",
+              "to_note"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "anchored_in"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "from_anchor"
+            ]
+          }
+        }
+      ]
+    },
+    "render_interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "char_start",
+        "char_end",
+        "block_id",
+        "transform",
+        "source_start",
+        "source_end"
+      ],
+      "description": "Lista ordenada por char_start, sem sobreposicao; o que nao coberto e separador gerado. source_start/source_end apontam o trecho de block.text; a particao de block.text prova a cobertura e removed prova a conservacao da proveniencia.",
+      "properties": {
+        "char_start": {
+          "$ref": "#/$defs/offset"
+        },
+        "char_end": {
+          "$ref": "#/$defs/offset"
+        },
+        "block_id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "transform": {
+          "enum": [
+            "literal",
+            "line_join",
+            "soft_hyphen_join",
+            "geometry_continuation",
+            "table_render",
+            "image_ref",
+            "heading_mark",
+            "footnote_mark"
+          ]
+        },
+        "source_start": {
+          "$ref": "#/$defs/offset",
+          "description": "Inicio do trecho de block.text renderizado."
+        },
+        "source_end": {
+          "$ref": "#/$defs/offset"
+        },
+        "removed": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "text_start",
+              "text_end"
+            ],
+            "properties": {
+              "text_start": {
+                "$ref": "#/$defs/offset"
+              },
+              "text_end": {
+                "$ref": "#/$defs/offset"
+              }
+            }
+          },
+          "description": "So em soft_hyphen_join: caracteres de block.text (dentro de source_start..source_end) omitidos no Markdown."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "transform": {
+                "const": "soft_hyphen_join"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "removed"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "anchor_id": {
+      "type": "string",
+      "pattern": "^a-[0-9a-f]{32}$"
+    },
+    "note_id": {
+      "type": "string",
+      "pattern": "^n-[0-9a-f]{32}$"
+    },
+    "generated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text_start",
+        "text_end",
+        "transform"
+      ],
+      "description": "Caracteres inseridos pela juncao (nao observados).",
+      "properties": {
+        "text_start": {
+          "$ref": "#/$defs/offset"
+        },
+        "text_end": {
+          "$ref": "#/$defs/offset"
+        },
+        "transform": {
+          "enum": [
+            "line_join",
+            "soft_hyphen_join",
+            "geometry_continuation"
+          ]
+        }
+      }
+    },
+    "mark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "printed",
+        "form",
+        "presentation",
+        "number"
+      ],
+      "description": "Forma e apresentacao sao dimensoes separadas; classe e numero podem ser desconhecidos.",
+      "properties": {
+        "printed": {
+          "type": "string",
+          "minLength": 1
+        },
+        "form": {
+          "enum": [
+            "digits",
+            "roman",
+            "letter",
+            "asterisk",
+            "dagger",
+            "symbol",
+            "unknown"
+          ]
+        },
+        "presentation": {
+          "enum": [
+            "superscript",
+            "inline",
+            "parenthesized",
+            "flattened",
+            "unknown"
+          ]
+        },
+        "number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "located",
+        "text_start",
+        "text_end",
+        "evidence",
+        "confidence"
+      ],
+      "description": "Sinal dentro do texto. footnote_call: chamada de nota. object_position: posicao de objeto (figura) no fluxo, largura zero. Sem posicao segura: located false, offsets nulos, page e bbox obrigatorios; nunca offset inventado.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/anchor_id"
+        },
+        "kind": {
+          "enum": [
+            "footnote_call",
+            "object_position"
+          ]
+        },
+        "located": {
+          "type": "boolean"
+        },
+        "text_start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "text_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bbox": {
+          "$ref": "#/$defs/bbox"
+        },
+        "mark": {
+          "$ref": "#/$defs/mark"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "superscript",
+              "smaller_font",
+              "flattened_pattern",
+              "numbering",
+              "explicit_marker"
+            ]
+          }
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "located": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "text_start": {
+                "type": "integer"
+              },
+              "text_end": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "required": [
+              "page",
+              "bbox"
+            ],
+            "properties": {
+              "text_start": {
+                "const": null
+              },
+              "text_end": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "footnote_call"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "mark"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "mark"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "mark",
+        "parts",
+        "state"
+      ],
+      "description": "Identidade de nota. Parte alem da primeira so com continuacao confirmed; continuacao candidate fica so em relations.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/note_id"
+        },
+        "mark": {
+          "$ref": "#/$defs/mark"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/block_id"
+          }
+        },
+        "state": {
+          "enum": [
+            "confirmed",
+            "candidate"
+          ]
+        }
+      }
+    }
+  }
+}
