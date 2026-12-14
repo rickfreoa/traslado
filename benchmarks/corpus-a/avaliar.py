@@ -10,12 +10,20 @@ Uso:
 --fixtures: diretorio gerado por gerar.py (manifesto.json, fixtures e <nome>.gabarito.json).
 --saidas:   para cada fixture <nome>, DIR/<nome>/document.json (v2), DIR/<nome>/document.md e, se a conversao
             falhou, DIR/<nome>/erro.json ({"codigo": ...}).
---executar: roda `CMD ENTRADA DIR/<nome>` para cada fixture antes de avaliar. Se o comando sair com codigo
-            diferente de zero e nao deixar erro.json, o avaliador grava {"codigo": "exit_<rc>"}.
+--executar: roda `CMD ENTRADA DIR/<nome>` para cada fixture antes de avaliar (shlex.split; posix=False em
+            Windows, para nao destruir barras invertidas). --executar-json: o mesmo, com o comando como lista JSON.
+            Protocolo de erro: o stdout da CLI fica em DIR/<nome>/cli-stdout.txt; se ele trouxer um resultado JSON
+            com status failed, cancelled ou timeout e error_code (docs/CONTRATOS-2.0.md, secao 3; uma linha JSON
+            por arquivo ou um objeto unico, com ou sem lista "files"/"results"), ou se o stderr trouxer
+            {"status": "failed", "error_code": ...}, grava-se erro.json {"codigo": <error_code>,
+            "origem": "stdout"|"stderr"}. Sem error_code e com saida diferente de zero: {"codigo": "exit_<rc>"}.
+            erro.json ja deixado pelo conversor prevalece.
 --casos:    lista e intervalos (C11-C37,C2). Padrao: todos menos C1 e C9, que no caminho padrao sao relatorio
             (pre-registro 13.1 e 12.1.5).
 
-Saida 0 so se todos os itens gate das fixtures dos casos selecionados forem aprovados. Cada item e avaliado pela
+Saida 0 so se todos os itens gate das fixtures dos casos selecionados forem aprovados; 1 se algum reprovar; 2 se
+--casos nao selecionar nenhuma fixture. Toda fixture cuja conversao nao deve falhar (sem item `resultado`) ganha o
+item gate implicito <nome>:contrato_v2: document.json valido por scripts/validar_modelo_v2.py. Cada item e avaliado pela
 `regra` do gabarito: cadeias comparadas em NFC, com brancos colapsados e aparados. Ancoras, notas e relacoes sao
 localizadas pelo contrato v2 (anchor.text_start/text_end sobre block.text, relations footnote_link, notes[].parts);
 o document.md so e lido pelos itens cuja regra fala dele. Campo do contrato ausente: "campo_ausente:<nome>".
@@ -39,6 +47,13 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parents[1]
 CASOS_PADRAO_FORA = {"C1", "C9"}
 LETRA_OU_DIGITO = r"0-9A-Za-zÀ-ÖØ-öø-ÿ"
+# C26: o contrato v2 nao fixa o codigo do aviso de repeticao degenerada; aceitam-se so estes codigos explicitos ou
+# quality_signals.ocr.repetition nao nulo e maior que zero (ou verdadeiro). Substring em outro codigo e diagnostico.
+AVISOS_REPETICAO = {"ocr_repetition", "ocr_repetition_suspect", "ocr_degenerate_repetition", "degenerate_repetition",
+                    "repetition_degenerate"}
+# C34: tolerancia da diferenca media absoluta (0-255, em cinza) entre o asset e a entrada transposta por EXIF;
+# cobre a recompressao JPEG. "inalterada" exige pixels iguais.
+TOLERANCIA_PIXELS = 4.0
 AVISOS_CODIFICACAO = {"source_encoding_inferred", "encoding_mismatch_suspect", "detached_diacritics_suspect"}
 
 
@@ -258,6 +273,41 @@ def t_ligacao(it, ctx):
     raise Falha(obs[0] if obs else "ligacao_ausente")
 
 
+def _numero(trecho):
+    m = re.search(r"\d+", trecho)
+    return int(m.group()) if m else None
+
+
+def _nao_localizadas_excedentes(ctx, pagina, numero, notas_ids):
+    """Ancoras nao localizadas na pagina, com mark.number = numero e footnote_link para as notas, alem das chamadas
+    legitimas do gabarito (itens ligacao da mesma pagina e numero): podem ser o negativo."""
+    if numero is None:
+        return False
+    legitimas = sum(1 for i in (ctx.gab or {}).get("itens", []) if i.get("tipo") == "ligacao"
+                    and i["chamada"]["pagina"] == pagina and i["chamada"].get("mark", {}).get("number") == numero)
+    ligadas = set()
+    soltas = {a["id"] for b in ctx.blocks_pagina(pagina) for a in b.get("anchors") or []
+              if a.get("kind") == "footnote_call" and not a.get("located") and a.get("page") == pagina
+              and (a.get("mark") or {}).get("number") == numero}
+    for b in ctx.blocks_pagina(pagina):
+        for a in b.get("anchors") or []:
+            if a.get("kind") == "footnote_call" and (a.get("mark") or {}).get("number") == numero:
+                if any(r.get("from_anchor") == a["id"] and r.get("to_note") in notas_ids
+                       for r in ctx.relations("footnote_link")):
+                    ligadas.add(a["id"])
+    return bool(ligadas & soltas) and len(ligadas) > legitimas
+
+
+def _notas_da_pagina(ctx, pagina, numero):
+    ids = set()
+    for n in ctx.notes():
+        b = ctx.block(n["parts"][0]) if n.get("parts") else None
+        if b is not None and ctx.toca(b, pagina) and ((n.get("mark") or {}).get("number") == numero or
+                                                      (n.get("mark") or {}).get("printed") == str(numero)):
+            ids.add(n["id"])
+    return ids
+
+
 def t_ligacao_proibida(it, ctx):
     ch = it["chamada"]
     if "trecho" in ch:
@@ -268,6 +318,9 @@ def t_ligacao_proibida(it, ctx):
     else:
         ancoras = [a["id"] for _, a in ctx.achar_chamadas(ch)]
     notas = ctx.achar_nota(it["nota"])
+    if "trecho" in ch and notas and _nao_localizadas_excedentes(ctx, ch["pagina"], _numero(ch["trecho"]),
+                                                                {n["id"] for n in notas}):
+        raise Falha("ancora_nao_localizada_ligada")
     if not ancoras or not notas:
         return True, "ok (sem ancora ou sem nota)"
     ids = {n["id"] for n in notas}
@@ -288,6 +341,9 @@ def t_ancora_proibida(it, ctx):
     if ids:
         ligada = any(r.get("from_anchor") in ids for r in ctx.relations("footnote_link"))
         raise Falha("ligacao_no_negativo" if ligada else "ancora_no_negativo")
+    num = _numero(it["trecho"])
+    if _nao_localizadas_excedentes(ctx, it["pagina"], num, _notas_da_pagina(ctx, it["pagina"], num)):
+        raise Falha("ancora_nao_localizada_ligada")
     return True, "ok"
 
 
@@ -611,14 +667,26 @@ def t_texto_md_contagem(it, ctx):
 def t_repeticao_ocr(it, ctx):
     pg = ctx.page(it["pagina"])
     avisos = list(pg.get("warnings") or []) + [w for b in pg.get("blocks") or [] for w in b.get("warnings") or []]
-    if not any(re.search(r"repet|repeat|degenera", w, re.I) for w in avisos):
-        raise Falha("sem_aviso_de_repeticao")
+    rep_qs = ((pg.get("quality_signals") or {}).get("ocr") or {}).get("repetition")
+    if not (set(avisos) & AVISOS_REPETICAO or rep_qs is True or (
+            isinstance(rep_qs, (int, float)) and not isinstance(rep_qs, bool) and rep_qs > 0)):
+        diag = [w for w in avisos if re.search(r"repet|repeat|degenera", w, re.I)]
+        raise Falha("sem_aviso_de_repeticao" + (f" (diagnostico: codigo nao reconhecido {diag[0]})" if diag else ""))
     no_mapa = {r.get("block_id") for r in req(ctx.doc, "render_map")}
     alvo = N(it["texto_repetido"])
-    proprios = [b for b in pg.get("blocks") or [] if N(b.get("text", "")).count(alvo) >= 2]
+    blocos = sorted(pg.get("blocks") or [], key=lambda b: b.get("ordinal", 0))
+    grupos, atual = [], []
+    for b in blocos:  # um bloco com a linha >= 2 vezes, ou blocos consecutivos com a linha
+        if alvo in N(b.get("text", "")):
+            atual.append(b)
+        else:
+            grupos.append(atual)
+            atual = []
+    grupos.append(atual)
+    proprios = [g for g in grupos if g and sum(N(b.get("text", "")).count(alvo) for b in g) >= 2]
     if not proprios:
         raise Falha("sem_bloco_da_repeticao")
-    if any(b["id"] in no_mapa for b in proprios):
+    if not any(all(b["id"] not in no_mapa for b in g) for g in proprios):
         raise Falha("repeticao_no_render_map")
     n = N(ctx.md_req()).count(alvo)
     if n > it["max_ocorrencias_md"]:
@@ -640,7 +708,12 @@ def t_texto_decodificado(it, ctx):
     tabelas = [b for b in ctx.blocks() if b.get("role") == "table"]
     if tabelas:
         esperado = [N(c) for c in re.split(r"[;\n]", it["texto"]) if N(c)]
-        obtido = [N(c) for b in tabelas for l in b.get("rows") or [] for c in l if N(c)]
+        obtido = []
+        for b in tabelas:
+            if b.get("rows"):
+                obtido += [N(c) for l in b["rows"] for c in l if N(c)]
+            else:  # rows null: compara pelo block.text, celulas separadas por ; | tabulacao ou quebra de linha
+                obtido += [N(c) for c in re.split(r"[;|\t\n]", b.get("text", "")) if N(c)]
         if obtido == esperado:
             return True, "ok (celulas da tabela)"
     raise Falha("texto_diverge")
@@ -755,20 +828,27 @@ def t_texto_bloco(it, ctx):
 
 
 def t_imagem(it, ctx):
-    from PIL import Image
+    from PIL import Image, ImageChops, ImageOps, ImageStat
     assets = [b["asset"] for b in ctx.blocks() if b.get("asset")]
     if not assets:
         raise Ausente("block.asset")
     caminho = ctx.saida / assets[0]
     if not caminho.exists():
         raise Falha("arquivo_do_asset_ausente")
-    with Image.open(caminho) as im:
+    with Image.open(caminho) as im, Image.open(ctx.fixture) as orig:
         if im.size != (it["largura_exibida"], it["altura_exibida"]):
             raise Falha(f"dimensoes:{im.size[0]}x{im.size[1]}")
+        exibida = ImageOps.exif_transpose(orig).convert("L")
+        a = im.convert("L")
+        if a.size != exibida.size:
+            raise Falha("dimensoes_da_entrada")
         if it["inalterada"]:
-            with Image.open(ctx.fixture) as orig:
-                if im.convert("L").tobytes() != orig.convert("L").tobytes():
-                    raise Falha("pixels_alterados")
+            if a.tobytes() != orig.convert("L").tobytes():
+                raise Falha("pixels_alterados")
+            return True, "ok"
+        media = ImageStat.Stat(ImageChops.difference(a, exibida)).mean[0]
+        if media > TOLERANCIA_PIXELS:
+            raise Falha(f"pixels_divergem:{media:.1f}")
     return True, "ok"
 
 
@@ -788,8 +868,8 @@ def t_carimbo(it, ctx):
     palavras = N(it["texto"]).split(" ")
     trechos = {" ".join(palavras[i:i + 3]) for i in range(len(palavras) - 2)}
     for b in bs:
-        if b.get("role") == "body" and any(t in N(b.get("text", "")) for t in trechos):
-            raise Falha("carimbo_no_corpo")
+        if b.get("role") != "furniture" and any(t in N(b.get("text", "")) for t in trechos):
+            raise Falha("carimbo_fora_do_mobiliario")
     return True, "ok"
 
 
@@ -803,7 +883,25 @@ def t_texto_renderizado(it, ctx):
     return None, f"diagnostico:similaridade={r:.3f}"
 
 
+def t_contrato_v2(it, ctx):
+    erros = validar_v2(ctx.doc)
+    if erros is None:
+        raise Falha("validador_indisponivel")
+    if erros:
+        raise Falha(f"v2_invalido:{erros[0]}")
+    return True, "ok"
+
+
+def item_contrato_v2(gab):
+    """Item gate implicito: so quando a conversao nao deve falhar (a fixture nao tem item resultado)."""
+    if any(i.get("tipo") == "resultado" for i in gab.get("itens", [])):
+        return None
+    return {"id": f"{gab['fixture']}:contrato_v2", "tipo": "contrato_v2", "gate": True,
+            "regra": "document.json valido por scripts/validar_modelo_v2.py (estrutura e invariantes)"}
+
+
 TIPOS = {
+    "contrato_v2": t_contrato_v2,
     "ligacao": t_ligacao, "ligacao_proibida": t_ligacao_proibida, "ancora_proibida": t_ancora_proibida,
     "papel": t_papel, "nao_fundido": t_nao_fundido, "rotulo_pagina": t_rotulo_pagina,
     "sem_deslocamento": t_sem_deslocamento, "titulos_md": t_titulos_md, "texto_presente": t_texto_presente,
@@ -882,15 +980,64 @@ def parse_casos(spec: str | None) -> set[str]:
     return sel
 
 
-def executar(cmd: str, entrada: Path, saida: Path, timeout: int):
+def montar_comando(cmd, cmd_json, entrada, saida, windows=None):
+    windows = (sys.platform == "win32") if windows is None else windows
+    if cmd_json:
+        base = json.loads(cmd_json)
+        if not isinstance(base, list) or not all(isinstance(x, str) for x in base):
+            raise SystemExit("--executar-json exige lista JSON de cadeias")
+    else:
+        base = shlex.split(cmd, posix=not windows)
+        if windows:
+            base = [x[1:-1] if len(x) >= 2 and x[0] == x[-1] == '"' else x for x in base]
+    return base + [str(entrada), str(saida)]
+
+
+def _codigo_de_erro(texto):
+    objs = []
+    texto = (texto or "").strip()
+    try:
+        objs.append(json.loads(texto))
+    except ValueError:
+        for linha in texto.splitlines():
+            try:
+                objs.append(json.loads(linha))
+            except ValueError:
+                pass
+    pilha = list(objs)
+    while pilha:
+        o = pilha.pop(0)
+        if isinstance(o, list):
+            pilha += o
+        elif isinstance(o, dict):
+            if o.get("status") in ("failed", "cancelled", "timeout") and o.get("error_code"):
+                return o["error_code"]
+            pilha += [v for k, v in o.items() if k in ("files", "results", "items") and isinstance(v, list)]
+    return None
+
+
+def registrar_execucao(saida: Path, rc, stdout: str, stderr: str):
+    saida.mkdir(parents=True, exist_ok=True)
+    (saida / "cli-stdout.txt").write_text(stdout or "", encoding="utf-8")
+    if (saida / "erro.json").exists():
+        return
+    for origem, texto in (("stdout", stdout), ("stderr", stderr)):
+        cod = _codigo_de_erro(texto)
+        if cod:
+            (saida / "erro.json").write_text(json.dumps({"codigo": cod, "origem": origem}), encoding="utf-8")
+            return
+    if rc != 0:
+        (saida / "erro.json").write_text(json.dumps({"codigo": f"exit_{rc}"}), encoding="utf-8")
+
+
+def executar(cmd, entrada: Path, saida: Path, timeout: int, cmd_json=None):
     saida.mkdir(parents=True, exist_ok=True)
     try:
-        r = subprocess.run(shlex.split(cmd) + [str(entrada), str(saida)], capture_output=True, timeout=timeout)
-        rc = r.returncode
+        r = subprocess.run(montar_comando(cmd, cmd_json, entrada, saida), capture_output=True, timeout=timeout)
+        rc, out, err = r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
-        rc = "timeout"
-    if rc != 0 and not (saida / "erro.json").exists():
-        (saida / "erro.json").write_text(json.dumps({"codigo": f"exit_{rc}"}), encoding="utf-8")
+        rc, out, err = "timeout", "", ""
+    registrar_execucao(saida, rc, out, err)
 
 
 def _diretorio_saida(saidas: Path, nome: str) -> Path:
@@ -901,19 +1048,21 @@ def _diretorio_saida(saidas: Path, nome: str) -> Path:
     return achados[0].parent if len(achados) == 1 else d
 
 
-def avaliar(fixtures: Path, saidas: Path, casos: set[str], cmd: str | None = None, timeout: int = 900) -> dict:
+def avaliar(fixtures: Path, saidas: Path, casos: set[str], cmd: str | None = None, timeout: int = 900,
+            cmd_json: str | None = None) -> dict:
     manifesto = json.loads((fixtures / "manifesto.json").read_text(encoding="utf-8"))
     rel = {"formato": "traslado-corpus-a/avaliacao-1", "casos_selecionados": sorted(casos, key=lambda c: int(c[1:])),
            "fixtures": [], "por_caso": {}, "total": {"aprovados": 0, "total": 0}}
     for f in manifesto["fixtures"]:
         if not set(f["casos"]) & casos:
             continue
-        if cmd:
-            executar(cmd, fixtures / f["arquivo"], saidas / f["nome"], timeout)
+        if cmd or cmd_json:
+            executar(cmd, fixtures / f["arquivo"], saidas / f["nome"], timeout, cmd_json)
         gab = json.loads((fixtures / f["gabarito"]).read_text(encoding="utf-8"))
         ctx = Contexto(gab, _diretorio_saida(saidas, f["nome"]), fixtures / f["arquivo"])
         itens = []
-        for it in gab["itens"]:
+        implicito = item_contrato_v2(gab)
+        for it in gab["itens"] + ([implicito] if implicito else []):
             ok, motivo = avaliar_item(it, ctx)
             caso = gab["casos"][0]
             itens.append({"id": it["id"], "caso": caso, "gate": it["gate"], "aprovado": ok, "motivo": motivo})
@@ -926,7 +1075,7 @@ def avaliar(fixtures: Path, saidas: Path, casos: set[str], cmd: str | None = Non
                     rel["total"]["aprovados"] += 1
         rel["fixtures"].append({"nome": f["nome"], "casos": f["casos"], "itens": itens})
     rel["por_caso"] = dict(sorted(rel["por_caso"].items(), key=lambda kv: int(kv[0][1:])))
-    rel["aprovado"] = rel["total"]["aprovados"] == rel["total"]["total"]
+    rel["aprovado"] = bool(rel["fixtures"]) and rel["total"]["aprovados"] == rel["total"]["total"]
     return rel
 
 
@@ -947,12 +1096,13 @@ def main(argv=None) -> int:
     ap.add_argument("--fixtures", required=True, type=Path)
     ap.add_argument("--saidas", required=True, type=Path)
     ap.add_argument("--executar", help="comando do conversor; recebe ENTRADA e SAIDA_DIR")
+    ap.add_argument("--executar-json", help='comando como lista JSON, ex.: ["C:\\\\py.exe", "-m", "traslado"]')
     ap.add_argument("--casos", help="ex.: C11-C37 ou C2,C11-C26 (padrao: todos menos C1 e C9)")
     ap.add_argument("--timeout", type=int, default=900, help="segundos por fixture com --executar")
     ap.add_argument("--json", type=Path, help="grava o relatorio JSON neste arquivo (padrao: saida padrao)")
     ap.add_argument("--relatorio-md", type=Path)
     a = ap.parse_args(argv)
-    rel = avaliar(a.fixtures, a.saidas, parse_casos(a.casos), a.executar, a.timeout)
+    rel = avaliar(a.fixtures, a.saidas, parse_casos(a.casos), a.executar, a.timeout, a.executar_json)
     texto = json.dumps(rel, ensure_ascii=False, indent=2) + "\n"
     if a.json:
         a.json.write_text(texto, encoding="utf-8")
@@ -960,6 +1110,8 @@ def main(argv=None) -> int:
         sys.stdout.write(texto)
     if a.relatorio_md:
         a.relatorio_md.write_text(relatorio_md(rel), encoding="utf-8")
+    if not rel["fixtures"]:
+        return 2
     return 0 if rel["aprovado"] else 1
 
 
