@@ -6,7 +6,8 @@ Ordem: fatos → mobiliário e texto girado → página impressa → notas (com 
 estrutura → tabelas → sinais de qualidade. O `document.md`, a `representation` e a projeção não mudam (a projeção
 já foi emitida do v2 de base); `block.text` só muda por divisão em fronteira de linha, sempre como substring exata,
 e o `render_map` cobre os mesmos intervalos do Markdown. O v2 enriquecido é validado pelo validador do contrato
-(cópia empacotada, idêntica em bytes a scripts/validar_modelo_v2.py); violação é erro `internal`.
+(cópia empacotada, idêntica em bytes a scripts/validar_modelo_v2.py), só pelas invariantes, sem `jsonschema`;
+violação é erro `internal`.
 """
 from __future__ import annotations
 
@@ -32,12 +33,19 @@ def validador():
     return _mod
 
 
-def validar(v2: dict[str, Any]) -> list[tuple[str, str]]:
-    """Erros do contrato: estrutura (se `jsonschema` estiver instalado) e invariantes, como o validador os relata."""
+def validar(v2: dict[str, Any], estrutura: bool = False) -> list[tuple[str, str]]:
+    """Erros do contrato pelas invariantes do validador; com `estrutura`, antes a estrutura (exige `jsonschema`).
+
+    O worker chama sem estrutura, mesmo com `jsonschema` instalado (decisão da coordenação de 14/12/2026): custo e
+    comportamento independentes do ambiente. A validação estrutural completa fica nos testes, no CI e em
+    `scripts/emitir_v2.py --validar-estrutura`."""
     v = validador()
-    est = v.estrutura(v2) or []
-    if est:
-        return est
+    if estrutura:
+        est = v.estrutura(v2)
+        if est is None:
+            return [("estrutura_nao_verificada", "jsonschema ausente")]
+        if est:
+            return est
     try:
         return v.invariantes(v2)
     except (KeyError, TypeError) as exc:
