@@ -264,6 +264,8 @@ class DivisaoDeBloco(unittest.TestCase):
             b = next(x for x in v2["pages"][0]["blocks"] if x["id"] == r["block_id"])
             self.assertEqual(md[r["char_start"]:r["char_end"]], b["text"][r["source_start"]:r["source_end"]])
         self.assertEqual(enrich.validar(v2), [])
+        if importlib.util.find_spec("jsonschema") is not None:
+            self.assertEqual(enrich.validar(v2, estrutura=True), [])
 
     def test_divisao_insegura_nao_muda_nada(self):
         doc, v2 = self._doc()
@@ -361,6 +363,33 @@ class MotoresEWorker(unittest.TestCase):
             self.assertFalse((Path(raw) / "pacote" / "document.md").exists())
             self.assertEqual(json.loads((Path(raw) / "worker-error.json").read_text(encoding="utf-8"))["code"], "internal")
 
+    def test_worker_nao_chama_jsonschema_mesmo_instalado(self):
+        validador = enrich.validador()
+        with tempfile.TemporaryDirectory() as raw:
+            pedido = self._pedido(Path(raw), "Texto.\n")
+            with patch.object(validador, "estrutura", side_effect=AssertionError("estrutura no worker")) as est, \
+                    patch.object(sys, "argv", ["worker", str(pedido)]):
+                self.assertEqual(worker.main(), 0)
+            est.assert_not_called()
+
+    @unittest.skipUnless(EMISSOR.is_file() and VALIDADOR.is_file(), "scripts/ ausente")
+    def test_emitir_validar_estrutura_chama_o_validador_completo(self):
+        emissor = _carregar(EMISSOR, "emitir_v2_teste")
+        with tempfile.TemporaryDirectory() as raw:
+            fonte = Path(raw) / "fonte.txt"
+            fonte.write_text("Ação.\n", encoding="utf-8")
+            with patch.object(emissor, "validar_estrutura", return_value=[("schema", "x")]) as val:
+                self.assertEqual(emissor.emitir(fonte, Path(raw) / "a", estrutura=True), 1)
+            val.assert_called_once()
+            self.assertEqual(json.loads((Path(raw) / "a" / "erro.json").read_text()), {"codigo": "internal"})
+            self.assertFalse((Path(raw) / "a" / "document.json").exists())
+            with patch.object(emissor, "validar_estrutura", side_effect=AssertionError("sem a flag")) as val:
+                self.assertEqual(emissor.emitir(fonte, Path(raw) / "b"), 0)
+            val.assert_not_called()
+            if importlib.util.find_spec("jsonschema") is not None:
+                self.assertEqual(emissor.emitir(fonte, Path(raw) / "c", estrutura=True), 0)
+                self.assertTrue((Path(raw) / "c" / "document.json").is_file())
+
     def test_texto_utf8_sai_com_sinal_e_sem_aviso(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
@@ -428,7 +457,8 @@ class CamadaAE3(unittest.TestCase):
         if saidas.is_dir():
             return saidas
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
-            list(pool.map(lambda f: _rodar([sys.executable, str(EMISSOR), str(f), str(saidas / f.stem)]), self.fixtures))
+            list(pool.map(lambda f: _rodar([sys.executable, str(EMISSOR), str(f), str(saidas / f.stem),
+                                            "--validar-estrutura"]), self.fixtures))
         return saidas
 
     @unittest.skipUnless(VALIDADOR.exists(), "scripts/ ausente")

@@ -2,11 +2,13 @@
 # Copyright (C) 2026 Ricardo Peres Freoa
 """Ponto de emissão do v2 enriquecido, para teste e medição (E3 da 3.0.0); fora da interface pública.
 
-Uso: emitir_v2.py ENTRADA SAIDA_DIR [--modo auto|native|ocr]
+Uso: emitir_v2.py ENTRADA SAIDA_DIR [--modo auto|native|ocr] [--validar-estrutura]
 
 Roda o worker do Traslado sobre ENTRADA, com as opções padrão do conversor, e grava em SAIDA_DIR:
 `document.json` (v2 enriquecido, já validado pelo worker contra o contrato), `document.md` (Markdown do caminho
 padrão), `assets/` quando houver e, em falha, só `erro.json` {"codigo": ...}. Sai 0 em sucesso e 1 em falha de conversão.
+O worker valida só as invariantes do contrato; `--validar-estrutura` acrescenta a validação estrutural completa
+(scripts/validar_modelo_v2.py com `jsonschema`): violação, ou `jsonschema` ausente, dá erro.json {"codigo": "internal"}.
 """
 from __future__ import annotations
 
@@ -40,7 +42,25 @@ def _opcoes(modo: str | None) -> dict:
     return {k: v for k, v in asdict(opcoes).items() if k != "legacy" or v}
 
 
-def emitir(entrada: Path, saida: Path, modo: str | None = None) -> int:
+def validar_estrutura(caminho: Path) -> list[tuple[str, str]]:
+    """Estrutura e invariantes pelo validador do contrato; `jsonschema` ausente é erro, não aviso."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("validar_modelo_v2", RAIZ / "scripts" / "validar_modelo_v2.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    doc = json.loads(caminho.read_text(encoding="utf-8"))
+    est = mod.estrutura(doc)
+    if est is None:
+        return [("estrutura_nao_verificada", "jsonschema ausente")]
+    return est or mod.invariantes(doc)
+
+
+def _falha(saida: Path, codigo: str) -> int:
+    (saida / "erro.json").write_text(json.dumps({"codigo": codigo}) + "\n", encoding="utf-8")
+    return 1
+
+
+def emitir(entrada: Path, saida: Path, modo: str | None = None, estrutura: bool = False) -> int:
     saida.mkdir(parents=True, exist_ok=True)
     for nome in ("document.json", "document.md", "erro.json"):
         (saida / nome).unlink(missing_ok=True)
@@ -60,6 +80,8 @@ def emitir(entrada: Path, saida: Path, modo: str | None = None) -> int:
         proc = subprocess.run([sys.executable, "-P", "-m", "traslado.worker", str(pedido)], cwd=raiz,
                               env=_ambiente(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if proc.returncode == 0 and v2_out.is_file() and (pacote / "document.md").is_file():
+            if estrutura and validar_estrutura(v2_out):
+                return _falha(saida, "internal")
             shutil.copyfile(v2_out, saida / "document.json")
             shutil.copyfile(pacote / "document.md", saida / "document.md")
             if (pacote / "assets").is_dir():
@@ -73,8 +95,7 @@ def emitir(entrada: Path, saida: Path, modo: str | None = None) -> int:
                 codigo = json.loads(erro.read_text(encoding="utf-8")).get("code") or "internal"
             except (OSError, ValueError):
                 pass
-        (saida / "erro.json").write_text(json.dumps({"codigo": codigo}) + "\n", encoding="utf-8")
-        return 1
+        return _falha(saida, codigo)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,8 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("entrada", type=Path)
     ap.add_argument("saida", type=Path)
     ap.add_argument("--modo", choices=("auto", "native", "ocr"))
+    ap.add_argument("--validar-estrutura", action="store_true")
     args = ap.parse_args(argv)
-    return emitir(args.entrada, args.saida, args.modo)
+    return emitir(args.entrada, args.saida, args.modo, args.validar_estrutura)
 
 
 if __name__ == "__main__":
