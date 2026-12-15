@@ -94,6 +94,7 @@ class PaginaF:
     largura: float | None
     altura: float | None
     declarado: str | None = None
+    folios: list = field(default_factory=list)  # blocos do fólio aceito pela página impressa
 
     def faixa(self, caixa: list[float] | None) -> str | None:
         """'top' ou 'bottom' se a caixa cabe inteira na faixa de margem; None fora dela ou sem geometria."""

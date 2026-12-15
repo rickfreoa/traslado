@@ -7,7 +7,8 @@ Regra de estado (pré-registro 12.2, D-M4 e C10): `declared` e `observed` iguais
 isolado, `inferred`. Sem fólio, nunca `confirmed`: a sequência dos vizinhos pode dar `inferred`, senão `unknown`.
 Página escaneada (rota `ocr` ou página-imagem no original) nunca é `confirmed`: o melhor estado é `inferred`.
 O fólio é procurado só em blocos de uma linha nas faixas de margem: número isolado, `p. 12`, `pág. 12`,
-`Página 12`, `— 12 —` ou romano canônico em uma só caixa.
+`Página 12`, `— 12 —` ou romano canônico em uma só caixa; romano isolado só conta se coerente com a sequência
+(vizinho observado ou declarado) ou se vier decorado.
 """
 from __future__ import annotations
 
@@ -35,13 +36,19 @@ def _romano(token: str) -> int | None:
 
 def folio(texto: str) -> str | None:
     """O número do fólio (como impresso, sem a decoração) ou None."""
+    achado = _folio(texto)
+    return None if achado is None else achado[0]
+
+
+def _folio(texto: str) -> tuple[str, bool] | None:
+    """(número, decorado) do fólio: decorado é `p. xii`, `Página xii`, `— xii —`; o número isolado não é."""
     t = " ".join(texto.split())
-    for forma in _FORMAS:
+    for k, forma in enumerate(_FORMAS):
         m = forma.fullmatch(t)
         if m:
             token = m.group(1)
             if token.isdigit() or _romano(token) is not None:
-                return token
+                return token, k > 0
     return None
 
 
@@ -66,22 +73,44 @@ def _formatar(tipo: str, n: int) -> str | None:
     return s if tipo == "roman_upper" else s.lower()
 
 
-def _observado(pag) -> str | None:
-    achados = set()
+def _candidatos(pag) -> tuple[tuple[str, bool] | None, list[dict]]:
+    """Fólio da página (um só valor nas faixas de margem) e os blocos que o trazem."""
+    achados: dict[str, bool] = {}
+    blocos = []
     for bf in pag.blocos:
         b = bf.v2
         if "\n" in b["text"].strip() or pag.faixa(b.get("bbox")) is None:
             continue
-        f = folio(b["text"])
+        f = _folio(b["text"])
         if f is not None:
-            achados.add(f)
-    return achados.pop() if len(achados) == 1 else None
+            achados[f[0]] = achados.get(f[0], False) or f[1]
+            blocos.append(b)
+    if len(achados) != 1:
+        return None, []
+    token, decorado = next(iter(achados.items()))
+    return (token, decorado), blocos
 
 
 def aplicar(ctx: Contexto) -> None:
-    obs = [_observado(p) if ctx.tipo == "pdf" else None for p in ctx.paginas]
-    vals = [None if o is None else _valor(o) for o in obs]
     n = len(ctx.paginas)
+    cands = [_candidatos(p) if ctx.tipo == "pdf" else (None, []) for p in ctx.paginas]
+    decl = [None if p.declarado is None else _valor(p.declarado) for p in ctx.paginas]
+    brutos = [None if c is None else _valor(c[0]) for c, _ in cands]
+
+    def vizinho_coerente(i: int, v) -> bool:
+        for j in (i - 1, i + 1):
+            if 0 <= j < n and any(w is not None and w[0] == v[0] and w[1] - v[1] == j - i for w in (brutos[j], decl[j])):
+                return True
+        return False
+    # Romano isolado só conta como fólio coerente com a sequência (vizinho observado ou declarado) ou decorado;
+    # algarismo arábico isolado na faixa conta sempre.
+    obs = []
+    for i, (c, blocos) in enumerate(cands):
+        v = brutos[i]
+        aceito = c is not None and v is not None and (v[0] == "arabic" or c[1] or vizinho_coerente(i, v))
+        obs.append(c[0] if aceito else None)
+        ctx.paginas[i].folios = blocos if aceito else []
+    vals = [None if o is None else _valor(o) for o in obs]
     for i, pag in enumerate(ctx.paginas):
         declarado, observado = pag.declarado, obs[i]
         coerente = any(0 <= j < n and vals[j] is not None and vals[i] is not None and vals[j][0] == vals[i][0]
