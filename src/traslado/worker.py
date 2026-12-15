@@ -88,7 +88,7 @@ def main() -> int:
             raise ProjecaoDivergente("Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
         # E3 (3.0.0): own modules enrich the base v2 only after the --schema 1 projection above, which stays derived
         # from the base v2; the enriched v2 must satisfy the contract validator or the conversion fails (internal).
-        v2 = enriquecer_e_validar(v2, document, snapshot)
+        v2 = enriquecer_e_validar(v2, document, snapshot, refazer_base=lambda: para_v2(document, rendered))
         data = document.to_dict()
         data["fidelity"] = "unverified"
         data["presentation"] = {"markdown": "document.md", "layout": "document-layout.json",

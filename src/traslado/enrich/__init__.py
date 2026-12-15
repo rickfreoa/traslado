@@ -14,6 +14,7 @@ qualquer módulo, ou v2 enriquecido que viole o contrato, devolve o v2 de BASE c
 """
 from __future__ import annotations
 
+import gc
 import importlib.util
 import marshal
 from pathlib import Path
@@ -84,9 +85,23 @@ def enriquecer(v2: dict[str, Any], documento: Document, snapshot: Path | None = 
     return v2
 
 
-def enriquecer_e_validar(v2: dict[str, Any], documento: Document, snapshot: Path | None = None) -> dict[str, Any]:
-    """v2 enriquecido e válido; senão o v2 de base com `enrich_failed`; v2 de base inválido é erro `internal`."""
-    base = marshal.loads(marshal.dumps(v2))  # cópia do v2 de base antes de qualquer mutação (só tipos JSON)
+def enriquecer_e_validar(v2: dict[str, Any], documento: Document, snapshot: Path | None = None,
+                         refazer_base=None) -> dict[str, Any]:
+    """v2 enriquecido e válido; senão o v2 de base com `enrich_failed`; v2 de base inválido é erro `internal`.
+
+    `refazer_base`, se dado, reconstrói o v2 de base (determinístico) só em caso de falha; sem ele, guarda-se uma
+    cópia antes de qualquer mutação."""
+    base = refazer_base if refazer_base is not None else marshal.loads(marshal.dumps(v2))
+    # O coletor cíclico varreria a cada geração o grafo inteiro já existente (Document, v2): congelado, ele só
+    # examina os objetos novos. Nada aqui depende de ciclo ser coletado durante o enriquecimento.
+    gc.freeze()
+    try:
+        return _enriquecer_isolado(v2, base, documento, snapshot)
+    finally:
+        gc.unfreeze()
+
+
+def _enriquecer_isolado(v2, base, documento, snapshot):
     try:
         enriquecer(v2, documento, snapshot)
         try:
@@ -97,6 +112,11 @@ def enriquecer_e_validar(v2: dict[str, Any], documento: Document, snapshot: Path
             raise FalhaDeEnriquecimento("contrato")
         return v2
     except FalhaDeEnriquecimento as falha:
+        if callable(base):
+            try:
+                base = base()
+            except Exception as exc:
+                raise ProjecaoDivergente(f"v2 de base não reconstruído: {type(exc).__name__}") from exc
         base["warnings"].append(f"enrich_failed: {falha.modulo}")
         try:
             erros = validar(base)
