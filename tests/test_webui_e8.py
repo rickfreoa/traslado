@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if not os.environ.get("T11_EXIGE_INSTALADO") and str(ROOT / "src") not in sys.path:
@@ -204,15 +205,28 @@ class ConversaoPelaApiE8(unittest.TestCase):
         entrada = self.base / "entrada.md"
         entrada.write_text("# Título\n\nTexto com <script>alert(1)</script> & acentuação.\n", encoding="utf-8")
         saida = self.base / "saida"
-        status, _ = self.s.json("POST", "/api/converter", {
-            "tipo": "arquivo", "entrada": str(entrada), "saida": str(saida), "recursivo": True,
-            "opcoes": {"mode": "auto", "language": "eng", "chunks": True, "chunk_size_chars": 6000,
-                       "chunk_overlap_chars": 600, "scan_previews": False, "overwrite": False}})
-        self.assertEqual(status, 200)
-        status, _ = self.s.json("POST", "/api/converter", {"tipo": "arquivo", "entrada": str(entrada),
-                                                            "saida": str(saida)})
-        self.assertIn(status, (200, 409, 422))
-        eventos, _ = self.esperar_livre()
+        # A primeira conversão fica retida em execute() até a segunda requisição ser respondida: com a primeira
+        # em curso, a segunda é sempre recusada com 409, sem depender da velocidade da máquina.
+        real, iniciou, liberar = webui.execute, threading.Event(), threading.Event()
+
+        def retida(*args, **kwargs):
+            iniciou.set()
+            liberar.wait(30)
+            return real(*args, **kwargs)
+        with mock.patch.object(webui, "execute", side_effect=retida):
+            status, _ = self.s.json("POST", "/api/converter", {
+                "tipo": "arquivo", "entrada": str(entrada), "saida": str(saida), "recursivo": True,
+                "opcoes": {"mode": "auto", "language": "eng", "chunks": True, "chunk_size_chars": 6000,
+                           "chunk_overlap_chars": 600, "scan_previews": False, "overwrite": False}})
+            self.assertEqual(status, 200)
+            self.assertTrue(iniciou.wait(30))
+            try:
+                status, _ = self.s.json("POST", "/api/converter", {"tipo": "arquivo", "entrada": str(entrada),
+                                                                    "saida": str(saida)})
+                self.assertEqual(status, 409)
+            finally:
+                liberar.set()
+            eventos, _ = self.esperar_livre()
         resultados = [e for e in eventos if e["tipo"] == "resultado"]
         self.assertEqual(len(resultados), 1, eventos)
         self.assertIn(resultados[0]["estado"], {"complete", "partial"})
