@@ -73,7 +73,7 @@ Novo, e experimental:
 traslado convert contrato.pdf -o resultados --chunks --schema 2
 ```
 
-Com `--schema 2`, a pasta de saída traz `document.json` do modelo v2 enriquecido (blocos com papéis, geometria, seções, notas de rodapé ligadas, página impressa, mobiliário, tabelas e sinais de qualidade K4 a K6), o mesmo `document.md`, `chunks-v2.jsonl` (com `--chunks`), `LEIA-AVISOS.txt` e `manifest.json` com `schema_version` 2. O v2 e os chunks v2 saem validados pelas invariantes do contrato (`docs/contratos/`). O esquema 2 pode mudar na série 3.x; `--schema 1` é o padrão e equivale a omitir a opção. Os avisos de K4 a K6 existem só no v2.
+Com `--schema 2`, a pasta de saída traz `document.json` do modelo v2 enriquecido (blocos com papéis, geometria, seções, notas de rodapé ligadas, página impressa, mobiliário, tabelas e sinais de qualidade K4 a K6), o mesmo `document.md`, `chunks-v2.jsonl` (com `--chunks`), `LEIA-AVISOS.txt` e `manifest.json` com `schema_version` 2. O v2 e os chunks v2 saem validados pelas invariantes do contrato (`docs/contratos/`). O esquema 2 pode mudar na série 3.x; `--schema 1` é o padrão e equivale a omitir a opção. Os avisos de K4 a K6 existem só no v2. O limite `max_output_bytes` vale, no `--schema 2`, para o pico de trabalho (pacote do esquema 1 mais o v2 e os chunks v2 antes da troca), que pode chegar a quase o dobro do pacote publicado; dimensione o limite por esse pico.
 
 `traslado web` abre uma interface web local experimental (servidor em 127.0.0.1, porta efêmera, token de sessão); `traslado gui` e os atalhos continuam na interface Tk.
 
