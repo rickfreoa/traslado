@@ -64,6 +64,7 @@ src/traslado/enrich/furniture.py
 src/traslado/enrich/lexico-comum.txt
 src/traslado/enrich/motores.py
 src/traslado/enrich/pagination.py
+src/traslado/enrich/rotulos.py
 src/traslado/enrich/sinais.py
 src/traslado/enrich/structure.py
 src/traslado/enrich/tables.py

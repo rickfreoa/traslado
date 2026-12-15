@@ -255,6 +255,35 @@ class PaginaImpressa(unittest.TestCase):
         self.assertEqual({p.v2["labels"]["state"] for p in ctx.paginas}, {"inferred"})
 
 
+@unittest.skipUnless(TEM_PDF, "PyMuPDF ausente")
+class RotulosDoCatalogo(unittest.TestCase):
+    def _pdf(self, n: int, nums: str | None):
+        import fitz
+        doc = fitz.open()
+        for _ in range(n):
+            doc.new_page()
+        if nums is not None:
+            doc.xref_set_key(doc.pdf_catalog(), "PageLabels", nums)
+        return doc
+
+    def test_arvore_de_numeros_estilos_prefixo_e_letras_iso(self):
+        from traslado.enrich import rotulos
+        doc = self._pdf(7, "<</Nums[0<</S/a/St 26>>3<</P(X)>>4<</S/R/St 3999>>5<</S/D/P(A-)/St 7>>]>>")
+        self.assertEqual(rotulos.ler(doc), (["z", "aa", "bb", "X", "MMMCMXCIX", "A-7", "A-8"], True))
+
+    def test_inicio_depois_de_zero_e_intervalo_invalido_so_anulam_as_suas_paginas(self):
+        from traslado.enrich import rotulos
+        doc = self._pdf(5, "<</Nums[2<</S/D>>3 7 4<</S/r/St 4>>]>>")
+        self.assertEqual(rotulos.ler(doc), ([None, None, "1", None, "iv"], True))
+
+    def test_kids_e_ilegivel(self):
+        from traslado.enrich import rotulos
+        doc = self._pdf(3, "<</Kids[<</Nums[0<</S/D/St 10>>]>>]>>")
+        self.assertEqual(rotulos.ler(doc), (["10", "11", "12"], True))
+        self.assertEqual(rotulos.ler(self._pdf(2, "<</Nums[0]>>")), (None, False))
+        self.assertEqual(rotulos.ler(self._pdf(2, None)), (None, True))
+
+
 # --------------------------------------------------------------------------------------------- blocos (divisão)
 class DivisaoDeBloco(unittest.TestCase):
     def _doc(self):

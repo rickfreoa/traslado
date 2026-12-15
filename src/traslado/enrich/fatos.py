@@ -167,21 +167,21 @@ def _mediana_ponderada(pares: list[tuple[float, int]]) -> float | None:
 
 
 def _rotulos_declarados(ctx: Contexto) -> None:
-    """`/PageLabels` do catálogo: só quando o catálogo os declara (sem eles, `declared` fica nulo)."""
+    """`/PageLabels` do catálogo, lidos pela árvore de números (rotulos.py); sem eles, `declared` fica nulo."""
+    from .rotulos import ler
     pdf = ctx.pdf()
     if pdf is None:
         return
-    try:
-        if not pdf.get_page_labels():
-            return
-        for pag in ctx.paginas:
-            i = pag.v2["index"] - 1
-            if 0 <= i < len(pdf):
-                rotulo = pdf[i].get_label()
-                pag.declarado = rotulo if rotulo else None
-    except Exception:
-        for pag in ctx.paginas:
-            pag.declarado = None
+    rotulos, legivel = ler(pdf)
+    if not legivel:
+        if "page_labels_unreadable" not in ctx.v2["warnings"]:
+            ctx.v2["warnings"].append("page_labels_unreadable")
+        return
+    if rotulos is None:
+        return
+    for pag in ctx.paginas:
+        i = pag.v2["index"] - 1
+        pag.declarado = rotulos[i] if 0 <= i < len(rotulos) else None
 
 
 def coletar(v2: dict, documento: Document, snapshot: Path | None) -> Contexto:
