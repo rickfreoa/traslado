@@ -323,8 +323,9 @@ class PaginaImpressa(unittest.TestCase):
             doc.save(fonte)
             d = Document("g.pdf", "0" * 64)
             extract(fonte, Path(raw), Options(mode="native"), d)
-            dirs = {b.text: b.line_dirs for b in d.pages[0].blocks}
+            dirs = {b.text: getattr(b, "line_dirs", None) for b in d.pages[0].blocks}
             self.assertEqual(dirs["Carimbo girado"], [(0.0, -1.0)])
+            self.assertIsNone(dirs["Texto horizontal do corpo."])  # só bloco com linha não horizontal guarda a lista
             self.assertNotIn("line_dirs", json.dumps(d.to_dict()))
 
     def test_escaneado_nunca_confirmed(self):

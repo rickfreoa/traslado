@@ -154,8 +154,11 @@ def _attach_native_lines(source: Any, raw: list, blocks: list[Block]) -> None:
         if text.split() == block.text.split():
             block.lines = lines
             # Direction of each line for the v2 modules (E3, K5): an instance attribute outside the dataclass
-            # fields, so document.json v1 and Block.lines keep their exact shape.
-            block.line_dirs = [tuple(float(x) for x in line.get("dir", (1.0, 0.0))) for line in matched["lines"]]
+            # fields, so document.json v1 and Block.lines keep their exact shape. Absent means all horizontal.
+            # Only blocks with some non-horizontal line keep the list (memory and GC stay as in 2.x elsewhere).
+            dirs = [tuple(float(x) for x in line.get("dir", (1.0, 0.0))) for line in matched["lines"]]
+            if any(d != (1.0, 0.0) for d in dirs):
+                block.line_dirs = dirs
 
 
 def _weighted_select(values: list[tuple[float, int]], rank: int) -> float:

@@ -68,10 +68,8 @@ def dividir(ctx: Contexto, pag: PaginaF, bf: BlocoF, cortes: list[int]) -> list[
             caixa = list(linhas[a]["bbox"]) if b - a == 1 else _uniao([linhas[i]["bbox"] for i in range(a, b)])
         nv = {"id": prefixo + str(s), **comum, "bbox": caixa, "text": texto[s:e], "warnings": []}
         sub = linhas[a:b]
-        # Posições das linhas rebaseadas do bloco original (o texto novo é a fatia [s, e) dele): sem novo alinhamento.
-        sub_offs = [None if o is None else (o[0] - s, o[1] - s, [(x - s, y - s, sp) for x, y, sp in o[2]])
-                    for o in offs[a:b]]
-        novos.append((BlocoF(nv, sub, sub_offs, bf.direcoes[a:b] if bf.direcoes else None), a, b, s))
+        # Posições das linhas do bloco novo: calculadas só se algum módulo as pedir (BlocoF.offs, sob demanda).
+        novos.append((BlocoF(nv, sub, direcoes=bf.direcoes[a:b] if bf.direcoes else None), a, b, s))
     ctx.divisoes[bf.v2["id"]] = [(s, e, nb.v2) for (nb, _, _, s), (_, _, _, e) in zip(novos, segmentos)]
     i = pag.blocos.index(bf)
     pag.blocos[i:i + 1] = [nb for nb, *_ in novos]
