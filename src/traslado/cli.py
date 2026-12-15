@@ -67,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     convert.add_argument("--chunk-overlap-chars", type=int)
     convert.add_argument("--no-tables", action="store_true", help="Desativar detecção geométrica de tabelas PDF; células Office/CSV são preservadas")
     sub.add_parser("gui", help="Abrir interface")
+    web = sub.add_parser("web", help="Abrir a interface web local (experimental; a interface padrão continua em gui)")
+    web.add_argument("--sem-navegador", action="store_true", help="Só iniciar o servidor e mostrar o endereço")
 
     setup = sub.add_parser("setup", help="Configurar release candidata, gates e promoção")
     shortcuts = sub.add_parser("shortcuts", help="Recriar atalhos da instalacao promovida")
@@ -118,6 +120,9 @@ def main(argv: list[str] | None = None) -> int:
             from .gui import main as gui
             gui()
             return 0
+        if args.command == "web":
+            from .webui import serve
+            return serve(open_browser=not args.sem_navegador)
         managed = getattr(args, "root", None) or plat.managed_root()
         if args.command in {"where", "setup", "update", "uninstall", "rollback", "shortcuts"}:
             lifecycle.prune_releases(managed, pending_only=True)

@@ -12,7 +12,6 @@ import re
 import subprocess
 import sys
 import threading
-import tomllib
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, scrolledtext, ttk
 
@@ -22,50 +21,21 @@ from .model import Options
 from .runner import discover, execute
 from .runtime import default_language, default_output_path
 from .review import warning_label
+from .uicore import STATUS, IMAGE_SUFFIXES, capability_text, read_configuration as _read_configuration, read_preview_bytes
 
 
-STATUS = {"complete": "Concluído", "partial": "Parcial — revisar avisos", "failed": "Falhou",
-          "cancelled": "Cancelado", "timeout": "Tempo esgotado"}
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 APP_TITLE = "Traslado"
 ACCENT, ACCENT_DARK = "#A70F1B", "#7E0B14"
 BG, CARD, TEXT, MUTED, BORDER = "#F4F4F4", "#FFFFFF", "#1F1F1F", "#666666", "#D9D9D9"
+# E8 (recuo A): limite de campo com 3:1 contra o fundo (WCAG 1.4.11), foco visível na cor de acento e botão
+# desabilitado legível (antes, branco sobre #BDBDBD: 1,9:1). Fonte e espaçamento não mudam: a geometria da
+# janela é coberta pelos testes de DPI (rc6) e pelo E2E de instalação.
+FIELD_BORDER, DISABLED_BG, DISABLED_FG, HOVER_BG = "#7C7C84", "#D6D6D6", "#4A4A4F", "#EDEDED"
 SUPPORTED_FILETYPES = [
     ("Documentos suportados", "*.docx *.pdf *.xlsx *.pptx *.csv *.tsv *.html *.htm *.json *.xml *.txt *.md *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"),
     ("Word", "*.docx"), ("PDF", "*.pdf"), ("Excel", "*.xlsx *.csv *.tsv"),
     ("PowerPoint", "*.pptx"), ("Texto e dados", "*.txt *.md *.json *.xml *.html *.htm"),
     ("Imagens", "*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"), ("Todos os arquivos", "*.*")]
-
-
-def _read_configuration(path: str) -> dict:
-    path=path.strip().strip('"')
-    if Path(path).suffix.lower() in {".yaml", ".yml"}:
-        raise ValueError("A configuração v6 usa TOML. O YAML da v5.5 não é compatível.")
-    with Path(path).expanduser().open("rb") as reader:
-        payload = reader.read(64 * 1024 + 1)
-    if len(payload) > 64 * 1024:
-        raise ValueError("Configuração excede o limite de 64 KB")
-    data = tomllib.loads(payload.decode("utf-8"))
-    if set(data) != {"conversion"} or not isinstance(data["conversion"], dict):
-        raise ValueError("Use somente a seção [conversion] na configuração TOML")
-    Options(**data["conversion"])
-    return data["conversion"]
-
-
-def capability_text(report: dict, language: str) -> str:
-    capabilities = report.get("capabilities", {})
-    names = {"fitz": "PDF", "PIL": "Imagens", "docx": "DOCX", "openpyxl": "XLSX", "pptx": "PPTX"}
-    labels = [f'{label}: {"disponível" if capabilities.get(module, {}).get("available") else "instale Full"}'
-              for module, label in names.items()]
-    parts = [" · ".join(labels)]
-    available = report.get("languages", [])
-    missing = sorted(set(language.split("+")) - set(available))
-    parts.append("OCR: " + ("Tesseract encontrado" if report.get("tesseract") else "Tesseract não encontrado"))
-    parts.append("Idiomas OCR instalados: " + (", ".join(available) or "nenhum verificado"))
-    if missing:
-        parts.append("Idiomas solicitados ausentes: " + ", ".join(missing))
-    parts.extend(report.get("warnings", []))
-    return "\n".join(parts)
 
 
 class App:
@@ -288,10 +258,21 @@ class App:
         style.configure("Section.TLabel",background=CARD,foreground=TEXT,font=("Segoe UI Semibold",11))
         style.configure("TRadiobutton",background=CARD,foreground=TEXT,font=("Segoe UI",10))
         style.configure("TCheckbutton",background=CARD,foreground=TEXT,font=("Segoe UI",10))
-        style.configure("TEntry",fieldbackground="white",foreground=TEXT,bordercolor=BORDER)
-        style.configure("Primary.TButton",font=("Segoe UI Semibold",10),foreground="white",background=ACCENT,padding=(14,5))
-        style.map("Primary.TButton",background=[("active",ACCENT_DARK),("disabled","#BDBDBD")])
-        style.configure("Secondary.TButton",font=("Segoe UI",10),padding=(12,4))
+        style.configure("TEntry",fieldbackground="white",foreground=TEXT,bordercolor=FIELD_BORDER,
+                        lightcolor=FIELD_BORDER,darkcolor=FIELD_BORDER)
+        style.map("TEntry",bordercolor=[("focus",ACCENT)],lightcolor=[("focus",ACCENT)],
+                  foreground=[("disabled",DISABLED_FG)],fieldbackground=[("disabled",BG)])
+        style.configure("TCombobox",bordercolor=FIELD_BORDER,lightcolor=FIELD_BORDER,darkcolor=FIELD_BORDER)
+        style.map("TCombobox",bordercolor=[("focus",ACCENT)],lightcolor=[("focus",ACCENT)])
+        style.configure("Primary.TButton",font=("Segoe UI Semibold",10),foreground="white",background=ACCENT,padding=(14,5),
+                        focuscolor="white")
+        style.map("Primary.TButton",background=[("disabled",DISABLED_BG),("pressed",ACCENT_DARK),("active",ACCENT_DARK)],
+                  foreground=[("disabled",DISABLED_FG)])
+        style.configure("Secondary.TButton",font=("Segoe UI",10),padding=(12,4),bordercolor=FIELD_BORDER,focuscolor=ACCENT)
+        style.map("Secondary.TButton",background=[("disabled",BG),("active",HOVER_BG)],foreground=[("disabled",DISABLED_FG)])
+        for widget in ("TRadiobutton","TCheckbutton"):
+            style.configure(widget,focuscolor=ACCENT)
+            style.map(widget,foreground=[("disabled",DISABLED_FG)])
         style.configure("Horizontal.TProgressbar",background=ACCENT,troughcolor="#E6E6E6",bordercolor="#E6E6E6")
         style.configure("Results.Treeview",font=self._body_font,rowheight=self._body_font.metrics("linespace")+8)
         style.configure("Results.Treeview.Heading",font=self._heading_font,padding=(6,5))
@@ -643,15 +624,13 @@ class App:
     @staticmethod
     def _read_preview(output: str) -> str:
         try:
-            with (Path(output) / "document.md").open("rb") as reader:
-                payload = reader.read(128 * 1024 + 1)
-            text = payload[:128 * 1024].decode("utf-8", errors="replace")
+            text, truncated = read_preview_bytes(output)
             # Sequência longa sem espaço paralisa o layout do Tk Text com quebra por palavra (no macOS, minutos):
             # só na prévia, sequências acima de 200 caracteres ganham quebra de linha visual; o texto não muda.
             bloco = 200
             text = re.sub(r"\S{%d,}" % (bloco + 1),
                           lambda m: "\n".join(m.group(0)[i:i + bloco] for i in range(0, len(m.group(0)), bloco)), text)
-            if len(payload) > 128 * 1024:
+            if truncated:
                 text += "\n\n[Prévia truncada; consulte document.md.]"
             return text
         except OSError:

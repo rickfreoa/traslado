@@ -50,6 +50,9 @@ src/traslado/assets/fixture.docx
 src/traslado/assets/fixture.pdf
 src/traslado/assets/ocr-assets.lock.json
 src/traslado/assets/traslado.png
+src/traslado/assets/webui.css
+src/traslado/assets/webui.html
+src/traslado/assets/webui.js
 src/traslado/chunks.py
 src/traslado/chunks_v2.py
 src/traslado/cli.py
@@ -97,6 +100,8 @@ src/traslado/revocation.py
 src/traslado/runner.py
 src/traslado/runtime.py
 src/traslado/safety.py
+src/traslado/uicore.py
+src/traslado/webui.py
 src/traslado/windows_job.py
 src/traslado/worker.py
 skills/traslado/SKILL.md
