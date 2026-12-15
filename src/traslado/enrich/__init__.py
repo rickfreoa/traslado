@@ -10,7 +10,7 @@ e o `render_map` cobre os mesmos intervalos do Markdown. O v2 enriquecido é val
 
 Isolamento (tentativa 2 da E3): o enriquecimento nunca faz falhar uma conversão que a base conclui. Exceção de
 qualquer módulo, ou v2 enriquecido que viole o contrato, devolve o v2 de BASE com o aviso de documento
-`enrich_failed: <módulo>` (sem trecho de conteúdo). Só o v2 de base inválido continua sendo erro `internal`.
+`enrich_failed: <módulo>` (sem trecho de conteúdo) e `status: partial`. Só o v2 de base inválido continua sendo erro `internal`.
 """
 from __future__ import annotations
 
@@ -134,6 +134,9 @@ def _enriquecer_isolado(v2, base, documento, snapshot):
             except Exception as exc:
                 raise ProjecaoDivergente(f"v2 de base não reconstruído: {type(exc).__name__}") from exc
         base["warnings"].append(f"enrich_failed: {falha.modulo}")
+        # O v2 de base que substitui o enriquecido é resultado parcial (enum do contrato: complete | partial); o
+        # --schema 1 não lê este v2 e não muda.
+        base["status"] = "partial"
         try:
             erros = validar(base)
         except Exception as exc:

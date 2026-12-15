@@ -158,8 +158,31 @@ class EnrichFailedSchema2(unittest.TestCase):
             self.assertIn("Resultado: partial", avisos)
             self.assertIn("enrich_failed: fatos", avisos)
             self.assertNotIn("Nenhum aviso de extração", avisos)
-            self.assertEqual(json.loads((pacote / "manifest.json").read_text(encoding="utf-8"))["status"], "partial")
-            self.assertIn("enrich_failed: fatos", json.loads((pacote / "document.json").read_text(encoding="utf-8"))["warnings"])
+            manifesto = json.loads((pacote / "manifest.json").read_text(encoding="utf-8"))
+            doc = json.loads((pacote / "document.json").read_text(encoding="utf-8"))
+            # Pacote inteiro coerente: document.json, manifest e resultado todos parciais.
+            self.assertEqual((doc["schema_version"], doc["status"], manifesto["status"], resultado["status"]),
+                             (2, "partial", "partial", "partial"))
+            self.assertIn("enrich_failed: fatos", doc["warnings"])
+            self.assertEqual(manifesto["schema_version"], 2)
+            arquivos = {p.relative_to(pacote).as_posix(): p.read_bytes() for p in pacote.rglob("*") if p.is_file()}
+            self.assertEqual(sorted(e["path"] for e in manifesto["files"]), sorted(set(arquivos) - {"manifest.json"}))
+            for entrada in manifesto["files"]:
+                dados = arquivos[entrada["path"]]
+                self.assertEqual((entrada["sha256"], entrada["bytes"]), (hashlib.sha256(dados).hexdigest(), len(dados)))
+            self.assertEqual(sum(1 for x in avisos.splitlines() if x.startswith("Resultado: ")), 1)
+            self.assertIn(f"SHA-256: {doc['source_sha256']}", avisos)
+            # O v2 parcial publicado continua válido pelo validador do contrato.
+            validador = Path(__file__).resolve().parents[1] / "scripts" / "validar_modelo_v2.py"
+            if validador.is_file():
+                import importlib.util
+                spec = importlib.util.spec_from_file_location("validar_modelo_v2_orc", validador)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                self.assertEqual(mod.invariantes(doc), [])
+                estrutura = mod.estrutura(doc)
+                if estrutura is not None:
+                    self.assertEqual(estrutura, [])
             # Sem --schema 2 a mesma injeção não toca o caminho padrão (o enriquecimento nem é calculado).
             buffer = io.StringIO()
             with mock.patch.object(runner, "run_bounded", side_effect=_sem_enriquecimento(run_bounded)), \
