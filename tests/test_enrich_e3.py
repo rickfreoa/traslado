@@ -337,6 +337,63 @@ class PaginaImpressa(unittest.TestCase):
             self.assertIsNone(dirs["Texto horizontal do corpo."])  # só bloco com linha não horizontal guarda a lista
             self.assertNotIn("line_dirs", json.dumps(d.to_dict()))
 
+    def test_declarado_vazio_nao_se_compara_com_folio(self):
+        """Rótulo declarado "" (estilo "Nenhum" do Acrobat: capa e pré-textuais) é "declarado sem numeração": não se
+        compara com o fólio, não dá divergent nem confirmed por si; a página segue a regra de observed/inferred como se
+        o declarado fosse nulo, e `declared: ""` fica no v2. Ano isolado de 4 dígitos (1500 a 2100) em página de
+        declarado "" não é fólio sem sequência vizinha (correção da E5 à regressão da E4)."""
+        ctx = self._ctx(["", "", "1", "2"], ["2024", None, "1", "2"])
+        pagination.aplicar(ctx)
+        capa = ctx.paginas[0].v2["labels"]
+        self.assertEqual((capa["declared"], capa["observed"]), ("", None))
+        self.assertNotIn(capa["state"], ("divergent", "confirmed"))
+        self.assertNotIn("divergence", capa)
+        self.assertEqual(ctx.paginas[0].folios, [])
+        self.assertEqual(ctx.paginas[1].v2["labels"]["declared"], "")
+        self.assertEqual([p.v2["labels"]["state"] for p in ctx.paginas[2:]], ["confirmed", "confirmed"])
+        # Fólio comum sob declarado "": a regra do observado, como sem declarado (isolado inferred; em sequência confirmed).
+        ctx = self._ctx([""], ["7"])
+        pagination.aplicar(ctx)
+        self.assertEqual({k: ctx.paginas[0].v2["labels"][k] for k in ("declared", "observed", "inferred", "state")},
+                         {"declared": "", "observed": "7", "inferred": "7", "state": "inferred"})
+        ctx = self._ctx(["", ""], ["7", "8"])
+        pagination.aplicar(ctx)
+        self.assertEqual([p.v2["labels"]["state"] for p in ctx.paginas], ["confirmed", "confirmed"])
+        # Ano em sequência vizinha, ano decorado e ano sem declarado "" continuam fólio.
+        for declarados, observados, esperado in ((["", ""], ["2024", "2025"], ["2024", "2025"]),
+                                                 ([""], ["p. 2024"], ["2024"]), ([None], ["2024"], ["2024"]),
+                                                 ([""], ["1499"], ["1499"]), ([""], ["2101"], ["2101"])):
+            with self.subTest(observados=observados, declarados=declarados):
+                ctx = self._ctx(declarados, observados)
+                pagination.aplicar(ctx)
+                self.assertEqual([p.v2["labels"]["observed"] for p in ctx.paginas], esperado)
+        for ano in ("1500", "2100", "1988"):
+            with self.subTest(ano=ano):
+                ctx = self._ctx([""], [ano])
+                pagination.aplicar(ctx)
+                self.assertEqual((ctx.paginas[0].v2["labels"]["observed"], ctx.paginas[0].v2["labels"]["state"]),
+                                 (None, "unknown"))
+
+    @unittest.skipUnless(TEM_PDF, "PyMuPDF ausente")
+    def test_capa_com_ano_e_declarado_vazio_no_worker(self):
+        import fitz
+        with tempfile.TemporaryDirectory() as raw:
+            doc = fitz.open()
+            for i in range(4):
+                pg = doc.new_page(width=595, height=842)
+                pg.insert_text((72, 120), f"Texto da folha {i + 1} da obra sintetica.", fontsize=11)
+                pg.insert_text((290, 820), "2024" if i == 0 else str(i - 1), fontsize=9) if i != 1 else None
+            doc.xref_set_key(doc.pdf_catalog(), "PageLabels", "<</Nums[0<<>>2<</S/D>>]>>")
+            fonte = Path(raw) / "capa.pdf"
+            doc.save(fonte)
+            rc, saida = _worker(SRC, fonte, Path(raw) / "out")
+            self.assertEqual(rc, 0)
+            rotulos = [p["labels"] for p in saida["v2"]["pages"]]
+            self.assertEqual([r["declared"] for r in rotulos], ["", "", "1", "2"])
+            self.assertIsNone(rotulos[0]["observed"])
+            self.assertNotIn(rotulos[0]["state"], ("divergent", "confirmed"))
+            self.assertEqual([r["state"] for r in rotulos[2:]], ["confirmed", "confirmed"])
+
     def test_escaneado_nunca_confirmed(self):
         ctx = self._ctx(["1", "2"], ["1", "2"], escaneada=True)
         pagination.aplicar(ctx)

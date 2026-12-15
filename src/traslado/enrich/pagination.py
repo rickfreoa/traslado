@@ -9,6 +9,10 @@ Página escaneada (rota `ocr` ou página-imagem no original) nunca é `confirmed
 O fólio é procurado só em blocos de uma linha nas faixas de margem: número isolado, `p. 12`, `pág. 12`,
 `Página 12`, `— 12 —` ou romano canônico em uma só caixa; romano isolado só conta se coerente com a sequência
 (vizinho observado ou declarado), se vier decorado ou se for igual ao declarado da própria página.
+Declarado "" (intervalo sem /S e sem /P; estilo "Nenhum" do Acrobat, comum em capa e pré-textuais) é "declarado sem
+numeração": fica em `declared`, mas não se compara com o fólio nem dá `divergent` ou `confirmed` por si; a página segue
+a regra de observed/inferred como se o declarado fosse nulo. Nela, ano isolado (arábico de 4 dígitos entre 1500 e
+2100, sem decoração) só conta como fólio coerente com a sequência de um vizinho.
 """
 from __future__ import annotations
 
@@ -107,12 +111,16 @@ def aplicar(ctx: Contexto) -> None:
     obs = []
     for i, (c, blocos) in enumerate(cands):
         v = brutos[i]
-        aceito = c is not None and v is not None and (v[0] == "arabic" or c[1] or v == decl[i] or vizinho_coerente(i, v))
+        ano = (ctx.paginas[i].declarado == "" and c is not None and not c[1] and v is not None and v[0] == "arabic"
+               and len(c[0]) == 4 and 1500 <= v[1] <= 2100)
+        aceito = c is not None and v is not None and (
+            vizinho_coerente(i, v) if ano else (v[0] == "arabic" or c[1] or v == decl[i] or vizinho_coerente(i, v)))
         obs.append(c[0] if aceito else None)
         ctx.paginas[i].folios = blocos if aceito else []
     vals = [None if o is None else _valor(o) for o in obs]
     for i, pag in enumerate(ctx.paginas):
         declarado, observado = pag.declarado, obs[i]
+        comparavel = declarado is not None and declarado != ""  # "" é declarado sem numeração: não se compara
         coerente = any(0 <= j < n and vals[j] is not None and vals[i] is not None and vals[j][0] == vals[i][0]
                        and vals[j][1] - vals[i][1] == j - i for j in (i - 1, i + 1))
         inferido = None
@@ -123,7 +131,7 @@ def aplicar(ctx: Contexto) -> None:
                     if inferido is not None:
                         break
         rot = {"declared": declarado, "observed": observado, "inferred": None, "state": "unknown"}
-        if declarado is not None and observado is not None:
+        if comparavel and observado is not None:
             if declarado == observado:
                 rot["state"] = "confirmed"
             else:
