@@ -13,7 +13,7 @@ ordinais renumerados contíguos na página.
 from __future__ import annotations
 
 from ..model_v2 import block_id
-from .fatos import BlocoF, Contexto, PaginaF, alinhar_linhas
+from .fatos import BlocoF, Contexto, PaginaF
 
 _TEMP = "tmp-"
 
@@ -56,14 +56,22 @@ def dividir(ctx: Contexto, pag: PaginaF, bf: BlocoF, cortes: list[int]) -> list[
         if ri.get("removed") and not any(s <= ri["source_start"] and ri["source_end"] <= e for _, _, s, e in segmentos):
             return None
     novos = []
+    base = bf.v2
+    comum = {"page": base["page"], "ordinal": base["ordinal"], "coord_system": base["coord_system"],
+             "role": base["role"], "level": None, "engine": base["engine"], "confidence": base.get("confidence"),
+             "rows": base.get("rows")}
+    com_caixa = base.get("bbox") is not None
+    prefixo = f"{_TEMP}{len(ctx.divisoes)}-"
     for a, b, s, e in segmentos:
-        base = bf.v2
-        nv = {"id": f"{_TEMP}{len(ctx.divisoes)}-{s}", "page": base["page"], "ordinal": base["ordinal"],
-              "bbox": _uniao([linhas[i]["bbox"] for i in range(a, b)]) if base.get("bbox") is not None else None,
-              "coord_system": base["coord_system"], "text": texto[s:e], "role": base["role"], "level": None,
-              "engine": base["engine"], "confidence": base.get("confidence"), "rows": base.get("rows"), "warnings": []}
+        caixa = None
+        if com_caixa:
+            caixa = list(linhas[a]["bbox"]) if b - a == 1 else _uniao([linhas[i]["bbox"] for i in range(a, b)])
+        nv = {"id": prefixo + str(s), **comum, "bbox": caixa, "text": texto[s:e], "warnings": []}
         sub = linhas[a:b]
-        novos.append((BlocoF(nv, sub, alinhar_linhas(nv["text"], sub)), a, b, s))
+        # Posições das linhas rebaseadas do bloco original (o texto novo é a fatia [s, e) dele): sem novo alinhamento.
+        sub_offs = [None if o is None else (o[0] - s, o[1] - s, [(x - s, y - s, sp) for x, y, sp in o[2]])
+                    for o in offs[a:b]]
+        novos.append((BlocoF(nv, sub, sub_offs, bf.direcoes[a:b] if bf.direcoes else None), a, b, s))
     ctx.divisoes[bf.v2["id"]] = [(s, e, nb.v2) for (nb, _, _, s), (_, _, _, e) in zip(novos, segmentos)]
     i = pag.blocos.index(bf)
     pag.blocos[i:i + 1] = [nb for nb, *_ in novos]
@@ -80,6 +88,8 @@ def reidentificar(ctx: Contexto) -> None:
             continue
         for k, bf in enumerate(pag.blocos):
             b = bf.v2
+            if b["ordinal"] == k and not b["id"].startswith(_TEMP):
+                continue  # mesmo ordinal, mesmo texto e caixa: o id pela regra do block_id não muda
             novo = block_id(ctx.sha, ctx.cfg, b["page"], k, b.get("bbox"), b["text"])
             mapa[b["id"]] = novo
             b["ordinal"], b["id"] = k, novo

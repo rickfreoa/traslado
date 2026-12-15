@@ -153,6 +153,9 @@ def _attach_native_lines(source: Any, raw: list, blocks: list[Block]) -> None:
         text = "\n".join("".join(span["text"] for span in line["spans"]) for line in lines)
         if text.split() == block.text.split():
             block.lines = lines
+            # Direction of each line for the v2 modules (E3, K5): an instance attribute outside the dataclass
+            # fields, so document.json v1 and Block.lines keep their exact shape.
+            block.line_dirs = [tuple(float(x) for x in line.get("dir", (1.0, 0.0))) for line in matched["lines"]]
 
 
 def _weighted_select(values: list[tuple[float, int]], rank: int) -> float:

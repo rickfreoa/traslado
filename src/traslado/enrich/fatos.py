@@ -34,7 +34,7 @@ def tipo_da_fonte(source_name: str) -> str | None:
 
 
 def sha_curto(prefixo: str, *partes: Any) -> str:
-    base = "|".join(str(p) for p in partes)
+    base = "|".join(map(str, partes))
     return prefixo + hashlib.sha256(base.encode("utf-8")).hexdigest()[:32]
 
 
@@ -67,11 +67,26 @@ def alinhar_linhas(texto: str, linhas: list[dict] | None) -> list[tuple[int, int
     return saida
 
 
-@dataclass
+_NAO_CALCULADO = object()
+
+
 class BlocoF:
-    v2: dict
-    linhas: list[dict] | None = None
-    offs: list | None = None
+    """Bloco do v2 com as linhas do extrator; a posição das linhas no texto (`offs`) se calcula sob demanda."""
+    __slots__ = ("v2", "linhas", "_offs", "direcoes")
+
+    def __init__(self, v2: dict, linhas: list[dict] | None = None, offs=_NAO_CALCULADO, direcoes: list | None = None):
+        self.v2, self.linhas, self.direcoes = v2, linhas, direcoes
+        self._offs = offs
+
+    @property
+    def offs(self):
+        if self._offs is _NAO_CALCULADO:
+            self._offs = alinhar_linhas(self.v2["text"], self.linhas) if self.linhas else None
+        return self._offs
+
+    @offs.setter
+    def offs(self, valor) -> None:
+        self._offs = valor
 
     @property
     def texto(self) -> str:
@@ -188,20 +203,26 @@ def _rotulos_declarados(ctx: Contexto) -> None:
 def coletar(v2: dict, documento: Document, snapshot: Path | None) -> Contexto:
     tipo = tipo_da_fonte(v2["source_name"])
     paginas = []
-    pares: list[tuple[float, int]] = []
+    pesos: dict[float, int] = {}
     modelos = list(documento.pages)
     for i, pv in enumerate(v2["pages"]):
         modelo = modelos[i] if i < len(modelos) and modelos[i].number == pv["index"] else None
         brutos = modelo.blocks if modelo is not None else []
         blocos = []
         for k, bv in enumerate(pv["blocks"]):
-            linhas = brutos[k].lines if k < len(brutos) and brutos[k].text == bv["text"] else None
-            bf = BlocoF(bv, linhas, alinhar_linhas(bv["text"], linhas) if linhas else None)
+            bruto = brutos[k] if k < len(brutos) and brutos[k].text == bv["text"] else None
+            linhas = bruto.lines if bruto is not None else None
+            dirs = getattr(bruto, "line_dirs", None) if linhas else None
+            bf = BlocoF(bv, linhas, direcoes=dirs if dirs is not None and len(dirs) == len(linhas) else None)
             blocos.append(bf)
-            if bf.offs is not None and bv["role"] in ("body", "unknown"):
-                pares.extend((s["size"], len(s["text"].strip())) for ln in linhas for s in ln["spans"] if s["text"].strip())
+            if linhas and bv["role"] in ("body", "unknown"):
+                for ln in linhas:
+                    for sp in ln["spans"]:
+                        n = len(sp["text"].strip())
+                        if n:
+                            pesos[sp["size"]] = pesos.get(sp["size"], 0) + n
         paginas.append(PaginaF(pv, modelo, blocos, escaneada(pv), pv.get("width"), pv.get("height")))
-    ctx = Contexto(v2, documento, snapshot, tipo, paginas, _mediana_ponderada(pares),
+    ctx = Contexto(v2, documento, snapshot, tipo, paginas, _mediana_ponderada(list(pesos.items())),
                    v2["config"]["config_sha256"], v2["source_sha256"])
     if tipo == "pdf":
         _rotulos_declarados(ctx)
