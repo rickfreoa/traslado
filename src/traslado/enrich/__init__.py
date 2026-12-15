@@ -6,18 +6,22 @@ Ordem: fatos → mobiliário e texto girado → página impressa → notas (com 
 estrutura → tabelas → sinais de qualidade. O `document.md`, a `representation` e a projeção não mudam (a projeção
 já foi emitida do v2 de base); `block.text` só muda por divisão em fronteira de linha, sempre como substring exata,
 e o `render_map` cobre os mesmos intervalos do Markdown. O v2 enriquecido é validado pelo validador do contrato
-(cópia empacotada, idêntica em bytes a scripts/validar_modelo_v2.py), só pelas invariantes, sem `jsonschema`;
-violação é erro `internal`.
+(cópia empacotada, idêntica em bytes a scripts/validar_modelo_v2.py), só pelas invariantes, sem `jsonschema`.
+
+Isolamento (tentativa 2 da E3): o enriquecimento nunca faz falhar uma conversão que a base conclui. Exceção de
+qualquer módulo, ou v2 enriquecido que viole o contrato, devolve o v2 de BASE com o aviso de documento
+`enrich_failed: <módulo>` (sem trecho de conteúdo). Só o v2 de base inválido continua sendo erro `internal`.
 """
 from __future__ import annotations
 
 import importlib.util
+import marshal
 from pathlib import Path
 from typing import Any
 
 from ..model import Document
 from ..model_v2 import ProjecaoDivergente
-from . import fatos, footnotes, furniture, pagination, sinais, structure, tables
+from . import fatos, sinais
 
 _VALIDADOR = Path(__file__).resolve().parent / "contrato" / "scripts" / "validar_modelo_v2.py"
 _mod = None
@@ -52,25 +56,53 @@ def validar(v2: dict[str, Any], estrutura: bool = False) -> list[tuple[str, str]
         return [("estrutura_incompleta", repr(exc))]
 
 
+class FalhaDeEnriquecimento(Exception):
+    """Falha isolada do enriquecimento: o módulo (ou "contrato") que falhou, sem conteúdo do documento."""
+
+    def __init__(self, modulo: str):
+        super().__init__(modulo)
+        self.modulo = modulo
+
+
 def enriquecer(v2: dict[str, Any], documento: Document, snapshot: Path | None = None) -> dict[str, Any]:
-    """Enriquece `v2` no lugar e o devolve. Não lê nem altera o Markdown."""
-    ctx = fatos.coletar(v2, documento, snapshot)
+    """Enriquece `v2` no lugar e o devolve. Não lê nem altera o Markdown. Falha de módulo vira FalhaDeEnriquecimento."""
+    etapa, ctx = "fatos", None
     try:
-        furniture.aplicar(ctx)
-        pagination.aplicar(ctx)
-        footnotes.aplicar(ctx)
-        structure.aplicar(ctx)
-        tables.aplicar(ctx)
+        ctx = fatos.coletar(v2, documento, snapshot)
+        if ctx.tipo == "pdf":  # módulos de layout só carregam para PDF: fonte de texto não paga a importação
+            from . import footnotes, furniture, pagination, structure, tables
+            for etapa, modulo in (("pagination", pagination), ("furniture", furniture), ("footnotes", footnotes),
+                                  ("structure", structure), ("tables", tables)):
+                modulo.aplicar(ctx)
+        etapa = "sinais"
         sinais.aplicar(ctx)
+    except Exception as exc:
+        raise FalhaDeEnriquecimento(etapa) from exc
     finally:
-        ctx.fechar()
+        if ctx is not None:
+            ctx.fechar()
     return v2
 
 
 def enriquecer_e_validar(v2: dict[str, Any], documento: Document, snapshot: Path | None = None) -> dict[str, Any]:
-    enriquecer(v2, documento, snapshot)
-    erros = validar(v2)
-    if erros:
-        codigo, detalhe = erros[0]
-        raise ProjecaoDivergente(f"v2 enriquecido viola o contrato: {codigo}: {detalhe}"[:500])
-    return v2
+    """v2 enriquecido e válido; senão o v2 de base com `enrich_failed`; v2 de base inválido é erro `internal`."""
+    base = marshal.loads(marshal.dumps(v2))  # cópia do v2 de base antes de qualquer mutação (só tipos JSON)
+    try:
+        enriquecer(v2, documento, snapshot)
+        try:
+            erros = validar(v2)
+        except Exception as exc:
+            raise FalhaDeEnriquecimento("contrato") from exc
+        if erros:
+            raise FalhaDeEnriquecimento("contrato")
+        return v2
+    except FalhaDeEnriquecimento as falha:
+        base["warnings"].append(f"enrich_failed: {falha.modulo}")
+        try:
+            erros = validar(base)
+        except Exception as exc:
+            raise ProjecaoDivergente(f"v2 de base viola o contrato: {type(exc).__name__}") from exc
+        if erros:
+            codigo, detalhe = erros[0]
+            raise ProjecaoDivergente(f"v2 de base viola o contrato: {codigo}: {detalhe}"[:500])
+        return base
