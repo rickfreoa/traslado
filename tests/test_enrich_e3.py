@@ -198,6 +198,14 @@ class SinaisK4K6(unittest.TestCase):
                                  | {"utf8_as_1252": 0, "detached_diacritics": 0})
         self.assertGreater(sinais.codificacao("Presta c¸ ˜ao de contas")["detached_diacritics"], 0)
 
+    def test_sinais_lineares_em_texto_sem_espaco(self):
+        import time
+        cjk = "".join(chr(0x4E00 + (i * 7919) % 20000) for i in range(60000))
+        t0 = time.perf_counter()
+        sinais.codificacao(cjk)
+        sinais.legibilidade(cjk)
+        self.assertLess(time.perf_counter() - t0, 1.0)
+
     def test_repeticao_degenerada(self):
         linha = "Os administradores tomaram posse mediante termo lavrado no livro próprio."
         ruido = [linha, linha.replace("o l", "o-l"), linha.upper(), linha + " e", "x " + linha, linha]

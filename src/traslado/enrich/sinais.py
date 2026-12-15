@@ -103,39 +103,32 @@ def _utf8_como_1252(texto: str) -> int:
     return n
 
 
+_TOKEN = re.compile(r"\S+")
+_BORDAS_TOKEN = ".,;:!?()[]{}\"'«»“”"
+
+
 def _mac_roman(texto: str) -> tuple[int, int]:
     """Caractere não minúsculo, não ASCII, dentro de palavra minúscula: a favor se, lido como Mac Roman e regravado
-    em Windows-1252, vira letra acentuada; contra se não vira."""
+    em Windows-1252, vira letra acentuada; contra se não vira. Uma passada pelos tokens: linear no texto."""
     a_favor = contra = 0
-    vistos = set()
-    for m in _NAO_ASCII.finditer(texto):
-        c = m.group()
-        if c.islower() or c in _APOSTROFO_POSSIVEL or c.isspace():
+    for m in _TOKEN.finditer(texto):
+        token = m.group()
+        if token.isascii():
             continue
-        i = m.start()
-        ini = i
-        while ini > 0 and not texto[ini - 1].isspace():
-            ini -= 1
-        fim = i
-        while fim < len(texto) and not texto[fim].isspace():
-            fim += 1
-        token = texto[ini:fim]
-        recorte = token.strip(".,;:!?()[]{}\"'«»“”")
-        desloc = token.find(recorte)
-        pos = i - ini - desloc
-        if (ini, pos) in vistos or pos < 1 or pos >= len(recorte):
+        palavra = token.strip(_BORDAS_TOKEN)
+        if len(palavra) < 2 or not any("a" <= x <= "z" for x in palavra) or any("A" <= x <= "Z" for x in palavra[1:]):
             continue
-        vistos.add((ini, pos))
-        if len(recorte) < 2 or not any("a" <= x <= "z" for x in recorte) or any("A" <= x <= "Z" for x in recorte[1:]):
-            continue
-        try:
-            alt = c.encode("mac_roman").decode("cp1252")
-        except (UnicodeEncodeError, UnicodeDecodeError):
-            continue
-        if alt in _LETRAS_PT and alt.islower():
-            a_favor += 1
-        else:
-            contra += 1
+        for c in palavra[1:]:
+            if ord(c) < 0x80 or c.islower() or c in _APOSTROFO_POSSIVEL:
+                continue
+            try:
+                alt = c.encode("mac_roman").decode("cp1252")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                continue
+            if alt in _LETRAS_PT and alt.islower():
+                a_favor += 1
+            else:
+                contra += 1
     return a_favor, contra
 
 
