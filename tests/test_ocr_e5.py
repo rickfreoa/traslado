@@ -301,7 +301,7 @@ class SemRede(unittest.TestCase):
             for f in fx:
                 if f.stem in ("c31-deslocado-29", "c27-cp1252-txt", "c34-exif-6", "c30-meta-charset", "c11-reinicio-por-pagina"):
                     casos.append((f.name, f, _opcoes(language="eng")))
-        convertidos = 0
+        convertidos = elegiveis = 0
         for nome, f, op in casos:
             with self.subTest(entrada=nome):
                 registro = self.dir / "reg" / (nome.replace("[", "_").replace("]", "") + ".txt")
@@ -310,10 +310,14 @@ class SemRede(unittest.TestCase):
                                     prefixo=[sys.executable, "-P", str(gancho), str(registro)])
                 self.assertFalse(registro.exists(), registro.read_text(encoding="utf-8") if registro.exists() else "")
                 if tess is not None or not (f.suffix in (".png", ".jpg") or "escaneado" in nome or "[ocr" in nome):
+                    elegiveis += 1
                     self.assertEqual(rc, 0, nome)
                     self.assertIsNotNone(saida["md"], nome)
                     convertidos += 1
-        self.assertGreaterEqual(convertidos, 14)
+        # Todo caso elegivel no ambiente converte; sem Tesseract ou sem benchmarks/ (pacote de release) ha menos casos,
+        # mas os dez formatos nativos sempre entram.
+        self.assertEqual(convertidos, elegiveis)
+        self.assertGreaterEqual(elegiveis, 10)
 
     def test_supervisor_sem_rede(self):
         """O supervisor (runner.execute) também não abre rede; o gancho só registra enquanto está armado."""
