@@ -2,6 +2,39 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## 3.0.0 (candidata, 15/12/2026)
+
+O caminho padrão (`traslado convert` sem `--schema`, a interface Tk e a Biblioteca) continua no contrato da 2.x e no motor `classic`. O que é novo fica atrás de opção experimental ou só no modelo v2.
+
+### O que entrou
+
+- **Modelo v2** (`docs/contratos/modelo-v2.schema.json`): blocos com papéis, geometria de página, `render_map` do Markdown, seções, notas, relações e sinais de qualidade, construído sobre o `classic`. A saída `--schema 1` é projetada desse modelo no worker e conferida contra a apresentação do `classic`; divergência é erro de integridade (`internal`), sem saída publicada.
+- **`traslado convert --schema 2` (experimental)**: grava `document.json` v2 enriquecido, o mesmo `document.md` do caminho padrão, `chunks-v2.jsonl` (com `--chunks`) e `LEIA-AVISOS.txt`, com `manifest.json` em `schema_version` 2. O worker valida o v2 e os chunks v2 pelas invariantes do contrato. `--schema 1` é o padrão e não muda nada. O esquema 2 pode mudar na série 3.x sem aviso.
+- **Enriquecimento do v2** por módulos próprios: notas de rodapé (chamada e corpo ligados), página impressa (rótulos de `/PageLabels` do catálogo e fólios observados), mobiliário (cabeçalho, rodapé, fólio e texto girado repetido), estrutura de seções e tabelas. Falha de módulo devolve o v2 de base com o aviso `enrich_failed: <módulo>`, sem derrubar a conversão.
+- **Sinais K4 a K6**, só no v2: texto nativo ilegível (`native_text_illegible_suspect`, com alfabeto deslocado), glifos de uso privado (`private_use_glyphs`), codificação trocada (`encoding_mismatch_suspect`) e diacríticos soltos (`detached_diacritics_suspect`). Não entram no `document.md`, no `chunks.jsonl` nem no `document.json` v1.
+- **K2, codificação de entrada** das fontes de texto (TXT, MD, JSON, XML, CSV e HTML): BOM, declaração e recuo para Windows-1252. Arquivo Windows-1252 que a 2.x recusava como `malformed` passa a converter com o aviso `source_encoding_inferred`; byte indefinido continua `malformed`.
+- **K3, orientação EXIF**: imagem com marca EXIF de 2 a 8 é girada antes do OCR e do asset, com o aviso `exif_orientation_applied`.
+- **Chunks v2** (`docs/contratos/chunks-v2.schema.json`): os mesmos intervalos dos chunks v1, com contexto de seção, páginas impressas confirmadas e notas ligadas; `embed_text` e chunks compostos são capacidades opcionais do emissor de teste.
+- **Interface web local experimental** (`traslado web`): servidor da biblioteca padrão em 127.0.0.1, porta efêmera, token de sessão, conferência de Host, Origin e Sec-Fetch-Site e CSP sem script inline; claro e escuro pelo sistema. `traslado gui` e os atalhos continuam abrindo a interface Tk.
+- Interface Tk: limite de campo com contraste de 4,1:1, foco na cor de acento, botão desabilitado legível, estados de hover e pressionado.
+- `lifecycle` decomposto em pacote, sem mudança de comportamento, com caracterização gravada antes da decomposição.
+
+### Correções
+
+- Sobrescrita (`--overwrite`) aceita resultado anterior gravado por conversor 3.x e manifesto de esquema 2; antes, a regra só reconhecia conversor 1.x e 2.x e recusaria toda saída da própria 3.0.0.
+- Fonte de texto em Windows-1252 (K2, acima): deixa de falhar como `malformed`.
+- No v2, durante o ciclo: `render_map` reconhece todo branco Unicode que a renderização remove (bloco não explicável é erro de integridade); rótulos de página do catálogo com PDFDocEncoding e BOM UTF-8, rótulo vazio e `/S`, `/P` e `/St` indiretos; rótulo declarado vazio não se compara com o fólio.
+
+### Fica para a 3.1
+
+RapidOCR, servidor MCP, `--ocr-illegible` (roteamento a OCR por ilegibilidade, que depende de corpus de ao menos 1.000 páginas com texto de referência), motor `pymupdf2` e `omit` do mobiliário.
+
+### Limites declarados do caminho padrão
+
+- `document.md` e `chunks.jsonl` idênticos aos da 2.x, salvo documentos das classes A (codificação de entrada, K2) e B (orientação EXIF, K3).
+- Por isso continuam os limites da 2.x: hierarquia de títulos, hífen de palavra composta na quebra de linha, parágrafos que atravessam páginas e colunas, repetição de texto no OCR, CSV separado por `;` e OCR de página muito degradada.
+- No v2: página só de minúsculas com fonte de códigos +29 sai com k = −3 (a página é marcada do mesmo modo); página de siglas de três letras pode marcar até cerca de 1%; texto girado em página única não recebe papel por posição.
+
 ## 2.0.3 (19/11/2026)
 
 - OCR fora da instalação gerenciada (Tesseract do sistema, como em servidor): a dica de `needs_ocr` no Linux passa a incluir os pacotes de cada idioma pedido (`tesseract-ocr-<código>` no Debian e Ubuntu, `tesseract-langpack-<código>` no Fedora e RHEL, `tesseract-data-<código>` no Arch, `tesseract-ocr-data-<código>` no Alpine); no openSUSE e em distribuição desconhecida, nomeia os idiomas sem inventar pacote. No macOS, `brew install tesseract tesseract-lang`. Antes, a dica mandava instalar só o pacote base, que traz no máximo inglês; como o OCR exige todos os idiomas pedidos, quem a seguia continuava com `needs_ocr` em todas as páginas escaneadas.

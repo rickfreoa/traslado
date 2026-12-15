@@ -164,8 +164,28 @@ def chamar(n: Normalizador, func, *args, **kwargs) -> dict:
     return r
 
 
+# Versão em que esperado.json foi gravado. A caracterização é do comportamento, não do número da versão: cada
+# cenário roda com a versão fixada nesta, de modo que a troca de traslado.__version__ (regra da versão única) não
+# reescreve o registro. Entradas literais de versão dos cenários (validate_version, update_release) ficam como estão.
+VERSAO_GRAVADA = "2.0.3"
+
+
+def _versao_fixada():
+    import contextlib
+    import traslado
+    from traslado.lifecycle import install, legacy_windows
+    atual = traslado.__version__
+    pilha = contextlib.ExitStack()
+    for modulo in (traslado, lifecycle, install, legacy_windows, sys.modules[__name__]):
+        pilha.enter_context(mock.patch.object(modulo, "__version__", VERSAO_GRAVADA))
+    funcao = legacy_windows.handle_legacy_windows  # padrão de argumento nomeado, avaliado na importação
+    padroes = {k: VERSAO_GRAVADA if v == atual else v for k, v in (funcao.__kwdefaults__ or {}).items()}
+    pilha.enter_context(mock.patch.object(funcao, "__kwdefaults__", padroes))
+    return pilha
+
+
 def executar(nome: str) -> dict:
-    with tempfile.TemporaryDirectory(prefix="trasl-carac-") as raw:
+    with tempfile.TemporaryDirectory(prefix="trasl-carac-") as raw, _versao_fixada():
         tmp = Path(raw)
         return CENARIOS[nome](tmp, Normalizador(tmp))
 
