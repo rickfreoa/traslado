@@ -362,6 +362,36 @@ class RotulosDoCatalogo(unittest.TestCase):
         self.assertEqual(rotulos.ler(self._pdf(2, "<</Nums[0]>>")), (None, False))
         self.assertEqual(rotulos.ler(self._pdf(2, None)), (None, True))
 
+    def test_string_de_texto_pdfdocencoding_e_boms(self):
+        from traslado.enrich import rotulos
+        # Sem BOM: PDFDocEncoding (ISO 32000-1, Anexo D): 0x84 travessão, 0x85 meia-risca, 0x8D e 0x8E aspas
+        # duplas, 0x8F e 0x90 aspas simples, 0x93 ligadura fi, 0xA0 euro, 0xE7 ç; 0x9F não tem caractere atribuído
+        # e invalida só o seu intervalo. BOM UTF-16BE e BOM UTF-8 (PDF 2.0); UTF-8 inválido após o BOM também.
+        doc = self._pdf(6, "<</Nums[0<</P<41848520>>>1<</P<8D788E8F7990>>>2<</P<93A0E7>>>3<</P<9F>>>"
+                           "4<</P<FEFF00C700E3>>>5<</P<EFBBBFC3A7C3A3>>>]>>")
+        self.assertEqual(rotulos.ler(doc), (["A\u2014\u2013 ", "\u201cx\u201d\u2018y\u2019", "\ufb01\u20ac\u00e7", None,
+                                             "\u00c7\u00e3", "\u00e7\u00e3"], True))
+        doc = self._pdf(2, "<</Nums[0<</P<EFBBBFC3>>>1<</P<FEFF00>>>]>>")
+        self.assertEqual(rotulos.ler(doc), ([None, None], True))
+
+    def test_intervalo_sem_estilo_e_sem_prefixo_da_rotulo_vazio(self):
+        from traslado.enrich import rotulos
+        # ISO 32000-1, 12.4.2: sem /S não há parte numérica; sem /P e sem /S o rótulo é a cadeia vazia, não ausente.
+        doc = self._pdf(4, "<</Nums[0<<>>1<</St 5>>2<</P(Capa)>>3<</S/D>>]>>")
+        self.assertEqual(rotulos.ler(doc), (["", "", "Capa", "1"], True))
+
+    def test_estilo_prefixo_e_inicio_por_referencia_indireta(self):
+        from traslado.enrich import rotulos
+        doc = self._pdf(4, None)
+        refs = []
+        for valor in ("/r", "(A-)", "3", "/D"):
+            x = doc.get_new_xref()
+            doc.update_object(x, valor)
+            refs.append(x)
+        doc.xref_set_key(doc.pdf_catalog(), "PageLabels",
+                         "<</Nums[0<</S %d 0 R/P %d 0 R/St %d 0 R>>2<</S %d 0 R>>3<</S %d 0 R>>]>>" % (*refs, 9999))
+        self.assertEqual(rotulos.ler(doc), (["A-iii", "A-iv", "1", None], True))
+
 
 # --------------------------------------------------------------------------------------------- blocos (divisão)
 class DivisaoDeBloco(unittest.TestCase):
