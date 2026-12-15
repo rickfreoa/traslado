@@ -90,8 +90,24 @@ def enriquecer_e_validar(v2: dict[str, Any], documento: Document, snapshot: Path
 
     `refazer_base`, se dado, reconstrói o v2 de base (determinístico) só em caso de falha; sem ele, guarda-se uma
     cópia antes de qualquer mutação."""
+    if not modelo_atual(documento, v2):
+        # Document de revisão anterior (testes de paridade com o classic antigo): enriquecimento e validação são
+        # pulados explicitamente, como na E2; a saída --schema 1 já foi emitida e não depende disso.
+        v2["warnings"].append("enrich_skipped_legacy_model")
+        return v2
     base = refazer_base if refazer_base is not None else marshal.loads(marshal.dumps(v2))
     return _enriquecer_isolado(v2, base, documento, snapshot)
+
+
+def modelo_atual(documento: Document, v2: dict[str, Any]) -> bool:
+    """O Document vem do extrator atual: blocos com o campo `lines` e, em PDF, páginas com geometria registrada."""
+    pdf = fatos.tipo_da_fonte(v2.get("source_name", "")) == "pdf"
+    for page in getattr(documento, "pages", []):
+        if pdf and page.blocks and not hasattr(page, "geometry"):
+            return False
+        if any(not hasattr(b, "lines") for b in page.blocks):
+            return False
+    return True
 
 
 def _enriquecer_isolado(v2, base, documento, snapshot):

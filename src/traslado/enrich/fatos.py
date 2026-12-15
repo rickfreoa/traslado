@@ -207,11 +207,11 @@ def coletar(v2: dict, documento: Document, snapshot: Path | None) -> Contexto:
     modelos = list(documento.pages)
     for i, pv in enumerate(v2["pages"]):
         modelo = modelos[i] if i < len(modelos) and modelos[i].number == pv["index"] else None
-        brutos = modelo.blocks if modelo is not None else []
+        brutos = getattr(modelo, "blocks", None) or [] if modelo is not None else []
         blocos = []
         for k, bv in enumerate(pv["blocks"]):
             bruto = brutos[k] if k < len(brutos) and brutos[k].text == bv["text"] else None
-            linhas = bruto.lines if bruto is not None else None
+            linhas = getattr(bruto, "lines", None) if bruto is not None else None
             dirs = getattr(bruto, "line_dirs", None) if linhas else None
             bf = BlocoF(bv, linhas, direcoes=dirs if dirs is not None and len(dirs) == len(linhas) else None)
             blocos.append(bf)

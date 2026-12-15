@@ -191,7 +191,7 @@ def aplicar(ctx: Contexto) -> None:
             em = codificacao(texto)
             qs["encoding_mismatch"] = em
         elif ctx.tipo == "pdf":
-            nativo = (modelo.native_text if modelo is not None else None) or ""
+            nativo = getattr(modelo, "native_text", None) or ""
             tx = legibilidade(nativo)
             qs["text"] = tx
             if tx["shifted_alphabet"] is not None or (tx["private_use_ratio"] >= 0.30 and tx["nonspace_chars"] >= 100):
