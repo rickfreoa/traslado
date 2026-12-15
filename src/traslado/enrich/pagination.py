@@ -8,7 +8,7 @@ isolado, `inferred`. Sem fólio, nunca `confirmed`: a sequência dos vizinhos po
 Página escaneada (rota `ocr` ou página-imagem no original) nunca é `confirmed`: o melhor estado é `inferred`.
 O fólio é procurado só em blocos de uma linha nas faixas de margem: número isolado, `p. 12`, `pág. 12`,
 `Página 12`, `— 12 —` ou romano canônico em uma só caixa; romano isolado só conta se coerente com a sequência
-(vizinho observado ou declarado) ou se vier decorado.
+(vizinho observado ou declarado), se vier decorado ou se for igual ao declarado da própria página.
 """
 from __future__ import annotations
 
@@ -102,12 +102,12 @@ def aplicar(ctx: Contexto) -> None:
             if 0 <= j < n and any(w is not None and w[0] == v[0] and w[1] - v[1] == j - i for w in (brutos[j], decl[j])):
                 return True
         return False
-    # Romano isolado só conta como fólio coerente com a sequência (vizinho observado ou declarado) ou decorado;
-    # algarismo arábico isolado na faixa conta sempre.
+    # Romano isolado só conta como fólio coerente com a sequência (vizinho observado ou declarado), decorado ou igual
+    # ao declarado da própria página (mesmo valor e caixa); algarismo arábico isolado na faixa conta sempre.
     obs = []
     for i, (c, blocos) in enumerate(cands):
         v = brutos[i]
-        aceito = c is not None and v is not None and (v[0] == "arabic" or c[1] or vizinho_coerente(i, v))
+        aceito = c is not None and v is not None and (v[0] == "arabic" or c[1] or v == decl[i] or vizinho_coerente(i, v))
         obs.append(c[0] if aceito else None)
         ctx.paginas[i].folios = blocos if aceito else []
     vals = [None if o is None else _valor(o) for o in obs]

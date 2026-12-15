@@ -288,9 +288,17 @@ class PaginaImpressa(unittest.TestCase):
         ctx = self._ctx([None, None, None], ["i", "ii", "iii"])
         pagination.aplicar(ctx)
         self.assertEqual([p.v2["labels"]["observed"] for p in ctx.paginas], ["i", "ii", "iii"])
-        ctx = self._ctx(["xiv"], ["xiv"])  # coerente com o declarado da própria página: não é vizinho
+        # Romano isolado igual ao declarado da própria página (mesmo valor): basta, sem vizinho, para observed e
+        # confirmed. Declarado de outro valor, ou de outra caixa, não basta.
+        ctx = self._ctx(["xiv"], ["xiv"])
         pagination.aplicar(ctx)
-        self.assertIsNone(ctx.paginas[0].v2["labels"]["observed"])
+        self.assertEqual((ctx.paginas[0].v2["labels"]["observed"], ctx.paginas[0].v2["labels"]["state"]),
+                         ("xiv", "confirmed"))
+        for declarado in ("xv", "XIV", "14", ""):
+            with self.subTest(declarado=declarado):
+                ctx = self._ctx([declarado], ["xiv"])
+                pagination.aplicar(ctx)
+                self.assertIsNone(ctx.paginas[0].v2["labels"]["observed"])
         ctx = self._ctx([None, "v"], ["iv", None])  # vizinho declarado em sequência
         pagination.aplicar(ctx)
         self.assertEqual(ctx.paginas[0].v2["labels"]["observed"], "iv")
