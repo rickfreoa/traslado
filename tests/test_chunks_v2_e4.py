@@ -17,11 +17,8 @@ import importlib.util
 import json
 from pathlib import Path
 import random
-import sys
-import tempfile
 import types
 import unittest
-from unittest.mock import patch
 
 from traslado import chunks_v2
 from traslado.chunks import _iter_chunks
