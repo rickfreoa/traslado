@@ -15,8 +15,7 @@ Os avisos de K4 a K6 existem só no v2 (14.7, item 7).
 """
 from __future__ import annotations
 
-from difflib import SequenceMatcher
-from importlib import resources
+from pathlib import Path
 import re
 
 from .fatos import Contexto
@@ -30,7 +29,7 @@ def lexico() -> frozenset[str]:
     """Léxico versionado do pré-registro (14.6), cópia empacotada de docs/pre-registro/lexico-comum.txt."""
     global _LEXICO
     if _LEXICO is None:
-        texto = resources.files(__package__).joinpath("lexico-comum.txt").read_text(encoding="utf-8")
+        texto = (Path(__file__).resolve().parent / "lexico-comum.txt").read_text(encoding="utf-8")
         _LEXICO = frozenset(p.strip() for p in texto.splitlines() if p.strip())
     return _LEXICO
 
@@ -52,11 +51,12 @@ def _deslocar(token: str, k: int) -> str:
 
 def legibilidade(texto: str) -> dict:
     tokens = texto.split()
-    palavras = [p for p in (_bordas(t) for t in tokens) if p]
+    palavras = [t.lower() if t.isalnum() else _bordas(t) for t in tokens]
+    palavras = [p for p in palavras if p]
     lex = lexico()
     n = len(palavras)
     nao_brancos = sum(map(len, tokens))
-    razao = (sum(1 for p in palavras if p in lex) / n) if n else 0.0
+    razao = (sum(map(lex.__contains__, palavras)) / n) if n else 0.0
     desl = None
     if n >= 25 and razao < 0.02:
         crus = [t for t in tokens if _bordas(t)]
@@ -155,6 +155,7 @@ def codificacao(texto: str) -> dict:
 def _repeticao(texto: str) -> float:
     """Repetição degenerada (C26): fração das linhas no maior grupo de linhas quase iguais (razão ≥ 0,8, 5+ palavras),
     quando o grupo tem ao menos 5 linhas; senão 0."""
+    from difflib import SequenceMatcher  # só em página de OCR
     todas = [" ".join(re.sub(r"[^\w\s]", " ", ln.lower()).split()) for ln in texto.splitlines()]
     linhas = [ln for ln in todas if len(ln.split()) >= 5][:400]
     grupos: list[list[str]] = []
