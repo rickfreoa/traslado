@@ -49,6 +49,42 @@ def _deslocar(token: str, k: int) -> str:
     return "".join(chr(o + k) if 0x21 <= (o := ord(c)) <= 0x7E and 0x21 <= o + k <= 0x7E else c for c in token)
 
 
+_PONTUACAO_ASCII = "".join(chr(c) for c in range(0x80) if not chr(c).isalnum() and not chr(c).isspace())
+_TABELAS: dict[int, dict[int, int]] = {}
+
+
+def _tabela(k: int) -> dict[int, int]:
+    t = _TABELAS.get(k)
+    if t is None:
+        t = _TABELAS[k] = {o: o + k for o in range(0x21, 0x7F) if 0x21 <= o + k <= 0x7E}
+    return t
+
+
+def _deslocamento(tokens: list[str], n: int, lex: frozenset[str]) -> dict | None:
+    """Teste positivo do 14.7, itens 1 e 2. Token só ASCII: desloca-se o texto inteiro por tabela (str.translate) e
+    as bordas não alfanuméricas ASCII se aparam em laço de C; token com outro caractere segue o caminho exato."""
+    from itertools import repeat
+    crus = [t for t in tokens if _bordas(t)]
+    ascii_ = [t for t in crus if t.isascii()]
+    outros = [t for t in crus if not t.isascii()]
+    junto = " ".join(ascii_)
+    melhor = None
+    for k in sorted((k for k in range(-64, 65) if k), key=lambda k: (abs(k), k < 0)):
+        partes = junto.translate(_tabela(k)).lower().split(" ") if ascii_ else []
+        acertos = sum(map(lex.__contains__, map(str.strip, partes, repeat(_PONTUACAO_ASCII))))
+        acertos += sum(1 for t in outros if _bordas(_deslocar(t, k)) in lex)
+        if melhor is None or acertos > melhor[1]:
+            melhor = (k, acertos)
+    if melhor is None or melhor[1] / n < 0.10:
+        return None
+    k = melhor[0]
+    achadas = [w for w in (_bordas(_deslocar(t, k)) for t in crus) if w in lex]
+    distintas = set(achadas)
+    if len(distintas) >= 4 and sum(1 for w in distintas if len(w) >= 3) >= 2:
+        return {"k": k, "ratio_after": len(achadas) / n}
+    return None
+
+
 def legibilidade(texto: str) -> dict:
     tokens = texto.split()
     palavras = [t.lower() if t.isalnum() else _bordas(t) for t in tokens]
@@ -59,17 +95,7 @@ def legibilidade(texto: str) -> dict:
     razao = (sum(map(lex.__contains__, palavras)) / n) if n else 0.0
     desl = None
     if n >= 25 and razao < 0.02:
-        crus = [t for t in tokens if _bordas(t)]
-        melhor = None
-        for k in sorted((k for k in range(-64, 65) if k), key=lambda k: (abs(k), k < 0)):
-            achadas = [w for w in (_bordas(_deslocar(t, k)) for t in crus) if w in lex]
-            r = len(achadas) / n
-            if melhor is None or r > melhor[1]:
-                melhor = (k, r, achadas)
-        if melhor is not None and melhor[1] >= 0.10:
-            distintas = set(melhor[2])
-            if len(distintas) >= 4 and sum(1 for w in distintas if len(w) >= 3) >= 2:
-                desl = {"k": melhor[0], "ratio_after": melhor[1]}
+        desl = _deslocamento(tokens, n, lex)
     return {"common_word_ratio": razao,
             "private_use_ratio": (len(_PUA.findall(texto)) / nao_brancos) if nao_brancos else 0.0,
             "control_ratio": (len(_CONTROLE.findall(texto)) / nao_brancos) if nao_brancos else 0.0,

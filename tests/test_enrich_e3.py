@@ -173,6 +173,29 @@ class SinaisK4K6(unittest.TestCase):
         self.assertEqual(sinais.legibilidade(cesar)["shifted_alphabet"]["k"], -3)
         self.assertIsNone(sinais.legibilidade(self.LEGIVEL)["shifted_alphabet"])
 
+    def test_teste_de_deslocamento_rapido_equivale_ao_exato(self):
+        import random
+        rnd = random.Random(14)
+        alfabeto = [chr(c) for c in range(0x01, 0x7F) if not chr(c).isspace()] + list("çãé“”—\uf0b7")
+        lex = sinais.lexico()
+        for _ in range(40):
+            tokens = ["".join(rnd.choice(alfabeto) for _ in range(rnd.randint(1, 7))) for _ in range(rnd.randint(25, 60))]
+            tokens += [sinais._deslocar(w.capitalize(), -29) for w in rnd.sample(sorted(lex), 12)]
+            crus = [t for t in tokens if sinais._bordas(t)]  # palavras do texto original (14.7, item 1)
+            n = len(crus)
+            melhor = None
+            for k in sorted((k for k in range(-64, 65) if k), key=lambda k: (abs(k), k < 0)):
+                r = sum(1 for t in crus if sinais._bordas(sinais._deslocar(t, k)) in lex)
+                if melhor is None or r > melhor[1]:
+                    melhor = (k, r)
+            rapido = sinais._deslocamento(tokens, n, lex)
+            if rapido is not None:
+                self.assertEqual((rapido["k"], rapido["ratio_after"]), (melhor[0], melhor[1] / n))
+            else:
+                exato_passa = melhor[1] / n >= 0.10 and (lambda d: len(d) >= 4 and sum(len(w) >= 3 for w in d) >= 2)(
+                    {w for w in (sinais._bordas(sinais._deslocar(t, melhor[0])) for t in crus) if w in lex})
+                self.assertFalse(exato_passa)
+
     def test_negativos_e_guarda_de_tokens_curtos(self):
         for texto in (" ".join(str(i) for i in range(100)), "0 1 " * 40, "I II III IV V VI VII VIII IX X " * 4,
                       " ".join(f"{i} {'ABCDE'[i % 5]}" for i in range(1, 60)), "CG EJ WH PA XB DK QK BQ WP LT " * 5,
