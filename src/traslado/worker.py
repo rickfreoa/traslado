@@ -117,6 +117,13 @@ def main() -> int:
         if request.get("v2_out"):
             # Measurement hook (E2 gate): the runner never sets it; the v2 goes outside the published package.
             Path(request["v2_out"]).write_text(json.dumps(v2, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        if request.get("chunks_v2_out"):
+            # E4 (3.0.0): chunks v2 only on the v2 path (scripts/emitir_v2.py), outside the published package, from the
+            # same ranges as the v1 chunks; --schema 1 and chunks.jsonl are untouched.
+            from .chunks_v2 import OpcoesChunksV2, emitir as emitir_chunks_v2
+            emitir_chunks_v2(v2, markdown, projected, reprojected, Path(request["chunks_v2_out"]),
+                             size_chars=options.chunk_size_chars, overlap_chars=options.chunk_overlap_chars,
+                             opcoes=OpcoesChunksV2.de_pedido(request.get("chunks_v2")))
         (workspace / "progress.json").unlink(missing_ok=True)
         (workspace / ".progress.json.tmp").unlink(missing_ok=True)
         total = sum(p.stat().st_size for p in workspace.rglob("*") if p.is_file())

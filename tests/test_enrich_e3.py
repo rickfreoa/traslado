@@ -37,6 +37,7 @@ SRC = Path(enrich.__file__).resolve().parents[2]
 CORPUS = RAIZ / "benchmarks" / "corpus-a"
 EMISSOR = RAIZ / "scripts" / "emitir_v2.py"
 VALIDADOR = RAIZ / "scripts" / "validar_modelo_v2.py"
+VALIDADOR_CK = RAIZ / "scripts" / "validar_chunks_v2.py"
 TEM_PDF = importlib.util.find_spec("fitz") is not None and importlib.util.find_spec("PIL") is not None
 TEM_JSONSCHEMA = importlib.util.find_spec("jsonschema") is not None
 BASE_E2 = "24c20aa"
@@ -688,17 +689,19 @@ def _rodar(cmd, env=None, cwd=None, timeout=900):
     return subprocess.run(cmd, env=env, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
 
 
-def _worker(src: Path, fonte: Path, destino: Path) -> tuple[int, dict]:
-    """Roda o worker de `src` com chunks; devolve código e {md, chunks, json (v1 sem duração), avisos, v2}."""
+def _worker(src: Path, fonte: Path, destino: Path, chunks_v2: dict | None = None, **opcoes_v1) -> tuple[int, dict]:
+    """Roda o worker de `src` com chunks; devolve código e {md, chunks (todo o diretório chunks/ v1), json (v1 sem
+    duração), avisos, v2, chunks_v2 (bytes de chunks-v2.jsonl, pedido sempre; o worker da base E2 o ignora)}."""
     destino.mkdir(parents=True)
     snapshot = destino / ("input" + fonte.suffix.lower())
     shutil.copyfile(fonte, snapshot)
     (destino / "pacote").mkdir()
-    opcoes = {k: v for k, v in asdict(Options(chunks=True)).items() if k != "legacy" or v}
+    opcoes = {k: v for k, v in asdict(Options(chunks=True, **opcoes_v1)).items() if k != "legacy" or v}
     pedido = destino / "request.json"
     pedido.write_text(json.dumps({"source_name": fonte.name, "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
                                   "snapshot": str(snapshot), "workspace": str(destino / "pacote"), "options": opcoes,
-                                  "v2_out": str(destino / "v2.json")}), encoding="utf-8")
+                                  "v2_out": str(destino / "v2.json"), "chunks_v2_out": str(destino / "chunks-v2.jsonl"),
+                                  "chunks_v2": chunks_v2 or {}}), encoding="utf-8")
     env = dict(os.environ, PYTHONPATH=str(src))
     rc = _rodar([sys.executable, "-P", "-m", "traslado.worker", str(pedido)], env=env, cwd=destino).returncode
     pacote = destino / "pacote"
@@ -708,8 +711,16 @@ def _worker(src: Path, fonte: Path, destino: Path) -> tuple[int, dict]:
         v1 = json.loads((pacote / "document.json").read_text(encoding="utf-8"))
         v1.pop("duration_seconds", None)
     v2 = json.loads((destino / "v2.json").read_text(encoding="utf-8")) if (destino / "v2.json").is_file() else None
-    return rc, {"md": leia(pacote / "document.md"), "chunks": leia(pacote / "chunks" / "chunks.jsonl"), "json": v1,
-                "avisos": leia(pacote / "LEIA-AVISOS.txt"), "v2": v2}
+    pasta = pacote / "chunks"
+    chunks = {p.name: p.read_bytes() for p in sorted(pasta.iterdir())} if pasta.is_dir() else None
+    return rc, {"md": leia(pacote / "document.md"), "chunks": chunks, "json": v1,
+                "avisos": leia(pacote / "LEIA-AVISOS.txt"), "v2": v2, "chunks_v2": leia(destino / "chunks-v2.jsonl")}
+
+
+def _validar_chunks_v2(chunks: Path, md: Path, doc: Path) -> tuple[int, str]:
+    """scripts/validar_chunks_v2.py (estrutura, se houver jsonschema, e invariantes); devolve (código, relatório)."""
+    r = _rodar([sys.executable, str(VALIDADOR_CK), str(chunks), str(md), str(doc)])
+    return r.returncode, r.stdout.decode("utf-8", "replace")
 
 
 def _entradas_extras(destino: Path) -> dict[str, Path]:
@@ -910,6 +921,41 @@ class CamadaAE3(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout.decode(errors="replace")[-2000:])
         if TEM_JSONSCHEMA:
             self.assertNotIn(b"jsonschema ausente", r.stdout)
+        # E4: toda fixture que converte tem chunks-v2.jsonl ao lado do document.json, válido pelo validador do contrato
+        # (estrutura e invariantes cruzadas com o document.md e o v2).
+        for doc in docs:
+            with self.subTest(fixture=doc.parent.name):
+                ck = doc.parent / "chunks-v2.jsonl"
+                self.assertTrue(ck.is_file())
+                rc, rel = _validar_chunks_v2(ck, doc.parent / "document.md", doc)
+                self.assertEqual(rc, 0, rel[-2000:])
+                if TEM_JSONSCHEMA:
+                    self.assertNotIn("jsonschema ausente", rel)
+
+    def test_chunks_v2_compostos_e_embed_em_pdf_com_notas(self):
+        """Chunk pequeno (256) e capacidades opcionais ligadas: compostos com a nota ligada e todos válidos."""
+        compostos = 0
+        for nome in ("c11-reinicio-por-pagina", "c12-mesma-marca-notas-distintas", "c13-notas-por-capitulo",
+                     "c16-chamada-repetida", "c17-nota-varios-paragrafos", "c03-romano-arabico"):
+            f = self.fx / f"{nome}.pdf"
+            destino = self.dir / "e4-compostos" / nome
+            rc, saida = _worker(SRC, f, destino, {"embed_text": True, "compostos": True},
+                                chunk_size_chars=256, chunk_overlap_chars=0)
+            with self.subTest(fixture=nome):
+                self.assertEqual(rc, 0)
+                linhas = [json.loads(x) for x in saida["chunks_v2"].decode("utf-8").splitlines()]
+                v1 = [json.loads(x) for x in saida["chunks"]["chunks.jsonl"].decode("utf-8").splitlines()]
+                contiguos = [c for c in linhas if "spans" not in c]
+                self.assertEqual([(c["chunk_id"], c["char_start"], c["char_end"]) for c in contiguos],
+                                 [(c["chunk_id"], c["char_start"], c["char_end"]) for c in v1])
+                self.assertTrue(all("embed_text" in c for c in linhas))
+                compostos += sum(1 for c in linhas if "spans" in c)
+                rc, rel = _validar_chunks_v2(destino / "chunks-v2.jsonl", destino / "pacote" / "document.md",
+                                             destino / "v2.json")
+                self.assertEqual(rc, 0, rel[-2000:])
+                if nome == "c03-romano-arabico":
+                    self.assertTrue(any(c["printed_pages"] for c in linhas))
+        self.assertGreater(compostos, 0)
 
     @unittest.skipUnless((CORPUS / "avaliar.py").is_file(), "avaliar.py ausente")
     def test_oraculo_avaliar_com_executar(self):
@@ -951,6 +997,20 @@ class CamadaAE3(unittest.TestCase):
                 if e["v2"] is not None:
                     self.assertFalse([w for w in e["v2"]["warnings"] if w.startswith("enrich_failed")], f.name)
                 saida = lambda r, x: (r, x["md"], x["chunks"], x["json"], x["avisos"])
+                # E4: chunks v2 pedidos ao worker não mudam nada do --schema 1 (comparado acima, com todo o diretório
+                # chunks/ v1); o worker da base ignora o pedido. Os chunks v2 emitidos são válidos e os contíguos
+                # correspondem um a um aos chunks v1.
+                if rce == 0 and e["v2"] is not None:
+                    self.assertIsNotNone(e["chunks_v2"], f.name)
+                    destino = self.dir / "ni" / "e3" / f.stem
+                    rc, rel = _validar_chunks_v2(destino / "chunks-v2.jsonl", destino / "pacote" / "document.md",
+                                                 destino / "v2.json")
+                    self.assertEqual(rc, 0, rel[-2000:])
+                    v1 = [json.loads(x) for x in e["chunks"]["chunks.jsonl"].decode("utf-8").splitlines()]
+                    v2c = [json.loads(x) for x in e["chunks_v2"].decode("utf-8").splitlines()]
+                    self.assertEqual([(c["chunk_id"], c["index"], c["char_start"], c["char_end"], c["text"]) for c in v2c],
+                                     [(c["chunk_id"], c["index"], c["char_start"], c["char_end"], c["text"]) for c in v1])
+                self.assertIsNone(b["chunks_v2"])
                 if saida(rcb, b) != saida(rce, e):
                     diferentes.append(f.name)
                     metodo = (e["v2"]["pages"][0]["quality_signals"].get("source_encoding") or {}).get("method") if e["v2"] else None
