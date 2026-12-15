@@ -78,8 +78,13 @@ class Chamada:
 
 
 def _pequena(ctx: Contexto, linha: dict) -> bool:
-    tamanhos = [s["size"] for s in linha["spans"] if s["text"].strip()]
-    return bool(tamanhos) and ctx.mediana is not None and max(tamanhos) <= ctx.mediana - 1.0
+    limite = ctx.mediana - 1.0
+    vazio = True
+    for s in linha["spans"]:
+        if s["size"] > limite and s["text"].strip():
+            return False
+        vazio = vazio and not s["text"].strip()
+    return not vazio
 
 
 def _texto_linha(bf: BlocoF, i: int) -> str:
@@ -93,10 +98,10 @@ def _regioes(ctx: Contexto, pag: PaginaF) -> tuple[list[Segmento], list[Nota]]:
     atual: Nota | None = None
     for bf in pag.blocos:
         b = bf.v2
-        if b["role"] not in ("body", "unknown") or not bf.offs or not bf.linhas:
+        if b["role"] not in ("body", "unknown") or not bf.linhas:
             continue
         pequenas = [_pequena(ctx, ln) for ln in bf.linhas]
-        if True not in pequenas:
+        if True not in pequenas or not bf.offs:
             continue
         f = pequenas.index(True)
         if not all(pequenas[f:]):
@@ -135,7 +140,11 @@ def _chamadas(ctx: Contexto, pag: PaginaF, em_regiao: set[int]) -> list[Chamada]
     saida = []
     for bf in pag.blocos:
         b = bf.v2
-        if b["role"] not in ("body", "unknown", "heading", "list_item") or not bf.offs:
+        if b["role"] not in ("body", "unknown", "heading", "list_item") or not bf.linhas:
+            continue
+        # Só o bloco com algum span candidato (marca sobrescrita) precisa das posições das linhas no texto.
+        if not any(_MARCA_CHAMADA.fullmatch(sp["text"].strip()) and _sobrescrito(sp, ln)
+                   for ln in bf.linhas for sp in ln["spans"] if sp["text"].strip()) or not bf.offs:
             continue
         for li, o in enumerate(bf.offs):
             if o is None or (id(bf), li) in em_regiao:
@@ -153,18 +162,27 @@ def _chamadas(ctx: Contexto, pag: PaginaF, em_regiao: set[int]) -> list[Chamada]
     return saida
 
 
-def _achatadas(pag: PaginaF, em_regiao: set[int], numeros: set[str], ocupadas: set[tuple]) -> list[Chamada]:
+def _achatadas(pag: PaginaF, em_regiao: set[int], numeros: set[str], ocupadas: dict[int, list]) -> list[Chamada]:
     saida = []
+    if not numeros:
+        return saida
+    regiao = {b for b, _ in em_regiao}
     for bf in pag.blocos:
-        if bf.v2["role"] not in ("body", "unknown") or not bf.offs:
+        if bf.v2["role"] not in ("body", "unknown") or not bf.linhas:
             continue
-        for li, o in enumerate(bf.offs):
-            if o is None or (id(bf), li) in em_regiao:
-                continue
-            for m in _ACHATADA.finditer(bf.texto, o[0], o[1]):
+        if id(bf) not in regiao:
+            faixas = [(0, len(bf.texto))]  # bloco fora da região de nota: o texto inteiro, sem posições de linha
+        elif bf.offs:
+            faixas = [(o[0], o[1]) for li, o in enumerate(bf.offs) if o is not None and (id(bf), li) not in em_regiao]
+        else:
+            continue
+        for ini, fim in faixas:
+            for m in _ACHATADA.finditer(bf.texto, ini, fim):
                 palavra, num = m.group(1), m.group(2)
-                if palavra.lower() in NEGATIVOS or num not in numeros or (id(bf), m.start(2)) in ocupadas:
+                if palavra.lower() in NEGATIVOS or num not in numeros:
                     continue
+                if any(a < m.end(2) + 2 and m.start(2) < z for a, z in ocupadas.get(id(bf), ())):
+                    continue  # chamada sobrescrita colada ou vizinha ("lei.1" + "1"): o número não é chamada achatada
                 saida.append(Chamada(pag, bf, m.start(2), m.end(2), num, "flattened"))
     return saida
 
@@ -192,7 +210,9 @@ def aplicar(ctx: Contexto) -> None:
     for pag, (segs, notas) in zip(ctx.paginas, por_pagina):
         em_regiao = {(id(s.bloco), li) for s in segs if s.papel != "prefixo" for li in range(s.a, s.b)}
         sup = _chamadas(ctx, pag, em_regiao)
-        ocupadas = {(id(c.bloco), c.inicio) for c in sup}
+        ocupadas: dict[int, list] = {}
+        for c in sup:
+            ocupadas.setdefault(id(c.bloco), []).append((c.inicio, c.fim))
         numeros = {n.marca for n in notas if n.marca.isdigit()}
         chamadas.extend(sup + _achatadas(pag, em_regiao, numeros, ocupadas))
     _ligar([c for c in chamadas if c.apresentacao == "superscript"], notas_por_pagina, indice)
@@ -272,12 +292,19 @@ def _emitir(ctx, chamadas, notas, continuacoes, novo_de) -> None:
         if id(nota) in ok and seg.papel == "continuacao" and destino.v2["role"] == "footnote":
             rels.append(_relacao(ctx, "continuation", nota.partes[0], destino.v2["id"], "candidate",
                                  ["smaller_font", "page_sequence", "layout_footnote_region"], 0.5))
+    # Índices montados uma vez: blocos vivos por página e pedaços de cada bloco dividido, em ordem de início.
+    vivos = {id(bf) for pag in ctx.paginas for bf in pag.blocos}
+    pedacos_de: dict[int, list] = {}
+    for (bid, _), (nb, ini) in novo_de.items():
+        if nb is not None and id(nb) != bid:
+            pedacos_de.setdefault(bid, []).append((ini, nb))
+    for lista in pedacos_de.values():
+        lista.sort(key=lambda x: x[0])
     for ch in chamadas:
         bloco, delta = ch.bloco, 0
-        if bloco not in ch.pagina.blocos:
+        if id(bloco) not in vivos:
             # Bloco dividido: a chamada passa ao segmento que a contém, com offset rebaseado.
-            pedacos = sorted(((ini, nb) for (bid, _), (nb, ini) in novo_de.items() if bid == id(ch.bloco)),
-                             key=lambda x: x[0])
+            pedacos = pedacos_de.get(id(ch.bloco), [])
             dentro = [(ini, nb) for ini, nb in pedacos if ini <= ch.inicio and ch.fim - ini <= len(nb.texto)]
             if not dentro:
                 continue
@@ -303,13 +330,13 @@ def _emitir(ctx, chamadas, notas, continuacoes, novo_de) -> None:
         if nota.pagina is not ch.pagina:
             evr.append("page_sequence")
         rel = _relacao(ctx, "footnote_link", b["id"], nota.partes[0], estado, evr,
-                       0.9 if ch.apresentacao == "superscript" else 0.7)
+                       0.9 if ch.apresentacao == "superscript" else 0.7, sha_curto("r-", ctx.sha, ctx.cfg,
+                                                                                    "footnote_link", aid, nota.id))
         rel["from_anchor"], rel["to_note"] = aid, nota.id
-        rel["id"] = sha_curto("r-", ctx.sha, ctx.cfg, "footnote_link", aid, nota.id)
         rels.append(rel)
 
 
-def _relacao(ctx, tipo, de, para, estado, evidencias, confianca) -> dict:
-    return {"id": sha_curto("r-", ctx.sha, ctx.cfg, tipo, de, para), "type": tipo, "from": de, "to": para,
+def _relacao(ctx, tipo, de, para, estado, evidencias, confianca, rid=None) -> dict:
+    return {"id": rid or sha_curto("r-", ctx.sha, ctx.cfg, tipo, de, para), "type": tipo, "from": de, "to": para,
             "state": estado, "method": "enrich." + ("footnotes" if tipo == "footnote_link" else "continuity"),
             "confidence": confianca, "evidence": evidencias}
