@@ -236,7 +236,7 @@ class PaginaImpressa(unittest.TestCase):
         return fatos.Contexto({}, Document("x.pdf", "0" * 64), None, "pdf", paginas, 11.0, "c", "s")
 
     def test_estados(self):
-        ctx = self._ctx(["i", "1", "5", None, None], ["i", "2", None, "8", None])
+        ctx = self._ctx(["1", "1", "5", None, None], ["1", "2", None, "8", None])
         pagination.aplicar(ctx)
         est = [p.v2["labels"]["state"] for p in ctx.paginas]
         self.assertEqual(est[:2], ["confirmed", "divergent"])
@@ -248,6 +248,52 @@ class PaginaImpressa(unittest.TestCase):
         pagination.aplicar(ctx)
         self.assertEqual(ctx.paginas[0].v2["labels"]["state"], "unknown")
         self.assertEqual(est[4], "inferred")
+
+    def test_romano_isolado_so_com_sequencia_ou_decoracao(self):
+        from traslado.enrich import furniture
+        ctx = self._ctx([None], ["mix"])
+        ctx.paginas[0].blocos[0].v2["role"] = "body"
+        pagination.aplicar(ctx)
+        furniture._faixas(ctx)
+        self.assertIsNone(ctx.paginas[0].v2["labels"]["observed"])
+        self.assertEqual(ctx.paginas[0].blocos[0].v2["role"], "body")
+        ctx = self._ctx([None], ["p. xii"])
+        pagination.aplicar(ctx)
+        self.assertEqual(ctx.paginas[0].v2["labels"]["observed"], "xii")
+        ctx = self._ctx([None, None, None], ["i", "ii", "iii"])
+        pagination.aplicar(ctx)
+        self.assertEqual([p.v2["labels"]["observed"] for p in ctx.paginas], ["i", "ii", "iii"])
+        ctx = self._ctx(["xiv"], ["xiv"])  # coerente com o declarado da própria página: não é vizinho
+        pagination.aplicar(ctx)
+        self.assertIsNone(ctx.paginas[0].v2["labels"]["observed"])
+        ctx = self._ctx([None, "v"], ["iv", None])  # vizinho declarado em sequência
+        pagination.aplicar(ctx)
+        self.assertEqual(ctx.paginas[0].v2["labels"]["observed"], "iv")
+
+    def test_texto_girado_rele_so_o_recorte_dos_candidatos(self):
+        from traslado.enrich import furniture
+        chamadas = []
+
+        class Pagina:
+            def get_text(self, modo, **kw):
+                chamadas.append((modo, kw))
+                return {"blocks": [{"type": 0, "lines": [{"bbox": [557.5, 353.7, 567.1, 772.0], "dir": (0.0, -1.0)}]}]}
+
+        class Pdf:
+            def __getitem__(self, i):
+                return Pagina()
+        paginas = []
+        for i in (1, 2):
+            linha = {"bbox": [557.5, 353.7, 567.1, 772.0], "spans": [{"text": "Documento assinado", "size": 7.0,
+                                                                       "flags": 0, "bbox": [557.5, 353.7, 567.1, 772.0]}]}
+            bf = fatos.BlocoF({"text": "Documento assinado", "bbox": [557.5, 353.7, 567.1, 772.0], "role": "body"}, [linha])
+            paginas.append(fatos.PaginaF({"index": i, "rotation": 0}, None, [bf], False, 595.0, 842.0))
+        ctx = fatos.Contexto({}, Document("x.pdf", "0" * 64), None, "pdf", paginas, 11.0, "c", "s")
+        ctx._pdf, ctx._pdf_tentado = Pdf(), True
+        furniture._girados(ctx)
+        self.assertEqual(len(chamadas), 2)
+        self.assertTrue(all("clip" in kw for _, kw in chamadas))
+        self.assertEqual([(b.v2["direction"], b.v2["role"]) for p in paginas for b in p.blocos], [(90, "furniture")] * 2)
 
     def test_escaneado_nunca_confirmed(self):
         ctx = self._ctx(["1", "2"], ["1", "2"], escaneada=True)

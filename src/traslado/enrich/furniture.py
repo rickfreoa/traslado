@@ -16,7 +16,6 @@ import math
 import re
 
 from .fatos import Contexto
-from .pagination import folio
 
 _DIGITOS = re.compile(r"(\d+)")
 _NOTA = re.compile(r"\s*(\d{1,3}|[*†‡])\s+[^\W\d_]")
@@ -47,8 +46,8 @@ def _faixas(ctx: Contexto) -> None:
         faixa = pag.faixa(b.get("bbox"))
         if faixa is None or b["text"].strip().count("\n") > 1:
             continue
-        if folio(b["text"]) is not None:
-            b["role"] = "furniture"
+        if any(b is f for f in pag.folios):
+            b["role"] = "furniture"  # fólio aceito pela página impressa (romano só com sequência ou decoração)
             continue
         if any(_NOTA.match(linha) for linha in b["text"].strip().split("\n")):
             continue  # linha iniciada por marca de nota: rodapé de notas, nunca mobiliário por repetição
@@ -84,14 +83,26 @@ def _girados(ctx: Contexto) -> None:
     girados = []
     for indice, itens in por_pagina.items():
         try:
-            dados = pdf[indice - 1].get_text("dict")
+            import fitz
+            caixas = [ln["bbox"] for _, bf in itens for ln in bf.linhas]
+            recorte = fitz.Rect(min(c[0] for c in caixas) - 2, min(c[1] for c in caixas) - 2,
+                                max(c[2] for c in caixas) + 2, max(c[3] for c in caixas) + 2)
+            # Só a região dos candidatos é relida (recorte), e as linhas se casam por índice de caixa arredondada.
+            dados = pdf[indice - 1].get_text("dict", clip=recorte)
         except Exception:
             continue
-        linhas = [ln for blk in dados.get("blocks", []) if blk.get("type") == 0 for ln in blk.get("lines", [])]
+        indice_linhas: dict[tuple, list] = {}
+        for blk in dados.get("blocks", []):
+            if blk.get("type") != 0:
+                continue
+            for ln in blk.get("lines", []):
+                indice_linhas.setdefault(tuple(round(x) for x in ln["bbox"]), []).append(ln)
         for pag, bf in itens:
             angulos = set()
             for ln in bf.linhas:
-                par = next((x for x in linhas if all(abs(a - c) <= 1.0 for a, c in zip(x["bbox"], ln["bbox"]))), None)
+                chave = tuple(round(x) for x in ln["bbox"])
+                par = next((x for x in indice_linhas.get(chave, ())
+                            if all(abs(a - c) <= 1.0 for a, c in zip(x["bbox"], ln["bbox"]))), None)
                 if par is None:
                     break
                 angulos.add(_angulo(par["dir"]))
