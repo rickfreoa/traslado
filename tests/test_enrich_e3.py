@@ -604,6 +604,31 @@ class MotoresEWorker(unittest.TestCase):
                 self.assertEqual(emissor.emitir(fonte, Path(raw) / "c", estrutura=True), 0)
                 self.assertTrue((Path(raw) / "c" / "document.json").is_file())
 
+    @unittest.skipUnless(EMISSOR.is_file(), "scripts/ ausente")
+    def test_emitir_enrich_failed_sai_4_com_erro_e_mantem_os_arquivos(self):
+        emissor = _carregar(EMISSOR, "emitir_v2_enrich_failed")
+        real = subprocess.run
+
+        def worker_falso(cmd, **kw):
+            pedido = json.loads(Path(cmd[-1]).read_text(encoding="utf-8"))
+            Path(pedido["v2_out"]).write_text(json.dumps({"warnings": ["page_labels_unreadable",
+                                                                       "enrich_failed: footnotes"]}), encoding="utf-8")
+            (Path(pedido["workspace"]) / "document.md").write_bytes(b"# x\n")
+            return subprocess.CompletedProcess(cmd, 0, b"", b"")
+        with tempfile.TemporaryDirectory() as raw:
+            fonte = Path(raw) / "fonte.txt"
+            fonte.write_text("Texto.\n", encoding="utf-8")
+            with patch.object(emissor.subprocess, "run", worker_falso):
+                self.assertEqual(emissor.emitir(fonte, Path(raw) / "a"), 4)
+            self.assertEqual(json.loads((Path(raw) / "a" / "erro.json").read_text(encoding="utf-8")),
+                             {"codigo": "enrich_failed", "modulo": "footnotes"})
+            self.assertTrue((Path(raw) / "a" / "document.json").is_file())
+            self.assertEqual((Path(raw) / "a" / "document.md").read_bytes(), b"# x\n")
+            # Sem enrich_failed: sai 0 e sem erro.json, ainda que a saída anterior tenha deixado um.
+            self.assertEqual(emissor.emitir(fonte, Path(raw) / "a"), 0)
+            self.assertFalse((Path(raw) / "a" / "erro.json").exists())
+        self.assertIs(subprocess.run, real)
+
     def test_texto_utf8_sai_com_sinal_e_sem_aviso(self):
         with tempfile.TemporaryDirectory() as raw:
             root = Path(raw)
