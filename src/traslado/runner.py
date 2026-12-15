@@ -174,7 +174,22 @@ def _memoria_esgotada(code: int, measurements: dict, diagnostics: bytes | None) 
     return exhausted
 
 
-def _schema2(package: Path, private: Path, digest: str, chunks: bool) -> str | None:
+def _avisos_enrich_failed(package: Path, modulo: str) -> None:
+    """LEIA-AVISOS.txt do esquema 2 com enriquecimento falho: resultado parcial e o aviso no nível do documento."""
+    avisos = package / "LEIA-AVISOS.txt"
+    linhas = avisos.read_text(encoding="utf-8").split("\n")
+    linhas = ["Resultado: partial" if x.startswith("Resultado: ") else x for x in linhas
+              if not x.startswith("Nenhum aviso de extração.")]
+    novo = (f"Documento: enriquecimento do modelo v2 falhou ({modulo}); document.json traz o v2 de base"
+            f" — enrich_failed: {modulo}")
+    fim = next((i for i in range(len(linhas) - 1, -1, -1) if linhas[i].startswith("Detalhes por página")), len(linhas))
+    while fim > 0 and linhas[fim - 1] == "":
+        fim -= 1
+    linhas.insert(fim, novo)
+    avisos.write_text("\n".join(linhas), encoding="utf-8")
+
+
+def _schema2(package: Path, private: Path, digest: str, chunks: bool, max_bytes: int) -> str | None:
     """Troca o pacote do esquema 1 pelo do esquema 2 (3.0.0, experimental); devolve o módulo de `enrich_failed`.
 
     Fica no pacote: `document.json` (v2 enriquecido, já validado pelo worker contra as invariantes do contrato),
@@ -184,6 +199,11 @@ def _schema2(package: Path, private: Path, digest: str, chunks: bool) -> str | N
     chunks_file = private / "chunks-v2.jsonl"
     if is_link(v2_file) or not v2_file.is_file() or (chunks and (is_link(chunks_file) or not chunks_file.is_file())):
         raise ConversionError('internal', "Esquema 2: saída do worker ausente")
+    # Tamanho em disco antes de abrir: os arquivos v2 dividem o orçamento de saída com o pacote.
+    em_disco = sum(p.stat().st_size for p in package.rglob("*") if p.is_file())
+    em_disco += sum(p.stat().st_size for p in (v2_file, chunks_file) if p.is_file())
+    if em_disco > max_bytes:
+        raise ConversionError('resource_limit', "Esquema 2: saída excede limite de bytes")
     try:
         v2 = json.loads(v2_file.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -290,9 +310,10 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
             request["warnings"] = [f"format_extension_mismatch: extensão {source.suffix.lower()} com conteúdo {detected}"]
         if schema == 2:
             # Pedidos já existentes do worker (E2 e E4); os arquivos saem em private/, fora do pacote publicado.
-            request["v2_out"] = str(private / "v2.json")
+            (private / "v2").mkdir()
+            request["v2_out"] = str(private / "v2" / "v2.json")
             if options.chunks:
-                request["chunks_v2_out"] = str(private / "chunks-v2.jsonl")
+                request["chunks_v2_out"] = str(private / "v2" / "chunks-v2.jsonl")
         request_file = private / "request.json"
         request_file.write_text(json.dumps(request), encoding="utf-8")
         last_progress = None
@@ -326,7 +347,9 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
                                private, options.job_timeout, private / "worker.log", cancel, env,
                                max_memory_bytes=options.max_memory_mb * 1024 * 1024,
                                budget_root=package, max_directory_bytes=options.max_output_bytes,
-                               on_poll=notify_progress, measurements=measurements)
+                               on_poll=notify_progress, measurements=measurements,
+                               # --schema 2: the private v2 files share the package's output budget.
+                               **({"extra_budget_roots": (private / "v2",)} if schema == 2 else {}))
         except Exception as exc:
             if measurements.get("resource_limit"):
                 raise ConversionError('resource_limit', "Limite configurado excedido: " + measurements["resource_limit"]) from exc
@@ -362,7 +385,12 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
             raise ConversionError('io', "Contrato de resultado inválido")
         if cancel and cancel():
             raise Cancelled("Conversão cancelada")
-        enrich_failed = _schema2(package, private, digest, options.chunks) if schema == 2 else None
+        enrich_failed = (_schema2(package, private / "v2", digest, options.chunks, options.max_output_bytes)
+                         if schema == 2 else None)
+        if enrich_failed is not None:
+            # Política do --schema 2: enriquecimento falho é resultado parcial (código de saída 3).
+            _avisos_enrich_failed(package, enrich_failed)
+            report["status"] = "partial"
         members = []
         total = 0
         for file in sorted(package.rglob("*")):
@@ -442,6 +470,8 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
             result["schema_version"] = 2
             if enrich_failed is not None:
                 result["enrich_failed"] = enrich_failed
+                result["warnings"] += 1
+                result["warning_summary"]["enrich_failed"] = 1
         result["full_page_images_in_original"] = sum(bool(p.get("metrics", {}).get("scan_page_image_in_source_pdf"))
             and not p.get("metrics", {}).get("scan_previews_exported") for p in report["pages"])
     except Cancelled as exc:

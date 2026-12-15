@@ -11,6 +11,7 @@ do comando sem a opção, salvo os campos neutralizados pelo contrato da projeç
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -136,6 +137,9 @@ class ConvertSchemaInt(unittest.TestCase):
                 manifesto = json.loads(a2["manifest.json"])
                 self.assertEqual(manifesto["schema_version"], 2)
                 self.assertEqual(sorted(e["path"] for e in manifesto["files"]), sorted(n for n in a2 if n != "manifest.json"))
+                for entrada in manifesto["files"]:  # hashes e tamanhos recalculados sobre os bytes publicados
+                    dados = a2[entrada["path"]]
+                    self.assertEqual((entrada["sha256"], entrada["bytes"]), (hashlib.sha256(dados).hexdigest(), len(dados)))
                 doc = json.loads(a2["document.json"])
                 self.assertEqual(doc["schema_version"], 2)
                 self.assertEqual(doc["status"], manifesto["status"])

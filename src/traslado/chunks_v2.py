@@ -291,7 +291,7 @@ def linhas(chunks: list[dict]) -> bytes:
 
 
 def emitir(v2: dict[str, Any], markdown: str, documento, rendered, destino: Path, *, size_chars: int,
-           overlap_chars: int, opcoes: OpcoesChunksV2 = OpcoesChunksV2()) -> int:
+           overlap_chars: int, opcoes: OpcoesChunksV2 = OpcoesChunksV2(), max_bytes: int | None = None) -> int:
     """Gera, confere e grava `chunks-v2.jsonl` em `destino` (fora do pacote publicado); devolve o número de chunks.
 
     `documento` e `rendered` são o `Document` projetado e o seu `MarkdownLayout`, os mesmos que alimentam os chunks v1."""
@@ -300,5 +300,9 @@ def emitir(v2: dict[str, Any], markdown: str, documento, rendered, destino: Path
     v1 = _iter_chunks(documento, markdown, rendered, imagens, size_chars=size_chars, overlap_chars=overlap_chars)
     chunks = gerar(v2, markdown, v1, rendered.refs, opcoes)
     conferir(chunks, markdown, v2)
-    Path(destino).write_bytes(linhas(chunks))
+    dados = linhas(chunks)
+    if max_bytes is not None and len(dados) > max_bytes:  # checked before writing: no partial file
+        from .errors import ConversionError
+        raise ConversionError("resource_limit", "chunks v2 excedem limite de saída")
+    Path(destino).write_bytes(dados)
     return len(chunks)

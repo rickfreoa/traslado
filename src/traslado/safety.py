@@ -191,7 +191,9 @@ def run_bounded(argv: list[str], cwd: Path, timeout: int, log: Path,
                 max_memory_bytes: int = 2 * 1024 * 1024 * 1024,
                 budget_root: Path | None = None, max_directory_bytes: int | None = None,
                 on_poll: Callable[[], None] | None = None,
-                share_session: bool = False, measurements: dict | None = None) -> int:
+                share_session: bool = False, measurements: dict | None = None,
+                extra_budget_roots: tuple[Path, ...] = ()) -> int:
+    """`extra_budget_roots`: directories outside `budget_root` whose files count in the same output budget."""
     kwargs = ({"creationflags": subprocess.CREATE_NO_WINDOW | 0x4} if os.name == "nt"
               else {"start_new_session": not share_session})
     job = None
@@ -251,6 +253,7 @@ def run_bounded(argv: list[str], cwd: Path, timeout: int, log: Path,
                     # staging directory. Include only that job's OCR directories.
                     for folder in budget_root.parent.glob('.freoa-ocr-page-*'):
                         total += _directory_bytes(folder)
+                    total += sum(_directory_bytes(folder) for folder in extra_budget_roots if folder.is_dir())
                     if total > max_directory_bytes:
                         exceeded('directory', "Arquivos temporários excedem limite de saída")
                 time.sleep(0.05)
@@ -258,6 +261,7 @@ def run_bounded(argv: list[str], cwd: Path, timeout: int, log: Path,
                 exceeded('log', "Log excede o limite")
             if budget_root and max_directory_bytes:
                 total = _directory_bytes(budget_root) + sum(_directory_bytes(p) for p in budget_root.parent.glob('.freoa-ocr-page-*'))
+                total += sum(_directory_bytes(folder) for folder in extra_budget_roots if folder.is_dir())
                 if total > max_directory_bytes:
                     exceeded('directory', "Arquivos temporários excedem limite de saída")
             return proc.returncode

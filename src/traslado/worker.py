@@ -117,19 +117,29 @@ def main() -> int:
             write_chunks(projected, markdown, workspace / "chunks",
                          size_chars=options.chunk_size_chars, overlap_chars=options.chunk_overlap_chars,
                          max_output_bytes=remaining, rendered=reprojected)
+        # The v2 files (--schema 2 and measurement hooks) live outside the workspace but share its output budget:
+        # each is checked against the remaining bytes before it is written, so nothing partial is left behind.
+        privados = [Path(request[k]) for k in ("v2_out", "chunks_v2_out") if request.get(k)]
+
+        def restante() -> int:
+            usados = sum(p.stat().st_size for p in workspace.rglob("*") if p.is_file())
+            return options.max_output_bytes - usados - sum(p.stat().st_size for p in privados if p.is_file())
         if request.get("v2_out"):
-            # Measurement hook (E2 gate): the runner never sets it; the v2 goes outside the published package.
-            Path(request["v2_out"]).write_text(json.dumps(v2, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            dados = (json.dumps(v2, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+            if len(dados) > restante():
+                raise ConversionError('resource_limit', "Modelo v2 excede limite de saída")
+            Path(request["v2_out"]).write_bytes(dados)
         if request.get("chunks_v2_out"):
             # E4 (3.0.0): chunks v2 only on the v2 path (scripts/emitir_v2.py), outside the published package, from the
             # same ranges as the v1 chunks; --schema 1 and chunks.jsonl are untouched.
             from .chunks_v2 import OpcoesChunksV2, emitir as emitir_chunks_v2
             emitir_chunks_v2(v2, markdown, projected, reprojected, Path(request["chunks_v2_out"]),
                              size_chars=options.chunk_size_chars, overlap_chars=options.chunk_overlap_chars,
-                             opcoes=OpcoesChunksV2.de_pedido(request.get("chunks_v2")))
+                             opcoes=OpcoesChunksV2.de_pedido(request.get("chunks_v2")), max_bytes=restante())
         (workspace / "progress.json").unlink(missing_ok=True)
         (workspace / ".progress.json.tmp").unlink(missing_ok=True)
         total = sum(p.stat().st_size for p in workspace.rglob("*") if p.is_file())
+        total += sum(p.stat().st_size for p in privados if p.is_file())
         if total > options.max_output_bytes:
             raise ConversionError('resource_limit', "Conversão excede limite de saída")
         issue = partial_error(document) if document.status == "partial" else None
@@ -138,6 +148,12 @@ def main() -> int:
                 json.dumps({"code": issue.code, "data": issue.data or {}}), encoding="utf-8")
         return 0
     except Exception as exc:
+        for chave in ("v2_out", "chunks_v2_out"):  # no v2 file survives a failed conversion
+            if request.get(chave):
+                try:
+                    Path(request[chave]).unlink(missing_ok=True)
+                except OSError:
+                    pass
         issue = classify(exc)
         # Diagnostics are control data, outside the monitored output budget.
         # A second write failure must not erase the original, typed cause.
