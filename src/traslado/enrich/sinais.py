@@ -188,7 +188,9 @@ def aplicar(ctx: Contexto) -> None:
         if ctx.tipo == "texto":
             enc = getattr(modelo, "source_encoding", None) if modelo is not None else None
             if enc is not None:
-                qs["source_encoding"] = dict(enc)
+                qs["source_encoding"] = {"name": enc["name"], "method": enc["method"]}
+                if enc.get("declared_invalid"):
+                    _avisar(pv, "declared_encoding_invalid")  # só no v2: a projeção não muda
             partes = [b["text"] for b in pv["blocks"]]
             partes += ["\t".join(linha) for b in pv["blocks"] for linha in (b.get("rows") or [])]
             texto = "\n".join(partes)

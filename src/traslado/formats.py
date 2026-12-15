@@ -49,22 +49,62 @@ _BOMS = ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "
 # HTML: rótulos que a codificação WHATWG trata como windows-1252 (o ISO-8859-1 declarado designa windows-1252).
 _WHATWG_1252 = {"ascii", "us-ascii", "iso-8859-1", "iso8859-1", "latin1", "latin-1", "l1", "cp819", "ibm819",
                 "windows-1252", "cp1252", "x-cp1252"}
-_HTML_META = re.compile(rb"""<meta\b[^>]*?\bcharset\s*=\s*["']?\s*([A-Za-z0-9_.:-]{1,40})""", re.I)
+_ATTR = re.compile(rb"""([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*)))?""")
+_CONTENT_CHARSET = re.compile(rb"""charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]{1,40})""", re.I)
 _XML_DECL = re.compile(rb"""^<\?xml\b[^>]*?\bencoding\s*=\s*["']([A-Za-z0-9_.:-]{1,40})["']""")
 
 
+def _html_prescan(data: bytes) -> bytes | None:
+    """Pré-scan de codificação do HTML nos primeiros 1024 bytes (WHATWG, simplificado): comentários ignorados;
+    o primeiro `<meta>` com `charset` ou com `http-equiv="content-type"` e `content` com charset decide."""
+    head, i = data[:1024], 0
+    while i < len(head):
+        if head.startswith(b"<!--", i):
+            fim = head.find(b"-->", i + 4)
+            if fim < 0:
+                return None
+            i = fim + 3
+        elif head[i:i + 5].lower() == b"<meta" and i + 5 < len(head) and head[i + 5:i + 6] in (b" ", b"\t", b"\n", b"\r", b"\x0c", b"/"):
+            fim = head.find(b">", i + 5)
+            corpo = head[i + 5:fim if fim >= 0 else len(head)]
+            attrs: dict[bytes, bytes] = {}
+            for m in _ATTR.finditer(corpo):
+                nome = m.group(1).lower()
+                if nome not in attrs:
+                    attrs[nome] = next((g for g in m.groups()[1:] if g is not None), b"")
+            if attrs.get(b"charset"):
+                return attrs[b"charset"].strip()
+            if attrs.get(b"http-equiv", b"").strip().lower() == b"content-type" and b"content" in attrs:
+                achado = _CONTENT_CHARSET.search(attrs[b"content"])
+                if achado:
+                    return achado.group(1)
+            if fim < 0:
+                return None
+            i = fim + 1
+        elif head.startswith(b"<", i) and i + 1 < len(head) and (head[i + 1:i + 2].isalpha() or head[i + 1:i + 2] in (b"/", b"!", b"?")):
+            fim = head.find(b">", i + 1)
+            if fim < 0:
+                return None
+            i = fim + 1
+        else:
+            i += 1
+    return None
+
+
 def _declared_encoding(data: bytes, suffix: str) -> str | None:
-    """Codificação declarada no próprio arquivo (K2, item 2): `<meta charset>`/`http-equiv` em HTML, `encoding` em XML."""
+    """Codificação declarada no próprio arquivo (K2, item 2): `<meta charset>`/`http-equiv` em HTML (pré-scan dos
+    primeiros 1024 bytes, sem comentários), `encoding` da declaração XML."""
     import codecs
     if suffix in {".html", ".htm"}:
-        found = _HTML_META.search(data[:4096])
+        bruto = _html_prescan(data)
     elif suffix == ".xml":
-        found = _XML_DECL.search(data[:512])
+        achado = _XML_DECL.search(data[:512])
+        bruto = achado.group(1) if achado else None
     else:
         return None
-    if not found:
+    if not bruto:
         return None
-    label = found.group(1).decode("ascii", "replace").strip().lower()
+    label = bruto.decode("ascii", "replace").strip().lower()
     if suffix in {".html", ".htm"} and label in _WHATWG_1252:
         return "windows-1252"
     try:
@@ -79,8 +119,10 @@ def _declared_encoding(data: bytes, suffix: str) -> str | None:
 def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
     """Codificação de entrada dos formatos de texto (emenda mkd, K2): BOM > declarada > UTF-8 estrito > Windows-1252.
 
-    Devolve o texto e {"name", "method"}. Byte sem caractere atribuído (0x81, 0x8D, 0x8F, 0x90, 0x9D no recuo a
-    Windows-1252) ou sequência inválida na codificação escolhida mantém `malformed`, sem substituição."""
+    Devolve o texto e {"name", "method"} e, quando houve declaração que não decodifica os bytes, "declared_invalid"
+    com o nome declarado: a declaração inutilizável é saltada e seguem os passos 3 e 4 (interpretação da coordenação
+    de 15/12/2026, registrada como questão ao titular). Byte sem caractere atribuído no recuo a Windows-1252 (0x81,
+    0x8D, 0x8F, 0x90, 0x9D) ou sequência inválida após BOM mantém `malformed`, sem substituição."""
     def strict(encoding: str, payload: bytes) -> str:
         try:
             return payload.decode(encoding, errors="strict")
@@ -90,13 +132,17 @@ def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
         if data.startswith(bom):
             return strict(name, data[len(bom):]), {"name": name, "method": "bom"}
     declared = _declared_encoding(data, suffix)
+    extra: dict[str, str] = {}
     if declared is not None:
-        return strict(declared, data), {"name": declared, "method": "declared"}
+        try:
+            return data.decode(declared, errors="strict"), {"name": declared, "method": "declared"}
+        except UnicodeDecodeError:
+            extra = {"declared_invalid": declared}
     try:
-        return data.decode("utf-8", errors="strict"), {"name": "utf-8", "method": "utf8_valid"}
+        return data.decode("utf-8", errors="strict"), {"name": "utf-8", "method": "utf8_valid", **extra}
     except UnicodeDecodeError:
         pass
-    return strict("cp1252", data), {"name": "windows-1252", "method": "fallback"}
+    return strict("cp1252", data), {"name": "windows-1252", "method": "fallback", **extra}
 
 
 def _read_text_source(path: Path, page: Page) -> str:

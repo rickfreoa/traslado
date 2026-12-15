@@ -98,6 +98,23 @@ class CodificacaoDeEntradaK2(unittest.TestCase):
                 decode_text_source(b"texto " + byte + b" fim \xe7", ".txt")
             self.assertEqual(cm.exception.code, "malformed")
 
+    def test_declaracao_que_nao_decodifica_e_saltada(self):
+        # HTML UTF-8 com meta iso-8859-1 (windows-1252 pela WHATWG) e "ÍNDICE": 0x8D não tem caractere.
+        h1 = '<html><head><meta charset="iso-8859-1"></head><body><p>ÍNDICE e Ação</p></body></html>'.encode()
+        texto, info = decode_text_source(h1, ".html")
+        self.assertEqual(texto, h1.decode())
+        self.assertEqual(info, {"name": "utf-8", "method": "utf8_valid", "declared_invalid": "windows-1252"})
+        x1 = '<?xml version="1.0" encoding="us-ascii"?><a>Ação</a>'.encode()
+        self.assertEqual(decode_text_source(x1, ".xml")[1]["method"], "utf8_valid")
+        with self.assertRaises(ConversionError):  # passo 4 ainda recusa byte indefinido
+            decode_text_source(b'<?xml version="1.0" encoding="us-ascii"?><a>\xe7\x81</a>', ".xml")
+
+    def test_prescan_ignora_comentario_e_le_so_1024_bytes(self):
+        h3 = '<html><head><!-- <meta charset="windows-1252"> --><meta charset="utf-8"></head><body>Ação</body></html>'
+        self.assertEqual(decode_text_source(h3.encode(), ".html"), (h3, {"name": "utf-8", "method": "declared"}))
+        longe = ("<p>" + "x" * 1100 + '</p><meta charset="windows-1252"><p>Ação</p>').encode()
+        self.assertEqual(decode_text_source(longe, ".html")[1]["method"], "utf8_valid")
+
     def test_utf8_valido_sem_bom_nao_e_reinterpretado(self):
         dados = "Ação e decisão".encode()
         self.assertEqual(decode_text_source(dados, ".txt")[0], "Ação e decisão")
