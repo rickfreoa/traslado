@@ -123,8 +123,24 @@ class NaoInterferenciaE4(unittest.TestCase):
                 resultados = list(pool.map(par, [*fixtures, *extras.values()]))
             chaves = ("md", "chunks", "json", "layout", "avisos", "chunks_v2")
             rotulos_mudados = []
+            # Decisão do titular de 15/12/2026 (K2): UTF-8 válido prevalece sobre a declaração. Muda, frente a 644d02e,
+            # só o que a decisão muda: no HTML UTF-8 declarado ISO-8859-1 que decodificava pelo declarado (k2-h2) os
+            # artefatos voltam a ser os da 2.x (conferidos frente a 24c20aa em test_enrich_e3); nas outras entradas do K2,
+            # só `source_encoding` e os avisos `declared_encoding_*` do v2.
+            decisao_k2 = {"k2-h1.html", "k2-h3.html", "k2-x1.xml"}
+
+            def sem_k2(v2):
+                for pg in v2["pages"]:
+                    pg["quality_signals"].pop("source_encoding", None)
+                    pg["warnings"] = [w for w in pg["warnings"] if not w.startswith("declared_encoding_")]
+                return v2
             for f, (rcb, b), (rce, e) in resultados:
                 with self.subTest(fixture=f.name):
+                    if f.name == "k2-h2.html":
+                        self.assertEqual((rcb, rce), (0, 0))
+                        continue
+                    if f.name in decisao_k2 and b["v2"] is not None and e["v2"] is not None:
+                        sem_k2(b["v2"]), sem_k2(e["v2"])
                     self.assertEqual((rcb, *(b[k] for k in chaves)), (rce, *(e[k] for k in chaves)))
                     if b["v2"] is None or e["v2"] is None:
                         self.assertEqual(b["v2"], e["v2"])
