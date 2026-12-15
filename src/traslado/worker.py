@@ -88,7 +88,10 @@ def main() -> int:
             raise ProjecaoDivergente("Projeção --schema 1 do modelo v2 diverge da saída do motor classic")
         # E3 (3.0.0): own modules enrich the base v2 only after the --schema 1 projection above, which stays derived
         # from the base v2; the enriched v2 must satisfy the contract validator or the conversion fails (internal).
-        v2 = enriquecer_e_validar(v2, document, snapshot, refazer_base=lambda: para_v2(document, rendered))
+        # Only when the v2 is requested (--schema 2, measurement hooks): --schema 1 never reads the enriched v2, so the
+        # default path carries neither its cost nor its failure modes (pre-publication audit, N5).
+        if request.get("v2_out") or request.get("chunks_v2_out"):
+            v2 = enriquecer_e_validar(v2, document, snapshot, refazer_base=lambda: para_v2(document, rendered))
         data = document.to_dict()
         data["fidelity"] = "unverified"
         data["presentation"] = {"markdown": "document.md", "layout": "document-layout.json",
