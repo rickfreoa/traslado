@@ -66,10 +66,16 @@ def _worker(src: Path, fonte: Path, destino: Path, opcoes: dict, prefixo: list[s
     if (pacote / "document.json").is_file():
         v1 = json.loads((pacote / "document.json").read_text(encoding="utf-8"))
         v1.pop("duration_seconds", None)
+        # Campo neutralizado pelo contrato da projeção (projecao-schema1.md, §2): a base é de outra versão.
+        v1.pop("converter_version", None)
     v2 = None
     if (destino / "v2.json").is_file():
         v2 = json.loads((destino / "v2.json").read_text(encoding="utf-8"))
         v2.pop("duration_seconds", None)
+        v2.pop("converter_version", None)  # idem; a versão do motor classic acompanha a do conversor
+        for motor in v2.get("engines") or []:
+            if motor.get("name") == "classic":
+                motor.pop("version", None)
     pasta = pacote / "chunks"
     chunks = {p.name: p.read_bytes() for p in sorted(pasta.iterdir())} if pasta.is_dir() else None
     return rc, {"md": leia(pacote / "document.md"), "chunks": chunks, "json": v1, "layout": leia(pacote / "document-layout.json"),
