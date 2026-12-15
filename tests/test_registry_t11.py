@@ -180,13 +180,29 @@ assert not {'fitz', 'PIL', 'docx', 'openpyxl', 'pptx'} & set(sys.modules)
             def visit_Expr(self, node):
                 if isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name) and node.value.func.id in {'localized', '_load_image'}:
                     return None
+                # E3 da 3.0.0 (emenda mkd, K3): o quadro gravado é o transposto pela orientação EXIF. Só esta
+                # instrução exata é reescrita; a mudança de saída é a classe B, coberta pelos testes da E3.
+                if ast.unparse(node) == "frame.convert('RGB').save(target, 'PNG')":
+                    return ast.parse("source.convert('RGB').save(target, 'PNG')").body[0]
+                return self.generic_visit(node)
+
+            def visit_If(self, node):
+                # E3 da 3.0.0 (K3): aviso da orientação aplicada, só esta instrução exata.
+                if ast.unparse(node) == "if orientation['applied']:\n    page.warnings.append('exif_orientation_applied')":
+                    return None
                 return self.generic_visit(node)
 
             def visit_Assign(self, node):
                 # E2 (3.0.0): internal page geometry for the v2 model, outside document.json v1. Only this exact
                 # statement is ignored; any other assignment (or side effect in its expression) still fails.
-                if ast.unparse(node) == ("page.geometry = {'width': float(source.width), "
-                                         "'height': float(source.height), 'rotation': 0}"):
+                # E3 (3.0.0, K3): the same geometry measured on the displayed frame, the frame/orientation pair and
+                # the v2-only orientation attribute.
+                if ast.unparse(node) in ("page.geometry = {'width': float(source.width), "
+                                         "'height': float(source.height), 'rotation': 0}",
+                                         "page.geometry = {'width': float(frame.width), "
+                                         "'height': float(frame.height), 'rotation': 0}",
+                                         "frame, orientation = _display_orientation(source)",
+                                         "page.image_orientation = orientation"):
                     return None
                 return self.generic_visit(node)
 
