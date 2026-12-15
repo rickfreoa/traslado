@@ -66,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     convert.add_argument("--chunk-size-chars", type=int)
     convert.add_argument("--chunk-overlap-chars", type=int)
     convert.add_argument("--no-tables", action="store_true", help="Desativar detecção geométrica de tabelas PDF; células Office/CSV são preservadas")
+    convert.add_argument("--schema", type=int, choices=[1, 2], default=1,
+                         help="Esquema da saída. 1 (padrão): contrato da 2.x, sem mudança. 2 (EXPERIMENTAL): "
+                              "document.json do modelo v2 enriquecido, document.md, chunks-v2.jsonl (com --chunks) "
+                              "e LEIA-AVISOS.txt; manifest.json com schema_version 2; pode mudar sem aviso na 3.x")
     sub.add_parser("gui", help="Abrir interface")
     web = sub.add_parser("web", help="Abrir a interface web local (experimental; a interface padrão continua em gui)")
     web.add_argument("--sem-navegador", action="store_true", help="Só iniciar o servidor e mostrar o endereço")
@@ -226,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ConversionError("unsupported", "Nenhum arquivo suportado encontrado")
         results = []
         for file in files:
-            result = execute(file, args.output, options)
+            result = execute(file, args.output, options) if args.schema == 1 else execute(file, args.output, options, schema=2)
             if result.get("error_code") == "needs_ocr":
                 if sys.platform == "darwin":
                     result["error"] = str(result.get("error") or "").rstrip() + " OCR indisponível (needs_ocr). Para instalar o Tesseract e os idiomas no macOS, execute: brew install tesseract tesseract-lang"

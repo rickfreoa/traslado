@@ -59,7 +59,9 @@ def _verify_previous(target: Path, source: Path, expected_manifest: str | None =
         refuse()
     try:
         manifest = json.loads(payload)
-        if (manifest.get("schema_version") != 1 or not re.fullmatch(r"6\.0\.0rc\d+(?:\+p\d+)?|[12]\.\d+\.\d+", manifest.get("converter", ""))
+        # schema_version 2: saída de `convert --schema 2` (3.0.0, experimental), sobrescrevível como a do esquema 1.
+        if (manifest.get("schema_version") not in {1, 2} or type(manifest.get("schema_version")) is not int
+                or not re.fullmatch(r"6\.0\.0rc\d+(?:\+p\d+)?|[1-3]\.\d+\.\d+", manifest.get("converter", ""))
                 or manifest.get("source_name") != source.name
                 or manifest.get("status") not in {"complete", "partial"}
                 or (manifest.get("source_path") is not None and manifest["source_path"] != str(source))):
@@ -172,9 +174,46 @@ def _memoria_esgotada(code: int, measurements: dict, diagnostics: bytes | None) 
     return exhausted
 
 
+def _schema2(package: Path, private: Path, digest: str, chunks: bool) -> str | None:
+    """Troca o pacote do esquema 1 pelo do esquema 2 (3.0.0, experimental); devolve o módulo de `enrich_failed`.
+
+    Fica no pacote: `document.json` (v2 enriquecido, já validado pelo worker contra as invariantes do contrato),
+    `document.md` (o mesmo Markdown do caminho padrão), `chunks-v2.jsonl` (com chunks; conferido pelo worker),
+    `LEIA-AVISOS.txt` e `assets/` quando houver. Saem `document-layout.json` e `chunks/` do esquema 1."""
+    v2_file = private / "v2.json"
+    chunks_file = private / "chunks-v2.jsonl"
+    if is_link(v2_file) or not v2_file.is_file() or (chunks and (is_link(chunks_file) or not chunks_file.is_file())):
+        raise ConversionError('internal', "Esquema 2: saída do worker ausente")
+    try:
+        v2 = json.loads(v2_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ConversionError('internal', "Esquema 2: document.json v2 ilegível") from exc
+    markdown = package / "document.md"
+    representation = v2.get("representation") if isinstance(v2, dict) else None
+    if (not isinstance(representation, dict) or v2.get("schema_version") != 2 or v2.get("source_sha256") != digest
+            or v2.get("status") not in {"complete", "partial"}
+            or representation.get("markdown_file") != "document.md" or not markdown.is_file()
+            or representation.get("markdown_sha256") != sha256(markdown)):
+        raise ConversionError('internal', "Esquema 2: document.json v2 diverge do pacote")
+    for name in ("document-layout.json", "document.json"):
+        (package / name).unlink(missing_ok=True)
+    if (package / "chunks").is_dir() and not is_link(package / "chunks"):
+        shutil.rmtree(package / "chunks")
+    shutil.move(str(v2_file), str(package / "document.json"))
+    if chunks:
+        shutil.move(str(chunks_file), str(package / "chunks-v2.jsonl"))
+    for warning in v2.get("warnings") or []:
+        if isinstance(warning, str) and warning.startswith("enrich_failed: "):
+            return warning[len("enrich_failed: "):]
+    return None
+
+
 def execute(source: Path, output_root: Path, options: Options | None = None,
             cancel: Callable[[], bool] | None = None,
-            progress: Callable[[dict], None] | None = None) -> dict:
+            progress: Callable[[dict], None] | None = None, schema: int = 1) -> dict:
+    """Converte `source`; `schema` 1 (padrão) é o contrato da 2.x; 2 grava o modelo v2 (experimental)."""
+    if schema not in {1, 2} or type(schema) is not int:
+        raise ValueError("schema deve ser 1 ou 2")
     options = options or Options()
     started = time.monotonic()
     staging = None
@@ -249,6 +288,11 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
                    "workspace": str(package), "options": {k: v for k, v in asdict(options).items() if k != "legacy" or v}}
         if mismatch:
             request["warnings"] = [f"format_extension_mismatch: extensão {source.suffix.lower()} com conteúdo {detected}"]
+        if schema == 2:
+            # Pedidos já existentes do worker (E2 e E4); os arquivos saem em private/, fora do pacote publicado.
+            request["v2_out"] = str(private / "v2.json")
+            if options.chunks:
+                request["chunks_v2_out"] = str(private / "chunks-v2.jsonl")
         request_file = private / "request.json"
         request_file.write_text(json.dumps(request), encoding="utf-8")
         last_progress = None
@@ -318,6 +362,7 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
             raise ConversionError('io', "Contrato de resultado inválido")
         if cancel and cancel():
             raise Cancelled("Conversão cancelada")
+        enrich_failed = _schema2(package, private, digest, options.chunks) if schema == 2 else None
         members = []
         total = 0
         for file in sorted(package.rglob("*")):
@@ -328,7 +373,7 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
                 if total > options.max_output_bytes:
                     raise ConversionError('resource_limit', "Saída excede limite de bytes")
                 members.append({"path": file.relative_to(package).as_posix(), "sha256": sha256(file), "bytes": file.stat().st_size})
-        manifest = {"schema_version": 1, "converter": __version__, "source_sha256": digest,
+        manifest = {"schema_version": schema, "converter": __version__, "source_sha256": digest,
                     "source_name": source.name, "source_path": str(source), "options": {k: v for k, v in asdict(options).items() if k != "legacy" or v}, "files": members,
                     "directories": sorted(p.relative_to(package).as_posix() for p in package.rglob("*") if p.is_dir()),
                     "status": report["status"], "fidelity": "unverified"}
@@ -393,6 +438,10 @@ def execute(source: Path, output_root: Path, options: Options | None = None,
         result["warning_summary"] = dict(Counter(w.split(":", 1)[0] for w in
             report.get("warnings", []) + [w for p in report["pages"] for w in p["warnings"]]))
         result["routes"] = dict(Counter(p["route"] for p in report["pages"]))
+        if schema == 2:
+            result["schema_version"] = 2
+            if enrich_failed is not None:
+                result["enrich_failed"] = enrich_failed
         result["full_page_images_in_original"] = sum(bool(p.get("metrics", {}).get("scan_page_image_in_source_pdf"))
             and not p.get("metrics", {}).get("scan_previews_exported") for p in report["pages"])
     except Cancelled as exc:
