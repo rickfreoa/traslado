@@ -40,4 +40,5 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 traslado = ["assets/*.png", "assets/*.docx", "assets/*.pdf", "assets/*.json", "assets/*.ps1", "enrich/lexico-comum.txt",
-            "enrich/contrato/scripts/validar_modelo_v2.py", "enrich/contrato/docs/contratos/modelo-v2.schema.json"]
+            "enrich/contrato/scripts/validar_modelo_v2.py", "enrich/contrato/docs/contratos/modelo-v2.schema.json",
+            "enrich/contrato/scripts/validar_chunks_v2.py", "enrich/contrato/docs/contratos/chunks-v2.schema.json"]

@@ -51,12 +51,15 @@ src/traslado/assets/fixture.pdf
 src/traslado/assets/ocr-assets.lock.json
 src/traslado/assets/traslado.png
 src/traslado/chunks.py
+src/traslado/chunks_v2.py
 src/traslado/cli.py
 src/traslado/detect.py
 src/traslado/doctor.py
 src/traslado/enrich/__init__.py
 src/traslado/enrich/blocos.py
+src/traslado/enrich/contrato/docs/contratos/chunks-v2.schema.json
 src/traslado/enrich/contrato/docs/contratos/modelo-v2.schema.json
+src/traslado/enrich/contrato/scripts/validar_chunks_v2.py
 src/traslado/enrich/contrato/scripts/validar_modelo_v2.py
 src/traslado/enrich/fatos.py
 src/traslado/enrich/footnotes.py
