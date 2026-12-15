@@ -600,7 +600,7 @@ def _rodar(cmd, env=None, cwd=None, timeout=900):
 
 
 def _worker(src: Path, fonte: Path, destino: Path) -> tuple[int, dict]:
-    """Roda o worker de `src` com chunks; devolve código e {md, chunks, v2}."""
+    """Roda o worker de `src` com chunks; devolve código e {md, chunks, json (v1 sem duração), avisos, v2}."""
     destino.mkdir(parents=True)
     snapshot = destino / ("input" + fonte.suffix.lower())
     shutil.copyfile(fonte, snapshot)
@@ -612,10 +612,169 @@ def _worker(src: Path, fonte: Path, destino: Path) -> tuple[int, dict]:
                                   "v2_out": str(destino / "v2.json")}), encoding="utf-8")
     env = dict(os.environ, PYTHONPATH=str(src))
     rc = _rodar([sys.executable, "-P", "-m", "traslado.worker", str(pedido)], env=env, cwd=destino).returncode
+    pacote = destino / "pacote"
     leia = lambda p: p.read_bytes() if p.is_file() else None
+    v1 = None
+    if (pacote / "document.json").is_file():
+        v1 = json.loads((pacote / "document.json").read_text(encoding="utf-8"))
+        v1.pop("duration_seconds", None)
     v2 = json.loads((destino / "v2.json").read_text(encoding="utf-8")) if (destino / "v2.json").is_file() else None
-    return rc, {"md": leia(destino / "pacote" / "document.md"), "chunks": leia(destino / "pacote" / "chunks" / "chunks.jsonl"),
-                "v2": v2}
+    return rc, {"md": leia(pacote / "document.md"), "chunks": leia(pacote / "chunks" / "chunks.jsonl"), "json": v1,
+                "avisos": leia(pacote / "LEIA-AVISOS.txt"), "v2": v2}
+
+
+def _entradas_extras(destino: Path) -> dict[str, Path]:
+    """PDFs sintéticos (notas, rótulos, mobiliário, girado, hífen, divisão, símbolos), entradas hostis (títulos
+    aninhados em profundidade, rótulos com letras e romanos longos, carimbo girado em todas as páginas, rodapé de
+    vinte notas por página, CJK sem espaço) e as entradas de declaração de codificação do K2. Construídas aqui."""
+    import fitz
+    destino.mkdir(parents=True, exist_ok=True)
+    W, H = 595, 842
+    saida: dict[str, Path] = {}
+
+    def salvar(doc, nome):
+        doc.save(destino / nome)
+        saida[nome] = destino / nome
+
+    def sup(pg, x, y, m, size=11):
+        pg.insert_text((x, y - size * 0.35), m, fontsize=size * 0.6, fontname="tiro")
+
+    d = fitz.open()
+    for n in range(4):
+        pg = d.new_page(width=W, height=H)
+        y = 90
+        for i in range(6):
+            t = f"Paragrafo {n}.{i}: a sociedade anonima tem o capital dividido em acoes"
+            pg.insert_text((72, y), t, fontsize=11, fontname="tiro")
+            if i in (1, 3):
+                sup(pg, 72 + fitz.get_text_length(t, "tiro", 11) + 1, y, str(i))
+            y += 15
+            pg.insert_text((72, y), f"dos socios limitada ao preco de emissao.{i + 1} e art.5 do estatuto", fontsize=11, fontname="tiro")
+            y += 22
+        for k, linha in enumerate(("1 Nota um da pagina com texto suficiente para ser nota.", "continua a nota um sem marca.",
+                                   "3 Nota tres no mesmo bloco.", "2 Nota dois fora de ordem.")):
+            pg.insert_text((72, 720 + 10 * k), linha, fontsize=8, fontname="tiro")
+        pg.insert_text((290, 820), str(n + 1), fontsize=9, fontname="helv")
+    salvar(d, "s1-notas.pdf")
+    d = fitz.open()
+    for n, fol in enumerate(["i", "ii", "iii", "1", "2", "3", "9", "5"]):
+        pg = d.new_page(width=W, height=H)
+        pg.insert_text((72, 100), f"Texto da pagina fisica {n + 1} com conteudo substantivo.", fontsize=11, fontname="tiro")
+        pg.insert_text((290, 820), fol, fontsize=9, fontname="helv")
+    d.set_page_labels([{"startpage": 0, "prefix": "", "style": "r", "firstpagenum": 1},
+                       {"startpage": 3, "prefix": "", "style": "D", "firstpagenum": 1},
+                       {"startpage": 7, "prefix": "A-", "style": "D", "firstpagenum": 1}])
+    salvar(d, "s2-rotulos.pdf")
+    d = fitz.open()
+    for n in range(5):
+        pg = d.new_page(width=W, height=H)
+        pg.insert_text((200, 40), "Revista de Direito Societario - vol. 12", fontsize=8, fontname="helv")
+        if n == 0:
+            pg.insert_text((72, 100), "Da Assembleia Geral", fontsize=16, fontname="hebo")
+        for i in range(10):
+            pg.insert_text((72, 130 + 14 * i), f"Linha {i} do corpo, pagina {n}, texto repetido de assembleia geral", fontsize=11, fontname="tiro")
+        pg.insert_text((72, 810), f"Autor Fulano | {n + 1}", fontsize=8, fontname="helv")
+        pg.insert_text((480, 810), f"— {n + 1} —", fontsize=8, fontname="tiro")
+    salvar(d, "s3-mobiliario.pdf")
+    d = fitz.open()
+    for n in range(4):
+        pg = d.new_page(width=W, height=H)
+        for i in range(8):
+            pg.insert_text((72, 100 + 14 * i), f"Corpo do despacho, linha {i}, pagina {n}.", fontsize=11, fontname="tiro")
+        pg.insert_text((560, 700), f"Documento assinado eletronicamente pag {n + 1} codigo 0012345", fontsize=7,
+                       fontname="helv", rotate=90)
+        if n == 2:
+            pg.insert_text((40, 400), "Texto girado em pagina unica", fontsize=7, fontname="helv", rotate=270)
+        if n == 3:
+            pg.set_rotation(90)
+    salvar(d, "s4-girado.pdf")
+    d = fitz.open()
+    pg = d.new_page(width=W, height=H)
+    for i, linha in enumerate(["A administracao compete ao conselho e a direto-", "ria, na forma do estatuto; o socio-",
+                               "gerente responde pelos atos pratica\u00ad", "dos no exercicio. Termina com hifen admi-"]):
+        pg.insert_text((72, 100 + 14 * i), linha, fontsize=11, fontname="tiro")
+    d.new_page(width=W, height=H).insert_text((72, 100), "nistracao e segue na pagina seguinte.", fontsize=11, fontname="tiro")
+    salvar(d, "s5-hifen.pdf")
+    d = fitz.open()
+    for n in range(3):
+        pg = d.new_page(width=W, height=H)
+        y = 600
+        for i in range(3):
+            t = f"Ultimo paragrafo do corpo {i} com chamada"
+            pg.insert_text((72, y), t, fontsize=11, fontname="tiro")
+            sup(pg, 72 + fitz.get_text_length(t, "tiro", 11) + 1, y, str(i + 1))
+            y += 13
+        for i in range(3):
+            pg.insert_text((72, y), f"{i + 1} Nota {i + 1} em fonte menor logo apos o corpo.", fontsize=8, fontname="tiro")
+            y += 9.5
+    salvar(d, "s6-divisao.pdf")
+    d = fitz.open()
+    for n in range(3):
+        pg = d.new_page(width=W, height=H)
+        pg.insert_text((72, 80), f"Capitulo {n + 1}", fontsize=18, fontname="hebo")
+        for i in range(5):
+            t = f"Texto com chamada repetida da mesma nota numero {i}"
+            pg.insert_text((72, 110 + 16 * i), t, fontsize=11, fontname="tiro")
+            sup(pg, 72 + fitz.get_text_length(t, "tiro", 11) + 1, 110 + 16 * i, "*" if i % 2 else "a")
+        pg.insert_text((72, 760), "* Nota de asterisco do capitulo.", fontsize=8, fontname="tiro")
+        pg.insert_text((72, 770), "a Nota de letra minuscula.", fontsize=8, fontname="tiro")
+        pg.insert_text((290, 30), "xiv", fontsize=8, fontname="helv")
+    salvar(d, "s7-simbolos.pdf")
+    # Hostis.
+    d = fitz.open()
+    for i in range(160):
+        pg = d.new_page(width=1000, height=1500)
+        pg.insert_text((100, 900), "A", fontsize=600 - 0.5 * i, fontname="hebo")
+        pg.insert_text((100, 1200), "corpo de texto comum da pagina com algumas palavras", fontsize=10, fontname="tiro")
+    salvar(d, "h-profundo.pdf")
+    d = fitz.open()
+    for i in range(6):
+        d.new_page().insert_text((72, 100), f"Pagina {i} com rotulos hostis.", fontsize=11)
+    d.xref_set_key(d.pdf_catalog(), "PageLabels", "<</Nums[0<</S/a/St 26>>3<</P(X)>>4<</S/R/St 3999>>]>>")
+    salvar(d, "h-rotulos.pdf")
+    d = fitz.open()
+    for n in range(40):
+        pg = d.new_page(width=W, height=H)
+        pg.insert_text((200, 40), "Tratado de Direito Societario - Tomo II", fontsize=8, fontname="helv")
+        y = 75
+        for i in range(20):
+            t = f"Linha {i} do corpo com chamada de nota e texto da lei.{i + 1}"
+            pg.insert_text((72, y), t, fontsize=10, fontname="tiro")
+            sup(pg, 72 + fitz.get_text_length(t, "tiro", 10) + 1, y, str(i + 1), size=10)
+            y += 12.5
+        y += 4
+        for i in range(20):
+            pg.insert_text((72, y), f"{i + 1} Nota {i + 1} pag {n} cf. art. 5 e p. 12.", fontsize=7, fontname="tiro")
+            y += 8.2
+        pg.insert_text((290, 825), str(n + 1), fontsize=8, fontname="helv")
+        pg.insert_text((570, 600), f"Documento assinado eletronicamente pag {n + 1}", fontsize=6, fontname="helv", rotate=90)
+    salvar(d, "h-notas-girado.pdf")
+    (destino / "h-cjk.txt").write_text("".join(chr(0x4E00 + (i * 7919) % 20000) for i in range(12000)), encoding="utf-8")
+    saida["h-cjk.txt"] = destino / "h-cjk.txt"
+    k2 = {"k2-h1.html": '<html><head><meta charset="iso-8859-1"></head><body><p>ÍNDICE e Ação</p></body></html>',
+          "k2-h2.html": '<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"></head>'
+                        '<body><p>Ação societária</p></body></html>',
+          "k2-h3.html": '<html><head><!-- <meta charset="windows-1252"> --><meta charset="utf-8"></head><body>Ação</body></html>',
+          "k2-x1.xml": '<?xml version="1.0" encoding="us-ascii"?><a>Ação</a>'}
+    for nome, texto in k2.items():
+        (destino / nome).write_bytes(texto.encode("utf-8"))
+        saida[nome] = destino / nome
+    return saida
+
+
+def _utf8_valido(caminho: Path) -> bool:
+    try:
+        caminho.read_bytes().decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
+def _declarado_nao_utf8(caminho: Path) -> bool:
+    """Declaração de codificação diferente de UTF-8, lida por expressão própria do teste (independente do src)."""
+    import re
+    achado = re.search(rb"(?:charset|encoding)\s*=\s*[\"']?([A-Za-z0-9_.:-]+)", caminho.read_bytes()[:1024], re.I)
+    return bool(achado) and achado.group(1).lower().replace(b"_", b"-") not in (b"utf-8", b"utf8")
 
 
 def _exif(caminho: Path) -> int | None:
@@ -683,20 +842,25 @@ class CamadaAE3(unittest.TestCase):
         base_src = self.dir / "base-e2"
         base_src.mkdir()
         arq = _rodar(["git", "-C", str(RAIZ), "archive", BASE_E2, "src"]).stdout
-        _rodar(["tar", "-x", "-C", str(base_src)], timeout=120) if False else None
         subprocess.run(["tar", "-x", "-C", str(base_src)], input=arq, check=True)
 
         def par(f):
             return f, _worker(base_src / "src", f, self.dir / "ni" / "base" / f.stem), _worker(SRC, f, self.dir / "ni" / "e3" / f.stem)
+        extras = _entradas_extras(self.dir / "extras")
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
-            resultados = list(pool.map(par, self.fixtures))
+            resultados = list(pool.map(par, [*self.fixtures, *extras.values()]))
         diferentes = []
         for f, (rcb, b), (rce, e) in resultados:
             with self.subTest(fixture=f.name):
-                if (rcb, b["md"], b["chunks"]) != (rce, e["md"], e["chunks"]):
+                if e["v2"] is not None:
+                    self.assertFalse([w for w in e["v2"]["warnings"] if w.startswith("enrich_failed")], f.name)
+                saida = lambda r, x: (r, x["md"], x["chunks"], x["json"], x["avisos"])
+                if saida(rcb, b) != saida(rce, e):
                     diferentes.append(f.name)
-                    classe_a = (f.suffix in fatos.FONTES_DE_TEXTO and rcb != 0 and e["v2"] is not None
-                                and e["v2"]["pages"][0]["quality_signals"]["source_encoding"]["method"] in ("fallback", "declared", "bom"))
+                    metodo = (e["v2"]["pages"][0]["quality_signals"].get("source_encoding") or {}).get("method") if e["v2"] else None
+                    classe_a = f.suffix in fatos.FONTES_DE_TEXTO and (
+                        (rcb != 0 and metodo in ("fallback", "declared", "bom"))
+                        or (metodo == "declared" and _utf8_valido(f) and _declarado_nao_utf8(f)))
                     classe_b = (f.suffix in fatos.FONTES_DE_IMAGEM and (_exif(f) or 1) in range(2, 9) and e["v2"] is not None
                                 and e["v2"]["pages"][0]["quality_signals"]["image_orientation"]["applied"])
                     self.assertTrue(classe_a or classe_b, "difere da base fora das classes A e B")
@@ -717,8 +881,10 @@ class CamadaAE3(unittest.TestCase):
                 self.assertEqual(cobre(e["v2"]), cobre(b["v2"]))
                 self.assertEqual(e["v2"]["representation"], b["v2"]["representation"])
         self.__class__.diferentes = diferentes
+        # k2-h2.html: UTF-8 válido declarado ISO-8859-1 (WHATWG: windows-1252) que decodifica pelo declarado: classe A,
+        # condição (ii), do pré-registro 14.7, item 6.
         esperado = {"c27-cp1252-csv.csv", "c27-cp1252-txt.txt", "c29-utf16le-bom.txt", "c29-utf16be-bom.txt",
-                    "c30-html-meta-charset.html", "c30-html-http-equiv.html",
+                    "c30-html-meta-charset.html", "c30-html-http-equiv.html", "k2-h2.html",
                     *(f"c34-exif-{n}.jpg" for n in range(2, 9))}
         self.assertEqual(set(diferentes), esperado)
 
