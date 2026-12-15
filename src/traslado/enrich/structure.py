@@ -48,38 +48,47 @@ def _titulos(ctx: Contexto) -> list[BlocoF]:
     return [bf for bf, _ in achados]
 
 
+PROFUNDIDADE_MAXIMA = 64  # teto declarado de aninhamento de seções; abaixo dele a seção sobe a irmã, com aviso
+
+
 def _secoes(ctx: Contexto) -> None:
+    """Seções aninhadas por nível, até PROFUNDIDADE_MAXIMA (o validador do contrato percorre seções por recursão);
+    a extensão no Markdown é medida sem recursão, em pós-ordem."""
     extensao: dict[str, list[int]] = {}
     for ri in ctx.v2["render_map"]:
         e = extensao.setdefault(ri["block_id"], [ri["char_start"], ri["char_end"]])
         e[0], e[1] = min(e[0], ri["char_start"]), max(e[1], ri["char_end"])
-    ordem = [bf.v2 for _, bf in ctx.blocos()]
     raiz: list[dict] = []
     pilha: list[dict] = []
-    for b in ordem:
+    todas: list[dict] = []
+    achatou = False
+    for _, bf in ctx.blocos():
+        b = bf.v2
         if b["role"] == "heading":
             while pilha and pilha[-1]["level"] >= b["level"]:
                 pilha.pop()
+            if len(pilha) >= PROFUNDIDADE_MAXIMA:
+                del pilha[PROFUNDIDADE_MAXIMA - 1:]
+                achatou = True
             sec = {"id": sha_curto("s-", ctx.sha, ctx.cfg, b["id"]), "level": b["level"], "title_block_id": b["id"],
                    "block_ids": [], "char_start": 0, "char_end": 0, "children": []}
             (pilha[-1]["children"] if pilha else raiz).append(sec)
             pilha.append(sec)
+            todas.append(sec)
         elif pilha:
             pilha[-1]["block_ids"].append(b["id"])
-
-    def medir(sec) -> tuple[int, int] | None:
+    # Pós-ordem sem recursão: em ordem inversa de criação, cada seção vem depois de todos os seus descendentes.
+    for sec in reversed(todas):
         pontos = [extensao[x] for x in [sec["title_block_id"], *sec["block_ids"]] if x in extensao]
-        for filho in sec["children"]:
-            m = medir(filho)
-            if m is not None:
-                pontos.append(list(m))
-        if not pontos:
-            return None
-        sec["char_start"], sec["char_end"] = min(p[0] for p in pontos), max(p[1] for p in pontos)
-        return sec["char_start"], sec["char_end"]
-    for sec in raiz:
-        medir(sec)
+        pontos += [[f["char_start"], f["char_end"]] for f in sec["children"] if f.get("_medida")]
+        if pontos:
+            sec["char_start"], sec["char_end"] = min(p[0] for p in pontos), max(p[1] for p in pontos)
+            sec["_medida"] = True
+    for sec in todas:
+        sec.pop("_medida", None)
     ctx.v2["sections"] = raiz
+    if achatou and "sections_depth_capped" not in ctx.v2["warnings"]:
+        ctx.v2["warnings"].append("sections_depth_capped")
 
 
 def _legendas(ctx: Contexto) -> None:

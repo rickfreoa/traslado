@@ -301,6 +301,30 @@ class DivisaoDeBloco(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------- footnotes
+class Secoes(unittest.TestCase):
+    def test_aninhamento_profundo_e_achatado_e_medido_sem_recursao(self):
+        from traslado.enrich import structure
+        n = 1200
+        pv = {"index": 1, "blocks": [], "quality_signals": {}}
+        blocos_ = []
+        for k in range(n):
+            bid = f"b-{k:032x}"
+            blocos_.append(fatos.BlocoF({"id": bid, "role": "heading", "level": k + 1, "text": "A", "page": 1}))
+        v2 = {"render_map": [{"char_start": k, "char_end": k + 1, "block_id": f"b-{k:032x}"} for k in range(n)],
+              "warnings": [], "sections": []}
+        ctx = fatos.Contexto(v2, Document("x.pdf", "0" * 64), None, "pdf",
+                             [fatos.PaginaF(pv, None, blocos_, False, 595.0, 842.0)], 11.0, "c", "s")
+        structure._secoes(ctx)
+        prof, nivel, pilha = 0, 0, [(s, 1) for s in v2["sections"]]
+        while pilha:
+            sec, d = pilha.pop()
+            prof = max(prof, d)
+            pilha.extend((f, d + 1) for f in sec["children"])
+        self.assertEqual(prof, structure.PROFUNDIDADE_MAXIMA)
+        self.assertIn("sections_depth_capped", v2["warnings"])
+        self.assertEqual((v2["sections"][0]["char_start"], v2["sections"][0]["char_end"]), (0, n))
+
+
 class Notas(unittest.TestCase):
     def test_formas_de_marca(self):
         self.assertEqual(footnotes.forma("12"), ("digits", 12))
@@ -372,9 +396,28 @@ class MotoresEWorker(unittest.TestCase):
                                       "options": asdict(Options(chunks=True))}), encoding="utf-8")
         return pedido
 
-    def test_violacao_do_contrato_no_enriquecido_e_internal_sem_saida(self):
+    def _rodar_worker(self, root: Path, texto: str) -> tuple[int, dict | None]:
+        pedido = self._pedido(root, texto)
+        dados = json.loads(pedido.read_text(encoding="utf-8"))
+        dados["v2_out"] = str(root / "v2.json")
+        pedido.write_text(json.dumps(dados), encoding="utf-8")
+        with patch.object(sys, "argv", ["worker", str(pedido)]):
+            rc = worker.main()
+        v2 = json.loads((root / "v2.json").read_text(encoding="utf-8")) if (root / "v2.json").is_file() else None
+        return rc, v2
+
+    def test_excecao_de_modulo_devolve_v2_de_base_com_aviso(self):
+        from traslado.enrich import sinais as mod
+        with tempfile.TemporaryDirectory() as raw, \
+                patch.object(mod, "aplicar", side_effect=RecursionError("fundo")):
+            rc, v2 = self._rodar_worker(Path(raw), "Texto.\n")
+            self.assertEqual(rc, 0)
+            self.assertIn("enrich_failed: sinais", v2["warnings"])
+            self.assertNotIn("source_encoding", v2["pages"][0]["quality_signals"])
+            self.assertTrue((Path(raw) / "pacote" / "document.md").is_file())
+
+    def test_violacao_do_contrato_no_enriquecido_devolve_v2_de_base(self):
         with tempfile.TemporaryDirectory() as raw:
-            pedido = self._pedido(Path(raw), "Texto.\n")
             real = enrich.enriquecer
 
             def quebra(v2, documento, snapshot=None):
@@ -383,8 +426,23 @@ class MotoresEWorker(unittest.TestCase):
                                                              "control_ratio": 0, "shifted_alphabet": None,
                                                              "word_count": 0, "nonspace_chars": 0}
                 return v2
-            with patch.object(enrich, "enriquecer", quebra), patch.object(sys, "argv", ["worker", str(pedido)]):
-                self.assertEqual(worker.main(), 2)
+            with patch.object(enrich, "enriquecer", quebra):
+                rc, v2 = self._rodar_worker(Path(raw), "Texto.\n")
+            self.assertEqual(rc, 0)
+            self.assertIn("enrich_failed: contrato", v2["warnings"])
+            self.assertNotIn("text", v2["pages"][0]["quality_signals"])
+
+    def test_v2_de_base_invalido_continua_internal_sem_saida(self):
+        from traslado import model_v2
+        real = model_v2.para_v2
+
+        def base_ruim(document, rendered):
+            v2 = real(document, rendered)
+            v2["pages"][0]["labels"]["state"] = "confirmed"  # rotulo_confirmado_sem_valor
+            return v2
+        with tempfile.TemporaryDirectory() as raw, patch.object(worker, "para_v2", base_ruim):
+            rc, _ = self._rodar_worker(Path(raw), "Texto.\n")
+            self.assertEqual(rc, 2)
             self.assertFalse((Path(raw) / "pacote" / "document.md").exists())
             self.assertEqual(json.loads((Path(raw) / "worker-error.json").read_text(encoding="utf-8"))["code"], "internal")
 
