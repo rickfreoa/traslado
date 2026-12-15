@@ -65,7 +65,7 @@ Limites conhecidos: os scripts e pacotes não têm assinatura de código (SmartS
 
 ## Novidades da 3.0.0
 
-O caminho padrão não muda: `traslado convert` sem `--schema`, a interface Tk e a Biblioteca recebem o contrato da 2.x, do motor `classic`. `document.md` e `chunks.jsonl` saem idênticos aos da 2.x, salvo duas classes de documento: fonte de texto em Windows-1252 (K2), que a 2.x recusava como `malformed` e agora converte com o aviso `source_encoding_inferred`, e imagem com orientação EXIF de 2 a 8 (K3), girada antes do OCR e do asset, com o aviso `exif_orientation_applied`. Na primeira classe, a codificação declarada prevalece: HTML ou XML em UTF-8 válido com declaração errada que decodifica os bytes (por exemplo `iso-8859-1`) sai com caracteres trocados onde a 2.x acertava. No `--schema 2`, experimental, página impressa e ligação de nota podem sair `confirmed`, mas a precisão dessas marcas ainda não foi medida contra gabarito.
+O caminho padrão não muda: `traslado convert` sem `--schema`, a interface Tk e a Biblioteca recebem o contrato da 2.x, do motor `classic`. `document.md` e `chunks.jsonl` saem idênticos aos da 2.x, salvo duas classes de documento: fonte de texto em Windows-1252 (K2), que a 2.x recusava como `malformed` e agora converte com o aviso `source_encoding_inferred`, e imagem com orientação EXIF de 2 a 8 (K3), girada antes do OCR e do asset, com o aviso `exif_orientation_applied`. Na primeira classe, bytes UTF-8 válidos se leem como UTF-8, qualquer que seja a declaração; a declaração do HTML ou do XML só decide quando os bytes não são UTF-8 válido. No `--schema 2`, experimental, página impressa e ligação de nota podem sair `confirmed`, mas a precisão dessas marcas ainda não foi medida contra gabarito.
 
 Novo, e experimental:
 
