@@ -211,6 +211,8 @@ def aplicar(ctx: Contexto) -> None:
                 qs["source_encoding"] = {"name": enc["name"], "method": enc["method"]}
                 if enc.get("declared_invalid"):
                     _avisar(pv, "declared_encoding_invalid")  # só no v2: a projeção não muda
+                if enc.get("declared_ignored"):
+                    _avisar(pv, "declared_encoding_ignored")  # UTF-8 válido prevaleceu sobre a declaração; só no v2
             partes = [b["text"] for b in pv["blocks"]]
             partes += ["\t".join(linha) for b in pv["blocks"] for linha in (b.get("rows") or [])]
             texto = "\n".join(partes)

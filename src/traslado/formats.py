@@ -117,12 +117,14 @@ def _declared_encoding(data: bytes, suffix: str) -> str | None:
 
 
 def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
-    """Codificação de entrada dos formatos de texto (emenda mkd, K2): BOM > declarada > UTF-8 estrito > Windows-1252.
+    """Codificação de entrada dos formatos de texto (emenda mkd, K2): BOM > UTF-8 estrito > declarada > Windows-1252.
 
-    Devolve o texto e {"name", "method"} e, quando houve declaração que não decodifica os bytes, "declared_invalid"
-    com o nome declarado: a declaração inutilizável é saltada e seguem os passos 3 e 4 (interpretação da coordenação
-    de 15/12/2026, registrada como questão ao titular). Byte sem caractere atribuído no recuo a Windows-1252 (0x81,
-    0x8D, 0x8F, 0x90, 0x9D) ou sequência inválida após BOM mantém `malformed`, sem substituição."""
+    Ordem pela decisão do titular de 15/12/2026: bytes UTF-8 válidos se leem como UTF-8, qualquer que seja a
+    declaração (a declaração diferente de UTF-8 volta em "declared_ignored", para o aviso `declared_encoding_ignored`
+    do v2); a declaração só decide quando os bytes não são UTF-8 válido, e a que não os decodifica é ignorada
+    ("declared_invalid", aviso `declared_encoding_invalid` do v2). Devolve o texto e {"name", "method", ...}. Byte
+    sem caractere atribuído no recuo a Windows-1252 (0x81, 0x8D, 0x8F, 0x90, 0x9D) ou sequência inválida após BOM
+    mantém `malformed`, sem substituição."""
     def strict(encoding: str, payload: bytes) -> str:
         try:
             return payload.decode(encoding, errors="strict")
@@ -132,16 +134,19 @@ def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
         if data.startswith(bom):
             return strict(name, data[len(bom):]), {"name": name, "method": "bom"}
     declared = _declared_encoding(data, suffix)
+    try:
+        texto = data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        texto = None
+    if texto is not None:
+        extra = {"declared_ignored": declared} if declared not in (None, "utf-8") else {}
+        return texto, {"name": "utf-8", "method": "utf8_valid", **extra}
     extra: dict[str, str] = {}
     if declared is not None:
         try:
             return data.decode(declared, errors="strict"), {"name": declared, "method": "declared"}
         except UnicodeDecodeError:
             extra = {"declared_invalid": declared}
-    try:
-        return data.decode("utf-8", errors="strict"), {"name": "utf-8", "method": "utf8_valid", **extra}
-    except UnicodeDecodeError:
-        pass
     return strict("cp1252", data), {"name": "windows-1252", "method": "fallback", **extra}
 
 

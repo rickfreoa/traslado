@@ -83,14 +83,16 @@ class CodificacaoDeEntradaK2(unittest.TestCase):
         self.assertEqual(decode_text_source(t.encode(), ".txt"), (t, {"name": "utf-8", "method": "utf8_valid"}))
         self.assertEqual(decode_text_source(t.encode("cp1252"), ".txt"), (t, {"name": "windows-1252", "method": "fallback"}))
 
-    def test_declarado_prevalece_sobre_utf8_e_iso_8859_1_em_html_e_1252(self):
+    def test_declarado_so_para_bytes_que_nao_sao_utf8(self):
         html = '<meta charset="windows-1252"><p>Ação</p>'.encode("cp1252")
         self.assertEqual(decode_text_source(html, ".html")[1], {"name": "windows-1252", "method": "declared"})
         equiv = '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1"><p>sessão</p>'.encode("latin-1")
         self.assertEqual(decode_text_source(equiv, ".htm")[1]["method"], "declared")
-        # UTF-8 válido declarado Windows-1252: segue o declarado (classe A, condição ii).
+        # UTF-8 válido prevalece sobre a declaração (decisão do titular de 15/12/2026): lê-se como UTF-8 e a
+        # declaração diferente fica registrada para o aviso `declared_encoding_ignored` do v2.
         valido = '<meta charset="windows-1252"><p>Ação</p>'.encode("utf-8")
-        self.assertEqual(decode_text_source(valido, ".html")[0], '<meta charset="windows-1252"><p>AÃ§Ã£o</p>')
+        self.assertEqual(decode_text_source(valido, ".html"),
+                         (valido.decode(), {"name": "utf-8", "method": "utf8_valid", "declared_ignored": "windows-1252"}))
         xml = '<?xml version="1.0" encoding="ISO-8859-1"?><a>ção</a>'.encode("latin-1")
         self.assertEqual(decode_text_source(xml, ".xml")[1], {"name": "iso8859-1", "method": "declared"})
         self.assertEqual(decode_text_source('<meta charset="utf-8">é'.encode(), ".txt")[1]["method"], "utf8_valid")
@@ -106,17 +108,39 @@ class CodificacaoDeEntradaK2(unittest.TestCase):
         h1 = '<html><head><meta charset="iso-8859-1"></head><body><p>ÍNDICE e Ação</p></body></html>'.encode()
         texto, info = decode_text_source(h1, ".html")
         self.assertEqual(texto, h1.decode())
-        self.assertEqual(info, {"name": "utf-8", "method": "utf8_valid", "declared_invalid": "windows-1252"})
+        self.assertEqual(info, {"name": "utf-8", "method": "utf8_valid", "declared_ignored": "windows-1252"})
         x1 = '<?xml version="1.0" encoding="us-ascii"?><a>Ação</a>'.encode()
         self.assertEqual(decode_text_source(x1, ".xml")[1]["method"], "utf8_valid")
+        # Bytes que não são UTF-8 e declaração que não os decodifica: declaração ignorada, recuo a Windows-1252.
+        ruim = b'<?xml version="1.0" encoding="us-ascii"?><a>a\xe7\xe3o</a>'
+        self.assertEqual(decode_text_source(ruim, ".xml"),
+                         ('<?xml version="1.0" encoding="us-ascii"?><a>ação</a>',
+                          {"name": "windows-1252", "method": "fallback", "declared_invalid": "ascii"}))
         with self.assertRaises(ConversionError):  # passo 4 ainda recusa byte indefinido
             decode_text_source(b'<?xml version="1.0" encoding="us-ascii"?><a>\xe7\x81</a>', ".xml")
 
     def test_prescan_ignora_comentario_e_le_so_1024_bytes(self):
         h3 = '<html><head><!-- <meta charset="windows-1252"> --><meta charset="utf-8"></head><body>Ação</body></html>'
-        self.assertEqual(decode_text_source(h3.encode(), ".html"), (h3, {"name": "utf-8", "method": "declared"}))
+        self.assertEqual(decode_text_source(h3.encode(), ".html"), (h3, {"name": "utf-8", "method": "utf8_valid"}))
+        latin = '<html><!-- <meta charset="utf-8"> --><meta charset="windows-1252"><p>Ação</p>'
+        self.assertEqual(decode_text_source(latin.encode("cp1252"), ".html"),
+                         (latin, {"name": "windows-1252", "method": "declared"}))
         longe = ("<p>" + "x" * 1100 + '</p><meta charset="windows-1252"><p>Ação</p>').encode()
         self.assertEqual(decode_text_source(longe, ".html")[1]["method"], "utf8_valid")
+
+    def test_aviso_de_declaracao_ignorada_so_no_v2(self):
+        from traslado.formats import extract
+        with tempfile.TemporaryDirectory() as raw:
+            fonte = Path(raw) / "d.html"
+            fonte.write_bytes('<html><head><meta charset="iso-8859-1"></head><body><p>Ação</p></body></html>'.encode())
+            doc = Document(fonte.name, hashlib.sha256(fonte.read_bytes()).hexdigest())
+            extract(fonte, Path(raw), Options(), doc)
+            self.assertNotIn("declared_encoding_ignored", doc.pages[0].warnings)  # o Document do classic não muda
+            v2 = enrich.enriquecer_e_validar(para_v2(doc, layout(doc)), doc, fonte)
+            pg = v2["pages"][0]
+            self.assertEqual(pg["quality_signals"]["source_encoding"], {"name": "utf-8", "method": "utf8_valid"})
+            self.assertIn("declared_encoding_ignored", pg["warnings"])
+            self.assertIn("Ação", pg["blocks"][0]["text"])
 
     def test_utf8_valido_sem_bom_nao_e_reinterpretado(self):
         dados = "Ação e decisão".encode()
@@ -1096,10 +1120,9 @@ class CamadaAE3(unittest.TestCase):
                 self.assertEqual(cobre(e["v2"]), cobre(b["v2"]))
                 self.assertEqual(e["v2"]["representation"], b["v2"]["representation"])
         self.__class__.diferentes = diferentes
-        # k2-h2.html: UTF-8 válido declarado ISO-8859-1 (WHATWG: windows-1252) que decodifica pelo declarado: classe A,
-        # condição (ii), do pré-registro 14.7, item 6.
+        # k2-h2.html (UTF-8 válido declarado ISO-8859-1) sai idêntico à base: UTF-8 válido prevalece (titular, 15/12/2026).
         esperado = {"c27-cp1252-csv.csv", "c27-cp1252-txt.txt", "c29-utf16le-bom.txt", "c29-utf16be-bom.txt",
-                    "c30-html-meta-charset.html", "c30-html-http-equiv.html", "k2-h2.html",
+                    "c30-html-meta-charset.html", "c30-html-http-equiv.html",
                     *(f"c34-exif-{n}.jpg" for n in range(2, 9))}
         self.assertEqual(set(diferentes), esperado)
 
