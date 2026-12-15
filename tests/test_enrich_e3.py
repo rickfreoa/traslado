@@ -270,30 +270,37 @@ class PaginaImpressa(unittest.TestCase):
         pagination.aplicar(ctx)
         self.assertEqual(ctx.paginas[0].v2["labels"]["observed"], "iv")
 
-    def test_texto_girado_rele_so_o_recorte_dos_candidatos(self):
+    def test_texto_girado_usa_a_direcao_do_extrator_sem_reabrir_o_pdf(self):
         from traslado.enrich import furniture
-        chamadas = []
-
-        class Pagina:
-            def get_text(self, modo, **kw):
-                chamadas.append((modo, kw))
-                return {"blocks": [{"type": 0, "lines": [{"bbox": [557.5, 353.7, 567.1, 772.0], "dir": (0.0, -1.0)}]}]}
-
-        class Pdf:
-            def __getitem__(self, i):
-                return Pagina()
         paginas = []
-        for i in (1, 2):
-            linha = {"bbox": [557.5, 353.7, 567.1, 772.0], "spans": [{"text": "Documento assinado", "size": 7.0,
+        for i, texto in ((1, "Documento assinado pag 1"), (2, "Documento assinado pag 2"), (3, "Texto só aqui")):
+            linha = {"bbox": [557.5, 353.7, 567.1, 772.0], "spans": [{"text": texto, "size": 7.0,
                                                                        "flags": 0, "bbox": [557.5, 353.7, 567.1, 772.0]}]}
-            bf = fatos.BlocoF({"text": "Documento assinado", "bbox": [557.5, 353.7, 567.1, 772.0], "role": "body"}, [linha])
+            bf = fatos.BlocoF({"text": texto, "bbox": [557.5, 353.7, 567.1, 772.0], "role": "body"}, [linha],
+                              None, [(0.0, -1.0)])
             paginas.append(fatos.PaginaF({"index": i, "rotation": 0}, None, [bf], False, 595.0, 842.0))
         ctx = fatos.Contexto({}, Document("x.pdf", "0" * 64), None, "pdf", paginas, 11.0, "c", "s")
-        ctx._pdf, ctx._pdf_tentado = Pdf(), True
-        furniture._girados(ctx)
-        self.assertEqual(len(chamadas), 2)
-        self.assertTrue(all("clip" in kw for _, kw in chamadas))
-        self.assertEqual([(b.v2["direction"], b.v2["role"]) for p in paginas for b in p.blocos], [(90, "furniture")] * 2)
+        with patch.object(fatos.Contexto, "pdf", side_effect=AssertionError("PDF reaberto")):
+            furniture._girados(ctx)
+        self.assertEqual([(b.v2["direction"], b.v2["role"]) for p in paginas for b in p.blocos],
+                         [(90, "furniture"), (90, "furniture"), (90, "body")])
+
+    @unittest.skipUnless(TEM_PDF, "PyMuPDF ausente")
+    def test_extrator_registra_direcao_fora_dos_campos(self):
+        import fitz
+        from traslado.formats import extract
+        with tempfile.TemporaryDirectory() as raw:
+            doc = fitz.open()
+            pg = doc.new_page()
+            pg.insert_text((72, 100), "Texto horizontal do corpo.", fontsize=11)
+            pg.insert_text((560, 700), "Carimbo girado", fontsize=7, rotate=90)
+            fonte = Path(raw) / "g.pdf"
+            doc.save(fonte)
+            d = Document("g.pdf", "0" * 64)
+            extract(fonte, Path(raw), Options(mode="native"), d)
+            dirs = {b.text: b.line_dirs for b in d.pages[0].blocks}
+            self.assertEqual(dirs["Carimbo girado"], [(0.0, -1.0)])
+            self.assertNotIn("line_dirs", json.dumps(d.to_dict()))
 
     def test_escaneado_nunca_confirmed(self):
         ctx = self._ctx(["1", "2"], ["1", "2"], escaneada=True)
@@ -435,6 +442,29 @@ class NotasEmPdfConstruido(unittest.TestCase):
         caminho = root / "notas.pdf"
         doc.save(caminho)
         return caminho
+
+    def test_sobrescrito_colado_a_numero_nao_vira_chamada_achatada(self):
+        import fitz
+        from traslado.formats import extract
+        with tempfile.TemporaryDirectory() as raw:
+            doc = fitz.open()
+            pg = doc.new_page(width=595, height=842)
+            frase = "Linha do corpo com chamada e texto da lei.1"
+            pg.insert_text((72, 100), frase, fontsize=10, fontname="Times-Roman")
+            pg.insert_text((72 + fitz.get_text_length(frase, fontname="Times-Roman", fontsize=10) + 1, 96.5), "1",
+                           fontsize=6, fontname="Times-Roman")
+            pg.insert_text((72, 120), "Outra linha do corpo sem chamada alguma e com texto suficiente.", fontsize=10,
+                           fontname="Times-Roman")
+            for k in (1, 11):
+                pg.insert_text((72, 760 + k), f"{k} Nota {k} do rodapé.", fontsize=7, fontname="Times-Roman")
+            fonte = Path(raw) / "colado.pdf"
+            doc.save(fonte)
+            d = Document(fonte.name, hashlib.sha256(fonte.read_bytes()).hexdigest(), options={"mode": "native"})
+            extract(fonte, Path(raw), Options(mode="native"), d)
+            v2 = enrich.enriquecer_e_validar(para_v2(d, layout(d)), d, fonte)
+            marcas = sorted((a["mark"]["printed"], a["mark"]["presentation"]) for p in v2["pages"] for b in p["blocks"]
+                            for a in b.get("anchors", []))
+            self.assertEqual(marcas, [("1", "superscript")])
 
     def test_reinicio_por_pagina_divide_rodape_e_liga_na_propria_folha(self):
         from traslado.formats import extract
