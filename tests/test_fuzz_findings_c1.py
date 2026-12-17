@@ -25,6 +25,14 @@ EXPECTED = {
     'finding-xlsx-afb4ad0fc2d67364.xlsx': 'malformed',
     'finding-pptx-5f1fcbf8955e6394.pptx': 'encrypted',
     'finding-xlsx-4fbf02423d1dba64.xlsx': 'malformed',
+    'finding-pdf-3ac1828aca2e29e9.pdf': 'malformed',
+    'finding-pdf-6bb47c4e2dbde77f.pdf': 'malformed',
+    'finding-pdf-b12a4cccff06bf80.pdf': 'malformed',
+    'finding-png-10b7e0fd3c1a2b10.png': 'malformed',
+    'finding-png-5b65c6a1651c0e94.png': 'malformed',
+    'finding-png-7cc136338409d516.png': 'malformed',
+    'finding-png-b6c720ade82e8219.png': 'malformed',
+    'finding-png-f8c6de73c820a06b.png': 'malformed',
 }
 
 

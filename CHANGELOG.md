@@ -2,6 +2,12 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## 3.0.1 (em preparação)
+
+### Correções
+
+- Oito achados do fuzz noturno passam de `internal` a `malformed`: objeto de página PDF que não é dicionário (`code=4: not a dict`), erro de biblioteca do MuPDF (`code=3`, JPEG sem imagem) e imagem com dimensão ou deslocamento fora de 32 bits (`OverflowError` do Pillow). Os códigos numéricos do MuPDF valem também para as exceções `FzError*`, que não derivam de `RuntimeError`. A conversão já falhava de forma controlada; muda só o código do erro. Os oito payloads entram nas regressões automáticas.
+
 ## 3.0.0 (candidata, 15/12/2026)
 
 O caminho padrão (`traslado convert` sem `--schema`, a interface Tk e a Biblioteca) continua no contrato da 2.x e no motor `classic`. O que é novo fica atrás de opção experimental ou só no modelo v2.

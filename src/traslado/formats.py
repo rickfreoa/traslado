@@ -220,8 +220,9 @@ def _load_image(image) -> None:
             error._warning_name = type(exc).__name__
             raise error from exc
         raise
-    except ValueError as exc:
-        # Pillow também acusa cabeçalho truncado como ValueError (ex.: "Truncated IHDR chunk").
+    except (ValueError, OverflowError) as exc:
+        # Pillow também acusa cabeçalho truncado como ValueError (ex.: "Truncated IHDR chunk") e
+        # dimensão ou deslocamento fora de 32 bits como OverflowError.
         error = ConversionError("malformed", str(exc))
         error._warning_name = type(exc).__name__
         raise error from exc
