@@ -23,6 +23,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -329,6 +330,19 @@ class Handler(BaseHTTPRequestHandler):
     def _refuse(self, status: HTTPStatus, message: str) -> None:
         self.close_connection = True
         self._json(status, {"erro": message})
+        # Fechar com corpo por ler gera RST, e o cliente pode perder esta resposta: encerra a escrita e descarta
+        # o que chegou, até 2 * BODY_LIMIT ou 1 s.
+        limite, restante = time.monotonic() + 1, 2 * BODY_LIMIT
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            while restante > 0 and (espera := limite - time.monotonic()) > 0:
+                self.connection.settimeout(espera)
+                lido = self.connection.recv(min(restante, 65536))
+                if not lido:
+                    break
+                restante -= len(lido)
+        except OSError:
+            pass
 
     # Verificações --------------------------------------------------------------------------------------------
     def _check_common(self, *, navigation: bool) -> None:

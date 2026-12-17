@@ -8,6 +8,7 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 
 - Oito achados do fuzz noturno passam de `internal` a `malformed`: objeto de página PDF que não é dicionário (`code=4: not a dict`), erro de biblioteca do MuPDF (`code=3`, JPEG sem imagem) e imagem com dimensão ou deslocamento fora de 32 bits (`OverflowError` do Pillow). Os códigos numéricos do MuPDF valem também para as exceções `FzError*`, que não derivam de `RuntimeError`. A conversão já falhava de forma controlada; muda só o código do erro. Os oito payloads entram nas regressões automáticas.
 - Interface Tk: a linha de botões volta a caber na janela de 1.024 px com escala de 200% sob o Python 3.14.11.
+- `traslado web`: a recusa de requisição com corpo por ler (415, 413, 401, 403) encerra a conexão de forma ordenada; antes, o cliente podia receber conexão derrubada no lugar da resposta.
 
 ## 3.0.0 (candidata, 15/12/2026)
 

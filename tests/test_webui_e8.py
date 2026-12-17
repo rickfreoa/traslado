@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import threading
@@ -128,6 +129,21 @@ class SegurancaDoServidorE8(unittest.TestCase):
         self.assertEqual(resposta.status, 413)
         resposta, _ = self.s.pedir("POST", "/api/listar", bruto=b"[1]", cabecalhos={"Content-Type": "application/json"})
         self.assertEqual(resposta.status, 400)
+
+    def test_recusa_com_corpo_por_ler_nao_derruba_a_conexao(self):
+        # Corpo que chega depois da recusa: sem o descarte, o envio seguinte encontra a conexão derrubada.
+        with socket.create_connection(("127.0.0.1", self.s.port), timeout=10) as conexao:
+            conexao.sendall((f"POST /api/listar HTTP/1.1\r\nHost: 127.0.0.1:{self.s.port}\r\n"
+                             f"X-Traslado-Token: {self.s.token}\r\nContent-Type: text/plain\r\n"
+                             "Content-Length: 4\r\n\r\n{}").encode())
+            time.sleep(0.3)
+            conexao.sendall(b"{")
+            time.sleep(0.1)
+            conexao.sendall(b"}")  # falha com BrokenPipe ou ConnectionReset se o envio anterior recebeu RST
+            resposta = b""
+            while parte := conexao.recv(65536):
+                resposta += parte
+        self.assertTrue(resposta.startswith(b"HTTP/1.1 415"), resposta[:80])
 
     def test_metodos_nao_previstos_e_rotas_desconhecidas(self):
         for metodo in ("PUT", "DELETE", "PATCH", "OPTIONS"):
