@@ -183,7 +183,7 @@ class GUIRc3(unittest.TestCase):
         entered=threading.Event()
         def execute(source,output,options,cancel,progress=None):
             entered.set()
-            until=time.monotonic()+3
+            until=time.monotonic()+30
             while not cancel() and time.monotonic()<until:time.sleep(.005)
             return {"source":str(source),"status":"cancelled","output":None,"error":"CANCEL_SENTINEL"}
         with patch("traslado.gui.inspect",return_value=REPORT),patch("traslado.gui.execute",side_effect=execute):
