@@ -176,12 +176,13 @@ def group_processes(pgid: int) -> list[tuple[int, int]]:
 
 def _directory_bytes(root):
     total = 0
-    for path in root.rglob('*'):
-        try:
-            if path.is_file():
-                total += path.stat().st_size
-        except FileNotFoundError:
-            continue
+    # O worker apaga pastas durante a varredura: os.walk as ignora; Path.rglob propaga o erro no Python 3.11.
+    for folder, _, names in os.walk(root):
+        for name in names:
+            try:
+                total += os.stat(os.path.join(folder, name)).st_size
+            except OSError:
+                continue
     return total
 
 
