@@ -181,7 +181,7 @@ def _directory_bytes(root):
         for name in names:
             try:
                 total += os.stat(os.path.join(folder, name)).st_size
-            except OSError:
+            except FileNotFoundError:
                 continue
     return total
 

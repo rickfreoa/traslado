@@ -12,7 +12,7 @@ Primeira versão pública da série 3.0: reúne tudo o que consta da 3.0.0, que 
 - Interface Tk: a linha de botões volta a caber na janela de 1.024 px com escala de 200% sob o Python 3.14.11.
 - `traslado web`: a recusa de requisição com corpo por ler (415, 413, 401, 403) encerra a conexão de forma ordenada; antes, o cliente podia receber conexão derrubada no lugar da resposta.
 
-- Conversão com OCR sob Python 3.11 ou 3.12: a pasta temporária apagada enquanto o orçamento de saída era medido podia encerrar uma conversão válida com erro `io`. Defeito herdado da 2.x; o Python 3.13 da instalação gerenciada não é atingido.
+- Conversão com OCR sob Python 3.11: a pasta temporária apagada enquanto o orçamento de saída era medido podia encerrar uma conversão válida com erro `io`. Defeito herdado da 2.x; o 3.12 e os seguintes, inclusive o 3.13 da instalação gerenciada, não são atingidos.
 
 ### Desenvolvimento
 
