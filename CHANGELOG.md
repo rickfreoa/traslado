@@ -2,7 +2,9 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## 3.0.1 (em preparação)
+## 3.0.1 (21/12/2026)
+
+Primeira versão pública da série 3.0: reúne tudo o que consta da 3.0.0, que não foi publicada, e as correções abaixo.
 
 ### Correções
 
@@ -10,7 +12,12 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 - Interface Tk: a linha de botões volta a caber na janela de 1.024 px com escala de 200% sob o Python 3.14.11.
 - `traslado web`: a recusa de requisição com corpo por ler (415, 413, 401, 403) encerra a conexão de forma ordenada; antes, o cliente podia receber conexão derrubada no lugar da resposta.
 
-## 3.0.0 (candidata, 15/12/2026)
+### Desenvolvimento
+
+- A matriz completa de `ci.yml` roda em `main`, `release/**`, pull request e despacho manual, não mais a cada push de ramo de trabalho.
+- O fuzz noturno divide o tempo em quatro processos com corpus comum, para que a memória acumulada pelo harness não se confunda com defeito do conversor.
+
+## 3.0.0 (candidata de 15/12/2026, não publicada; incorporada à 3.0.1)
 
 O caminho padrão (`traslado convert` sem `--schema`, a interface Tk e a Biblioteca) continua no contrato da 2.x e no motor `classic`. O que é novo fica atrás de opção experimental ou só no modelo v2.
 
