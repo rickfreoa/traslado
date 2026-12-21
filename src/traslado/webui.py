@@ -330,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
     def _refuse(self, status: HTTPStatus, message: str) -> None:
         self.close_connection = True
         self._json(status, {"erro": message})
+        if self.headers.get("Content-Length", "0") == "0" and "Transfer-Encoding" not in self.headers:
+            return
         # Fechar com corpo por ler gera RST, e o cliente pode perder esta resposta: encerra a escrita e descarta
         # o que chegou, até 2 * BODY_LIMIT ou 1 s.
         limite, restante = time.monotonic() + 1, 2 * BODY_LIMIT

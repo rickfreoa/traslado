@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
@@ -69,7 +70,8 @@ def finding_test(path, route):
                 return
             self.assertIn(code, CODES - {'internal'})
             # O zipfile do Python 3.14.11 acusa antes a divergência entre diretório central e cabeçalho local.
-            if path.name == 'finding-pptx-5f1fcbf8955e6394.pptx' and code == 'malformed':
+            if (path.name == 'finding-pptx-5f1fcbf8955e6394.pptx' and code == 'malformed'
+                    and sys.version_info >= (3, 14, 11)):
                 return
             if esperado is not None:
                 self.assertEqual(code, esperado)

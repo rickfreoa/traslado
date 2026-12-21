@@ -145,6 +145,21 @@ class SegurancaDoServidorE8(unittest.TestCase):
                 resposta += parte
         self.assertTrue(resposta.startswith(b"HTTP/1.1 415"), resposta[:80])
 
+    def test_recusa_sem_corpo_fecha_sem_esperar_o_cliente(self):
+        with socket.create_connection(("127.0.0.1", self.s.port), timeout=10) as conexao:
+            inicio = time.monotonic()
+            conexao.sendall(f"GET /api/estado HTTP/1.1\r\nHost: 127.0.0.1:{self.s.port}\r\n\r\n".encode())
+            while conexao.recv(65536):
+                pass
+            aberta = time.monotonic()
+            # O FIN chega antes; só o envio depois dele mostra se o servidor ainda segura a conexão.
+            time.sleep(0.3)
+            with self.assertRaises(OSError):
+                for _ in range(3):
+                    conexao.sendall(b"x")
+                    time.sleep(0.05)
+        self.assertLess(aberta - inicio, 5)
+
     def test_metodos_nao_previstos_e_rotas_desconhecidas(self):
         for metodo in ("PUT", "DELETE", "PATCH", "OPTIONS"):
             with self.subTest(metodo=metodo):
