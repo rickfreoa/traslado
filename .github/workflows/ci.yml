@@ -1,10 +1,12 @@
 name: CI
 
 # Core e Full em ambientes separados; a suíte roda contra o WHEEL INSTALADO, a partir de uma cópia fora do checkout.
+# Toda execução deste workflow é a matriz completa: scripts/ci_gate.py libera release por ela. Não criar versão reduzida aqui.
 on:
   push:
-    branches: ["**"]
+    branches: [main, "release/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

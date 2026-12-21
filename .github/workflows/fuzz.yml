@@ -44,10 +44,14 @@ jobs:
           MAX_TIME: ${{ github.event.inputs.max_total_time || '1200' }}
         run: |
           mkdir -p "fuzz-artifacts-${{ matrix.target }}"
-          python -I -X utf8 scripts/fuzz_atheris.py \
-            --target "${{ matrix.target }}" \
-            --max-total-time "$MAX_TIME" \
-            --artifacts-dir "fuzz-artifacts-${{ matrix.target }}"
+          # Quatro processos com corpus comum: a memória que o harness acumula zera a cada um. O primeiro achado encerra o passo.
+          for parte in 1 2 3 4; do
+            python -I -X utf8 scripts/fuzz_atheris.py \
+              --target "${{ matrix.target }}" \
+              --max-total-time "$(( (MAX_TIME + 3) / 4 ))" \
+              --corpus-dir "$RUNNER_TEMP/corpus" \
+              --artifacts-dir "fuzz-artifacts-${{ matrix.target }}"
+          done
       - name: Publicar achados de fuzzing (se houver)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -105,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-total-time", type=int, default=1200, help="Tempo máximo em segundos (padrão: 1200 = 20 min)")
     ap.add_argument("--runs", type=int, default=0, help="Número máximo de execuções do libFuzzer (0 = ilimitado até timeout)")
     ap.add_argument("--artifacts-dir", type=Path, default=ROOT / "fuzz-artifacts", help="Diretório para salvar achados")
+    ap.add_argument("--corpus-dir", type=Path, default=None, help="Corpus persistente entre processos (padrão: temporário)")
     ap.add_argument("--reproduce", type=Path, default=None, help="Reproduz um arquivo de achado específico sem Atheris")
     args, extra = ap.parse_known_args(argv)
 
@@ -132,8 +133,8 @@ def main(argv: list[str] | None = None) -> int:
 
         sys.path.insert(0, str(ROOT))
         from tests.test_mutation_e6 import _native_fixtures
-        corpus = work_dir / "corpus"
-        corpus.mkdir()
+        corpus = args.corpus_dir or work_dir / "corpus"
+        corpus.mkdir(parents=True, exist_ok=True)
         seeds = _native_fixtures()
         if args.target not in seeds:
             raise RuntimeError(f"Fixture obrigatória ausente: {args.target}")
