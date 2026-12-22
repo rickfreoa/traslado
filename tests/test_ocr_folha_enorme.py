@@ -15,7 +15,7 @@ TEM_PDF = all(importlib.util.find_spec(m) for m in ("fitz", "PIL"))
 
 @unittest.skipUnless(TEM_PDF, "PyMuPDF/Pillow ausente (perfil Core)")
 class FolhaEnorme(unittest.TestCase):
-    def extrair(self, largura, altura, rotacao=0, **opcoes):
+    def extrair(self, largura, altura, rotacao=0, imagem=(300, 500), **opcoes):
         import fitz
         from PIL import Image
         from traslado import pdf
@@ -30,7 +30,7 @@ class FolhaEnorme(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             raiz = Path(raw)
             figura = io.BytesIO()
-            Image.new("L", (300, 500), 200).save(figura, "PNG")
+            Image.new("L", imagem, 200).save(figura, "PNG")
             with fitz.open() as doc:
                 pagina = doc.new_page(width=largura, height=altura)
                 pagina.insert_image(pagina.rect, stream=figura.getvalue())
@@ -51,11 +51,18 @@ class FolhaEnorme(unittest.TestCase):
                 (w, h, origem, fim), = vistos
                 self.assertLessEqual(w * h, 20_000_000)
                 self.assertLessEqual(max(w, h), 32_767)  # lado máximo aceito pelo Tesseract
-                self.assertTrue(w * h > 19_000_000 or max(w, h) > 32_700)  # usa o limite, não uma redução arbitrária
+                self.assertTrue(8_500_000 < w * h <= 9_000_000 or max(w, h) > 32_700)  # A4 a 300 DPI
                 self.assertLess(pagina.metrics["ocr_dpi_reduced"], 250)
                 cantos = sorted([origem[0], fim[0]]) + sorted([origem[1], fim[1]])
                 for obtido, esperado in zip(cantos, (0, largura, 0, altura)):
                     self.assertAlmostEqual(obtido, esperado, delta=2)
+
+    def test_imagem_de_resolucao_maior_conserva_a_propria_resolucao_ate_o_teto(self):
+        for imagem, minimo, maximo in (((3000, 5000), 14_500_000, 15_500_000), ((6000, 10000), 19_500_000, 20_000_000)):
+            for rotacao in (0, 90):
+                with self.subTest(imagem=imagem, rotacao=rotacao):
+                    (w, h, _, _), = self.extrair(2100, 3500, rotacao, imagem=imagem)[1]
+                    self.assertTrue(minimo <= w * h <= maximo, (w, h))
 
     def test_folha_comum_conserva_o_dpi_pedido(self):
         pagina, vistos = self.extrair(595, 842)

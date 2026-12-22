@@ -73,27 +73,35 @@ def _geometry(page: Any) -> dict[str, Any] | None:
 
 # Uma folha A4 a 150 DPI tem 2,2 milhões de pixels: abaixo disso, reduzir a escala não deixa texto legível.
 _MIN_OCR_PIXELS = 2_000_000
+_A4_300_DPI = 9_000_000  # Resolução usual para OCR.
 _MAX_SIDE = 32_765  # O Tesseract recusa lado acima de 32.767 pixels; a folga de 2 cobre o arredondamento.
 
 
-def _raster_scale(rect: Any, options: Options) -> float:
-    """Escala do DPI pedido, ou a maior que cabe em max_pixels e no lado aceito pelo Tesseract.
+def _raster_scale(page: Any, rect: Any, options: Options) -> float:
+    """Escala do DPI pedido; se o raster não couber nos limites, a da imagem embutida, entre 9 MP e o teto.
 
-    Há digitalização que declara 1 pixel = 1 ponto (folha de 29 x 50 polegadas): no DPI pedido ela estoura o limite e a
-    página ficava sem OCR; na escala reduzida o raster ainda supera a resolução da imagem embutida."""
+    Há digitalização que declara 1 pixel = 1 ponto (folha de 29 x 50 polegadas): no DPI pedido ela estoura max_pixels e a
+    página ficava sem OCR. Ampliá-la até o teto custa o dobro do tempo e lê pior do que a resolução da própria imagem."""
+    scale = options.dpi / 72
     w, h = rect.width, rect.height
-    scale = min(options.dpi / 72, _MAX_SIDE / max(w, h))
-    if (w * scale + 1) * (h * scale + 1) <= options.max_pixels or options.max_pixels < _MIN_OCR_PIXELS:
+    if options.max_pixels < _MIN_OCR_PIXELS or (
+            max(w, h) * scale <= _MAX_SIDE and (w * scale + 1) * (h * scale + 1) <= options.max_pixels):
         return scale
-    # Maior s com (w*s + 2)(h*s + 2) <= max_pixels; a folga de 2 cobre o arredondamento da caixa do raster.
-    a, b, c = w * h, 2 * (w + h), 4 - options.max_pixels
-    return (math.sqrt(b * b - 4 * a * c) - b) / (2 * a)
+
+    def cabe(pixels: int) -> float:  # maior s com (w*s + 2)(h*s + 2) <= pixels; a folga de 2 cobre o arredondamento
+        a, b, c = w * h, 2 * (w + h), 4 - pixels
+        return (math.sqrt(b * b - 4 * a * c) - b) / (2 * a)
+
+    # A área de cada imagem na folha dá a escala própria dela, seja qual for a rotação.
+    propria = max((math.sqrt(i["width"] * i["height"] / area) for i in page.get_image_info()
+                   if (area := abs((i["bbox"][2] - i["bbox"][0]) * (i["bbox"][3] - i["bbox"][1]))) > 0), default=math.inf)
+    return min(scale, _MAX_SIDE / max(w, h), cabe(options.max_pixels), max(propria, cabe(_A4_300_DPI)))
 
 
 def render_page(page: Any, path: Path, options: Options, clip: Any = None, *, admit=None) -> None:
     import fitz
     rect = clip or page.rect
-    scale = _raster_scale(rect, options)
+    scale = _raster_scale(page, rect, options)
     if (rect.width * scale + 1) * (rect.height * scale + 1) > options.max_pixels:
         raise ConversionError('resource_limit', "Página excede limite de pixels; reduza o DPI")
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False)
@@ -416,7 +424,7 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                     render_page(source, image, options, admit=admit)
                     size = image.stat().st_size if image.is_file() else 0
                     live_bytes += size
-                    scale = _raster_scale(source.rect, options)
+                    scale = _raster_scale(source, source.rect, options)
                     if scale < options.dpi / 72:
                         page.metrics["ocr_dpi_reduced"] = round(scale * 72)
                     raster_rect = (source.rect * fitz.Matrix(scale, scale)).irect
