@@ -128,6 +128,14 @@ class GeometryT11(unittest.TestCase):
         self.assertAlmostEqual(blocks[0].confidence, (.9 + .8 + .7) / 3)  # conf -1 stays out of the mean
         self.assertEqual(blocks[0].line_confidence, [.85, .7])
 
+    def test_line_confidence_follows_text_order_and_keeps_unscored_line(self):
+        rows = [[5, 1, 1, 1, 3, 1, 10, 20, 30, 10, 90, "Alpha"],
+                [5, 1, 1, 1, 1, 1, 10, 40, 30, 10, 60, "beta"],
+                [5, 1, 1, 1, 2, 1, 10, 60, 30, 10, -1, "gamma"]]
+        with self.fake(text="Alpha\nbeta\ngamma\n", rows=rows):
+            blocks, _ = self.recognize()
+        self.assertEqual([(b.text, b.line_confidence) for b in blocks], [("Alpha\nbeta\ngamma", [.9, .6, None])])
+
     def test_line_confidence_reaches_v2_only_and_follows_contract(self):
         from traslado import enrich
         from traslado.model import Page
