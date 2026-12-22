@@ -70,6 +70,8 @@ def invariantes(doc: dict) -> list[tuple[str, str]]:
             if b["page"] != page.get("index"):
                 erros.append(("pagina_do_bloco_divergente", b["id"]))
             n = len(b["text"])
+            if "line_confidence" in b and len(b["line_confidence"]) != b["text"].count("\n") + 1:
+                erros.append(("line_confidence_incoerente", b["id"]))
             frs, ger = b.get("fragments", []), b.get("generated", [])
             if ger and not frs:
                 erros.append(("generated_sem_fragmentos", b["id"]))

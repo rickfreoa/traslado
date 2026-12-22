@@ -318,7 +318,7 @@ def emenda_mkd_imagem(sg: dict) -> dict:
     p = d["pages"][0]
     p.update(width=600, height=800, route="ocr")
     p["blocks"][0]["bbox"] = [40.0, 60.0, 560.0, 90.0]
-    p["blocks"][0]["engine"] = "tesseract"
+    p["blocks"][0].update(engine="tesseract", line_confidence=[0.91] * (p["blocks"][0]["text"].count("\n") + 1))
     p["quality_signals"]["image_orientation"] = {"exif": 6, "applied": True}
     p["warnings"] = ["exif_orientation_applied"]
     return d
@@ -357,6 +357,8 @@ def invalidos_emenda_mkd(pdf: dict, txt: dict, img: dict) -> dict[str, tuple[str
     caso("mkd-encoding-mismatch-em-imagem", "sinal_em_pagina_de_tipo_errado", img, lambda d: qs(d).__setitem__("encoding_mismatch", copy.deepcopy(qs(txt)["encoding_mismatch"])))
     caso("mkd-deslocamento-k-zero", "schema", pdf, lambda d: qs(d, 1)["text"]["shifted_alphabet"].__setitem__("k", 0))
     caso("mkd-direction-360", "schema", pdf, lambda d: d["pages"][0]["blocks"][-1].__setitem__("direction", 360))
+    caso("rota-desconhecida", "schema", pdf, lambda d: d["pages"][0].__setitem__("route", "hybrid"))
+    caso("confianca-por-linha-sem-linha", "line_confidence_incoerente", img, lambda d: d["pages"][0]["blocks"][0]["line_confidence"].append(None))
     caso("mkd-metodo-desconhecido", "schema", txt, lambda d: qs(d)["source_encoding"].__setitem__("method", "guess"))
     return casos
 

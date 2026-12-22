@@ -98,6 +98,8 @@ class GeometryT11(unittest.TestCase):
         self.assertEqual([b.bbox for b in blocks], [[12, 21, 39.5, 37], [14.5, 51, 32, 56], [52, 16, 62, 21]])
         self.assertAlmostEqual(blocks[0].confidence, .8)
         self.assertEqual(blocks[1].confidence, .99)
+        self.assertEqual([b.line_confidence for b in blocks], [[.8, .8], [.99], [.95]])
+        self.assertNotIn("line_confidence", asdict(blocks[0]))  # só no v2: document.json v1 não muda
         for block in blocks:
             self.assertEqual(block.engine, "tesseract")
             self.assertEqual(block.kind, "text")
@@ -124,6 +126,24 @@ class GeometryT11(unittest.TestCase):
         self.assertEqual([b.text for b in blocks], ['"Acordo de Acionistas"\n"A"'])
         self.assertIsNotNone(blocks[0].bbox)
         self.assertAlmostEqual(blocks[0].confidence, (.9 + .8 + .7) / 3)  # conf -1 stays out of the mean
+        self.assertEqual(blocks[0].line_confidence, [.85, .7])
+
+    def test_line_confidence_reaches_v2_only_and_follows_contract(self):
+        from traslado import enrich
+        from traslado.model import Page
+        from traslado.model_v2 import para_v2
+        from traslado.render import layout
+        with self.fake():
+            blocks, _ = self.recognize()
+        page = Page(1, "ocr", blocks=blocks)
+        page.geometry = {"width": 200.0, "height": 200.0, "rotation": 0}
+        document = Document("scan.pdf", "0" * 64, [page])
+        v2 = para_v2(document, layout(document))
+        self.assertEqual([b.get("line_confidence") for b in v2["pages"][0]["blocks"]], [[.8, .8], [.99], [.95]])
+        self.assertEqual(enrich.validar(v2), [])
+        v2["pages"][0]["blocks"][0]["line_confidence"].pop()
+        self.assertIn("line_confidence_incoerente", [codigo for codigo, _ in enrich.validar(v2)])
+        self.assertNotIn("line_confidence", json.dumps(document.to_dict()))
 
     def test_mismatch_fallback_preserves_txt_and_whole_page_confidence(self):
         for text in ("Alpha beta gamma Delta 43", "Delta Alpha beta gamma 42"):

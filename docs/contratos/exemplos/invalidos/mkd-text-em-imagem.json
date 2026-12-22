@@ -52,7 +52,10 @@
      "role": "unknown",
      "level": null,
      "engine": "tesseract",
-     "warnings": []
+     "warnings": [],
+     "line_confidence": [
+      0.91
+     ]
     }
    ],
    "quality_signals": {

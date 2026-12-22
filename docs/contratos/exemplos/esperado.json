@@ -73,5 +73,7 @@
  "mkd-encoding-mismatch-em-imagem.json": "sinal_em_pagina_de_tipo_errado",
  "mkd-deslocamento-k-zero.json": "schema",
  "mkd-direction-360.json": "schema",
+ "rota-desconhecida.json": "schema",
+ "confianca-por-linha-sem-linha.json": "line_confidence_incoerente",
  "mkd-metodo-desconhecido.json": "schema"
 }

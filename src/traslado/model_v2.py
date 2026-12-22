@@ -152,6 +152,8 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
                                   "rows": (b.rows or []) if b.kind == "table" else b.rows, "warnings": []}
             if getattr(b, "asset", None) is not None:
                 nb["asset"] = b.asset
+            if getattr(b, "line_confidence", None) is not None:
+                nb["line_confidence"] = b.line_confidence
             blocos.append(nb)
         qs: dict[str, Any] = {}
         metrics = getattr(page, "metrics", None) or {}

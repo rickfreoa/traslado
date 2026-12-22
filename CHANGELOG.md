@@ -2,6 +2,10 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## 3.1.0 (em preparação)
+
+- Modelo v2 (`--schema 2`, experimental): `pages[].route` passa a enum fechado, com os sete valores que o conversor já emitia, e o bloco de OCR com geometria ganha `line_confidence`, a nota do Tesseract por linha. O caminho padrão não muda.
+
 ## 3.0.1 (21/12/2026)
 
 Primeira versão pública da série 3.0: reúne tudo o que consta da 3.0.0, que não foi publicada, e as correções abaixo.

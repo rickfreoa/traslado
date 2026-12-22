@@ -609,8 +609,16 @@
           ]
         },
         "route": {
-          "type": "string",
-          "minLength": 1
+          "enum": [
+            "native",
+            "native+region_ocr",
+            "ocr",
+            "blank",
+            "image",
+            "legacy",
+            "advanced"
+          ],
+          "description": "Valores que o conversor emite. OCR que falha conserva a rota e leva o aviso ocr_failed na pagina."
         },
         "labels": {
           "$ref": "#/$defs/page_labels"
@@ -719,6 +727,19 @@
           ],
           "minimum": 0,
           "maximum": 1
+        },
+        "line_confidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "description": "So em bloco de OCR com geometria: media das notas das palavras de cada linha de text, na ordem; null = linha sem nota. Sinal do reconhecedor, nao probabilidade de acerto."
         },
         "rows": {
           "type": [

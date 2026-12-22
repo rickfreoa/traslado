@@ -84,11 +84,13 @@ def recognize_blocks(image: Path, workspace: Path, options: Options,
             if width <= 0 or height <= 0:
                 raise ValueError("Invalid word box")
             score = float(row["conf"]) / 100
-            paragraph = paragraphs.setdefault(key, {"lines": {}, "boxes": [], "scores": []})
+            paragraph = paragraphs.setdefault(key, {"lines": {}, "boxes": [], "scores": [], "line_scores": {}})
             paragraph["lines"].setdefault(line, []).append(row["text"].strip())
             paragraph["boxes"].append((left, top, left + width, top + height))
+            line_scores = paragraph["line_scores"].setdefault(line, [])
             if 0 <= score <= 1:  # an unscored word (conf -1) keeps its box but stays out of the mean
                 paragraph["scores"].append(score)
+                line_scores.append(score)
         blocks = []
         for key, paragraph in paragraphs.items():
             boxes = paragraph["boxes"]
@@ -97,12 +99,16 @@ def recognize_blocks(image: Path, workspace: Path, options: Options,
             corners = [transform(x, y) for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))]
             box = finite_box((min(p[0] for p in corners), min(p[1] for p in corners),
                               max(p[0] for p in corners), max(p[1] for p in corners)))
-            blocks.append(Block("text", "\n".join(" ".join(line) for line in paragraph["lines"].values()),
+            block = Block("text", "\n".join(" ".join(line) for line in paragraph["lines"].values()),
                                 bbox=box, engine="tesseract",
                                 confidence=(sum(paragraph["scores"]) / len(paragraph["scores"])
                                             if paragraph["scores"] else None),
                                 details={**original.details, "ocr_paragraph": list(key),
-                                         "geometry": "tesseract_tsv_word_boxes"}))
+                                         "geometry": "tesseract_tsv_word_boxes"})
+            # Atributo de instância só do v2 (como Page.geometry): média das palavras de cada linha do texto, na ordem.
+            block.line_confidence = [round(sum(scores) / len(scores), 4) if scores else None
+                                     for scores in paragraph["line_scores"].values()]
+            blocks.append(block)
         # Also reject interleaved paragraph/line IDs that would reorder tokens.
         if [token for block in blocks for token in block.text.split()] != original.text.split():
             raise ValueError("TSV grouping changes word order")
