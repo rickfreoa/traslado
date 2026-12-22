@@ -8,6 +8,7 @@ from contextlib import ExitStack
 from ctypes import c_float
 import os
 import json
+import math
 from pathlib import Path
 import re
 import tempfile
@@ -70,10 +71,29 @@ def _geometry(page: Any) -> dict[str, Any] | None:
     return {"width": width, "height": height, "rotation": rotation}
 
 
+# Uma folha A4 a 150 DPI tem 2,2 milhões de pixels: abaixo disso, reduzir a escala não deixa texto legível.
+_MIN_OCR_PIXELS = 2_000_000
+_MAX_SIDE = 32_765  # O Tesseract recusa lado acima de 32.767 pixels; a folga de 2 cobre o arredondamento.
+
+
+def _raster_scale(rect: Any, options: Options) -> float:
+    """Escala do DPI pedido, ou a maior que cabe em max_pixels e no lado aceito pelo Tesseract.
+
+    Há digitalização que declara 1 pixel = 1 ponto (folha de 29 x 50 polegadas): no DPI pedido ela estoura o limite e a
+    página ficava sem OCR; na escala reduzida o raster ainda supera a resolução da imagem embutida."""
+    w, h = rect.width, rect.height
+    scale = min(options.dpi / 72, _MAX_SIDE / max(w, h))
+    if (w * scale + 1) * (h * scale + 1) <= options.max_pixels or options.max_pixels < _MIN_OCR_PIXELS:
+        return scale
+    # Maior s com (w*s + 2)(h*s + 2) <= max_pixels; a folga de 2 cobre o arredondamento da caixa do raster.
+    a, b, c = w * h, 2 * (w + h), 4 - options.max_pixels
+    return (math.sqrt(b * b - 4 * a * c) - b) / (2 * a)
+
+
 def render_page(page: Any, path: Path, options: Options, clip: Any = None, *, admit=None) -> None:
     import fitz
     rect = clip or page.rect
-    scale = options.dpi / 72
+    scale = _raster_scale(rect, options)
     if (rect.width * scale + 1) * (rect.height * scale + 1) > options.max_pixels:
         raise ConversionError('resource_limit', "Página excede limite de pixels; reduza o DPI")
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False)
@@ -396,7 +416,9 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                     render_page(source, image, options, admit=admit)
                     size = image.stat().st_size if image.is_file() else 0
                     live_bytes += size
-                    scale = options.dpi / 72
+                    scale = _raster_scale(source.rect, options)
+                    if scale < options.dpi / 72:
+                        page.metrics["ocr_dpi_reduced"] = round(scale * 72)
                     raster_rect = (source.rect * fitz.Matrix(scale, scale)).irect
                     x0, y0 = raster_rect.x0, raster_rect.y0
                     matrix = tuple(source.derotation_matrix)

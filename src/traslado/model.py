@@ -18,7 +18,7 @@ class Options:
     dpi: int = 250
     job_timeout: int = 3600
     ocr_workers: int = 4
-    ocr_timeout: int = 45
+    ocr_timeout: int = 180
     max_input_bytes: int = 256 * 1024 * 1024
     max_archive_bytes: int = 512 * 1024 * 1024
     max_pages: int = 5000

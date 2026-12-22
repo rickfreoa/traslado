@@ -2,8 +2,10 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## 3.1.0 (em preparação)
+## 3.1.0 (22/12/2026)
 
+- **OCR de folha com tamanho declarado enorme.** PDF digitalizado que declara 1 pixel = 1 ponto (folha de cerca de 29 × 50 polegadas) passava do limite de pixels no DPI pedido, e a página ficava sem texto (`ocr_failed`). Agora o OCR roda na maior escala que cabe no limite; o DPI usado fica em `metrics.ocr_dpi_reduced`, no `document.json`. As demais páginas não mudam.
+- **Prazo do OCR por folha: 180 s** (era 45 s). Com a máquina carregada, folha legível perdia o texto por prazo. `--ocr-timeout` e `conversor.toml` continuam a valer.
 - Modelo v2 (`--schema 2`, experimental): `pages[].route` passa a enum fechado, com os sete valores que o conversor já emitia, e o bloco de OCR com geometria ganha `line_confidence`, a nota do Tesseract por linha. O caminho padrão não muda.
 
 ## 3.0.1 (21/12/2026)
