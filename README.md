@@ -1,4 +1,4 @@
-# Traslado 3.0.1
+# Traslado 3.1.0
 
 Conversor local de documentos para Markdown rastreável: texto nativo rápido, OCR seletivo (Tesseract) e chunks com offsets exatos, hashes e páginas de origem, prontos para busca e RAG. O nome vem do *traslado* forense: a cópia fiel que remete sempre ao original.
 
@@ -10,14 +10,14 @@ Licença do código próprio: AGPL-3.0-or-later
 
 ## Instalação
 
-Baixe **traslado-3.0.1-instaladores.zip** na [release 3.0.1](https://github.com/rickfreoa/traslado/releases/tag/v3.0.1) e extraia o pacote. Abra `INSTALAR.bat` no Windows, `instalar.command` no macOS ou execute `sh instalar.sh` no Linux. O [guia de primeiros passos](COMECE-AQUI.md) mostra onde abrir o aplicativo em cada sistema e como verificar o download.
+Baixe **traslado-3.1.0-instaladores.zip** na [release 3.1.0](https://github.com/rickfreoa/traslado/releases/tag/v3.1.0) e extraia o pacote. Abra `INSTALAR.bat` no Windows, `instalar.command` no macOS ou execute `sh instalar.sh` no Linux. O [guia de primeiros passos](COMECE-AQUI.md) mostra onde abrir o aplicativo em cada sistema e como verificar o download.
 
 ### Controle primário: download verificado com GitHub Attestations
 
 Para verificação criptográfica de proveniência antes de executar qualquer script ou instalar o pacote, baixe os artefatos da [página de releases](https://github.com/rickfreoa/traslado/releases), confira o `SHA256SUMS` e valide a attestation oficial:
 
 ```bash
-gh attestation verify traslado-3.0.1-instaladores.zip \
+gh attestation verify traslado-3.1.0-instaladores.zip \
   --repo rickfreoa/traslado \
   --signer-workflow rickfreoa/traslado/.github/workflows/release.yml
 
@@ -35,13 +35,13 @@ gh attestation verify install.sh \
 **Windows (PowerShell 5.1+):**
 
 ```powershell
-irm https://github.com/rickfreoa/traslado/releases/download/v3.0.1/install.ps1 | iex
+irm https://github.com/rickfreoa/traslado/releases/download/v3.1.0/install.ps1 | iex
 ```
 
 **Linux e macOS (`/bin/sh` POSIX):**
 
 ```sh
-curl -fsSL https://github.com/rickfreoa/traslado/releases/download/v3.0.1/install.sh | sh
+curl -fsSL https://github.com/rickfreoa/traslado/releases/download/v3.1.0/install.sh | sh
 ```
 
 > **Aviso de segurança e assinatura:** O comando one-liner (`irm ... | iex` ou `curl ... | sh`) é **apenas um atalho de conveniência** e não substitui a verificação prévia com `gh attestation verify` e `SHA256SUMS`. Os scripts e pacotes do Traslado **não são assinados por certificado de assinatura de código** (Authenticode no Windows ou Developer ID / notarização Apple no macOS); por isso, alertas de segurança do sistema operacional (como Windows SmartScreen ou macOS Gatekeeper) podem aparecer ao baixar ou executar os instaladores clicáveis (`INSTALAR.bat`, `instalar.command`, `instalar.sh`).
@@ -103,11 +103,11 @@ Fora da 1.1, por decisão medida: a ordem de leitura por calhas (`layout = gutte
 
 ## Obter
 
-Baixe `traslado-3.0.1-instaladores.zip` na página de [releases](https://github.com/rickfreoa/traslado/releases) e confira o SHA-256 com o arquivo `SHA256SUMS` publicado ao lado. Para montar os pacotes a partir do código, execute `python scripts/build_release.py`. O comando gera o wheel, os ZIPs, o pacote-fonte e os hashes em `dist/`.
+Baixe `traslado-3.1.0-instaladores.zip` na página de [releases](https://github.com/rickfreoa/traslado/releases) e confira o SHA-256 com o arquivo `SHA256SUMS` publicado ao lado. Para montar os pacotes a partir do código, execute `python scripts/build_release.py`. O comando gera o wheel, os ZIPs, o pacote-fonte e os hashes em `dist/`.
 
 ## Instalar e abrir no Windows
 
-Pelo ZIP: extraia `traslado-3.0.1-instaladores.zip` e abra **INSTALAR.bat** na pasta extraída. Ele chama o mesmo `install.ps1` do one-liner com `-FromDir` apontado para a pasta extraída: o wheel vem de `dist\`, os locks de `locks\`, ambos conferidos pelo `PAYLOAD-SHA256SUMS`; o Python 3.13 é gerenciado pelo uv (não é preciso Python instalado) e as dependências de terceiros vêm do PyPI com hashes obrigatórios. Por padrão instala **Full**, OCR e português, inglês, espanhol, italiano, francês e alemão em `%LOCALAPPDATA%\Traslado`, com o atalho **Traslado** na Área de Trabalho e no Menu Iniciar. Não exige administrador. Opções (as mesmas do `install.ps1`): `-Profile Core`, `-Extras legacy`, `-Languages por,eng`, `-SkipOCR`, `-Root`, `-DataRoot`, `-NoShortcut`, `-NoPromote`. Full inclui PyMuPDF (AGPL-3.0 ou licença comercial da Artifex); o conjunto distribuído é AGPL-3.0, como explica THIRD-PARTY.md.
+Pelo ZIP: extraia `traslado-3.1.0-instaladores.zip` e abra **INSTALAR.bat** na pasta extraída. Ele chama o mesmo `install.ps1` do one-liner com `-FromDir` apontado para a pasta extraída: o wheel vem de `dist\`, os locks de `locks\`, ambos conferidos pelo `PAYLOAD-SHA256SUMS`; o Python 3.13 é gerenciado pelo uv (não é preciso Python instalado) e as dependências de terceiros vêm do PyPI com hashes obrigatórios. Por padrão instala **Full**, OCR e português, inglês, espanhol, italiano, francês e alemão em `%LOCALAPPDATA%\Traslado`, com o atalho **Traslado** na Área de Trabalho e no Menu Iniciar. Não exige administrador. Opções (as mesmas do `install.ps1`): `-Profile Core`, `-Extras legacy`, `-Languages por,eng`, `-SkipOCR`, `-Root`, `-DataRoot`, `-NoShortcut`, `-NoPromote`. Full inclui PyMuPDF (AGPL-3.0 ou licença comercial da Artifex); o conjunto distribuído é AGPL-3.0, como explica THIRD-PARTY.md.
 
 `INSTALAR.ps1` é o instalador da linha 1.x (exige Python 3.11–3.14 com Tcl/Tk e instala no layout antigo, `%LOCALAPPDATA%\Freoa\MarkdownConverter`, com o lock `requirements-full.hashes.lock` da raiz do ZIP). Fica no pacote só por compatibilidade durante a série 2.x e não é o caminho recomendado; as opções abaixo se referem a ele.
 
@@ -167,7 +167,7 @@ chunks = true
 chunk_size_chars = 6000
 chunk_overlap_chars = 600
 scan_previews = false
-ocr_timeout = 45
+ocr_timeout = 180
 images = true
 tables = true
 ```
@@ -193,7 +193,7 @@ Cada conversão publicada cria uma subpasta **com o nome do documento no destino
 - JSON/XML: conteúdo textual; não há transformação semântica de esquema.
 - PDF com senha, `.doc/.xls/.ppt`, RTF, EPUB/OFD e formatos não listados são incompatíveis nesta rc4.
 
-Limites padrão: 256 MiB de entrada, 512 MiB de expansão de arquivo, 5.000 páginas, 20 milhões de pixels por imagem/render, 128 MiB de saída, 1 milhão de células, 3.600 s por trabalho (limite configurável, com cancelamento) e 45 s por OCR. No Windows, um Job Object contém o processo de trabalho e seus descendentes: criação suspensa antes da atribuição, encerramento ao fechar o job, teto padrão de 2 GiB de memória comprometida total e 32 processos. `max_memory_mb` é configurável entre 128 e 16.384 MiB. Em outros sistemas, há encerramento por sessão/deadline, mas esse teto Windows de memória não é aplicado. Isso reduz impacto de entradas hostis; não constitui isolamento de arquivos ou rede. O motor e as bibliotecas locais rodam com as permissões do usuário; não há antivírus ou sandbox de filesystem/rede.
+Limites padrão: 256 MiB de entrada, 512 MiB de expansão de arquivo, 5.000 páginas, 20 milhões de pixels por imagem/render, 128 MiB de saída, 1 milhão de células, 3.600 s por trabalho (limite configurável, com cancelamento) e 180 s por OCR. No Windows, um Job Object contém o processo de trabalho e seus descendentes: criação suspensa antes da atribuição, encerramento ao fechar o job, teto padrão de 2 GiB de memória comprometida total e 32 processos. `max_memory_mb` é configurável entre 128 e 16.384 MiB. Em outros sistemas, há encerramento por sessão/deadline, mas esse teto Windows de memória não é aplicado. Isso reduz impacto de entradas hostis; não constitui isolamento de arquivos ou rede. O motor e as bibliotecas locais rodam com as permissões do usuário; não há antivírus ou sandbox de filesystem/rede.
 
 MinerU e modelos de visão não são distribuídos. Existe um adaptador **experimental e opt-in pelo CLI** para `mineru-kit` 4.0.10 instalado em ambiente separado: `--advanced-kit 'C:\ambiente-mineru\Scripts\mineru-kit.exe'`. Ele seleciona páginas PDF suspeitas, limita execução e mantém o resultado derivado; não está habilitado pela interface. Os modelos precisam estar disponíveis previamente. Variáveis offline dos hubs reduzem downloads comuns, mas não bloqueiam a rede no sistema operacional nem desativam toda telemetria de terceiros. O runtime MinerU/modelos real não foi validado: **NOT RUN**. Não habilite esse adaptador para documentos confidenciais sem bloquear e verificar a rede e concluir a revisão de licenças. Tabelas visuais complexas não têm garantia de reconhecimento nesta entrega; nenhuma afirmação de “mínimo erro” ou equivalência MinerU é garantida.
 
