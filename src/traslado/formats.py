@@ -116,6 +116,18 @@ def _declared_encoding(data: bytes, suffix: str) -> str | None:
     return "utf-8" if name == "utf-8" else ("windows-1252" if name == "cp1252" else name)
 
 
+def _declaracao_legivel(name: str) -> bool:
+    """A declaração foi achada em bytes ASCII: só vale codificação que leia esses bytes como estão. Ficam fora as
+    transformações do registro do Python (uu, hex, rot13), `undefined` e EBCDIC, que falham no teste abaixo, e, por
+    nome, os escapes, que reescrevem `\\u0041`, e as páginas de código da máquina (Windows), que variam."""
+    if name in {"unicode-escape", "raw-unicode-escape", "mbcs", "oem"}:
+        return False
+    try:
+        return b"<?xml>".decode(name) == "<?xml>"
+    except (LookupError, UnicodeError):
+        return False
+
+
 def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
     """Codificação de entrada dos formatos de texto (emenda mkd, K2): BOM > UTF-8 estrito > declarada > Windows-1252.
 
@@ -143,10 +155,12 @@ def decode_text_source(data: bytes, suffix: str) -> tuple[str, dict[str, str]]:
         return texto, {"name": "utf-8", "method": "utf8_valid", **extra}
     extra: dict[str, str] = {}
     if declared is not None:
-        try:
-            return data.decode(declared, errors="strict"), {"name": declared, "method": "declared"}
-        except UnicodeDecodeError:
-            extra = {"declared_invalid": declared}
+        extra = {"declared_invalid": declared}
+        if _declaracao_legivel(declared):
+            try:
+                return data.decode(declared, errors="strict"), {"name": declared, "method": "declared"}
+            except UnicodeDecodeError:
+                pass
     return strict("cp1252", data), {"name": "windows-1252", "method": "fallback", **extra}
 
 

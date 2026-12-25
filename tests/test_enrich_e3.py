@@ -119,6 +119,33 @@ class CodificacaoDeEntradaK2(unittest.TestCase):
         with self.assertRaises(ConversionError):  # passo 4 ainda recusa byte indefinido
             decode_text_source(b'<?xml version="1.0" encoding="us-ascii"?><a>\xe7\x81</a>', ".xml")
 
+    def test_declaracao_que_nao_le_os_proprios_bytes_e_saltada(self):
+        # Transformações, `undefined`, escapes e EBCDIC constam do registro do Python, mas não leem a declaração ASCII.
+        for rotulo in ("uu", "hex", "rot13", "undefined", "unicode_escape", "raw_unicode_escape", "cp037", "cp500"):
+            for modelo, sufixo in (('<?xml version="1.0" encoding="%s"?>', ".xml"), ('<meta charset="%s">', ".html")):
+                with self.subTest(rotulo=rotulo, sufixo=sufixo):
+                    fonte = modelo % rotulo + "<a>Ação C:\\teste \\u0041</a>"
+                    texto, info = decode_text_source(fonte.encode("cp1252"), sufixo)
+                    self.assertEqual(texto, fonte)
+                    self.assertEqual((info["name"], info["method"]), ("windows-1252", "fallback"))
+                    self.assertEqual(info["declared_invalid"], codecs.lookup(rotulo).name)
+        with self.assertRaises(ConversionError) as cm:  # o recuo continua estrito
+            decode_text_source(b'<?xml version="1.0" encoding="uu"?><a>\xe7\x81</a>', ".xml")
+        self.assertEqual(cm.exception.code, "malformed")
+
+    @unittest.skipUnless(sys.platform == "win32", "páginas de código da máquina só existem no Windows")
+    def test_pagina_de_codigo_da_maquina_nao_decide(self):
+        for rotulo in ("mbcs", "oem"):
+            with self.subTest(rotulo=rotulo), self.assertRaises(ConversionError):
+                decode_text_source(b'<?xml version="1.0" encoding="%s"?><a>\xe7\x81</a>' % rotulo.encode(), ".xml")
+
+    def test_achados_do_fuzz_xml_de_dezembro(self):
+        for achado in (b'<?xml\xdcencoding="UU"TF"', b'<?xml encoding="Uu"\xff', b'<?xml\xc7encoding="UU\'F"'):
+            with self.subTest(achado=achado):
+                self.assertEqual(decode_text_source(achado, ".xml"),
+                                 (achado.decode("cp1252"),
+                                  {"name": "windows-1252", "method": "fallback", "declared_invalid": "uu"}))
+
     def test_prescan_ignora_comentario_e_le_so_1024_bytes(self):
         h3 = '<html><head><!-- <meta charset="windows-1252"> --><meta charset="utf-8"></head><body>Ação</body></html>'
         self.assertEqual(decode_text_source(h3.encode(), ".html"), (h3, {"name": "utf-8", "method": "utf8_valid"}))
