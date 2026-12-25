@@ -5,6 +5,7 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 ## 3.1.1 (em preparação)
 
 - **Declaração de codificação que não lê os próprios bytes (HTML e XML).** Quando os bytes não são UTF-8 válido, a declaração só decide se for de codificação capaz de ler o ASCII em que ela mesma está escrita. As demais valem como declaração inválida, com o recuo estrito a Windows-1252 e o aviso `source_encoding_inferred`: `uu`, `hex`, `rot13` e semelhantes, que falhavam como `internal` (achados do fuzz noturno); `undefined`, que falhava como `malformed`; EBCDIC, que saía ilegível; `unicode_escape` e `raw_unicode_escape`, que alteravam o texto sem aviso; e, no Windows, `mbcs` e `oem`, que variam com a máquina.
+- **Instalação do OCR no Windows: nova tentativa de download.** Uma indisponibilidade passageira do servidor (HTTP 408, 429, 500, 502, 503 ou 504) ou falha de conexão interrompia a instalação. Agora há até quatro tentativas por arquivo, com esperas de 5, 15 e 30 s. A conferência de tamanho e SHA-256 não muda.
 
 ## 3.1.0 (22/12/2026)
 

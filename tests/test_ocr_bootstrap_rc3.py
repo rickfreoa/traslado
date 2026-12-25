@@ -150,6 +150,57 @@ class OcrBootstrapRC3(unittest.TestCase):
         self.failed_with(self.ps(command), 'origem HTTPS invalida')
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def responses(self, *steps):
+        """Run Get-OcrResponse against scripted answers (status code, or None for a connection failure)."""
+        plan = ','.join('0' if step is None else str(step) for step in steps)
+        command = '. ' + quoted(SCRIPT) + '; Add-Type -AssemblyName System.Net.Http; '
+        command += '$script:plan=@(' + plan + '); $script:calls=0; $script:waits=@(); '
+        command += 'function Start-Sleep([int]$Seconds) { $script:waits += $Seconds }; '
+        command += '$client=New-Object psobject; $client | Add-Member ScriptMethod GetAsync { param($u, $o) '
+        command += '$code=$script:plan[$script:calls]; $script:calls++; '
+        command += "if ($code -eq 0) { throw 'CONNECTION_LOST' }; "
+        command += '$r=New-Object Net.Http.HttpResponseMessage ([Enum]::ToObject([Net.HttpStatusCode], $code)); '
+        command += "$t=New-Object 'Threading.Tasks.TaskCompletionSource[Net.Http.HttpResponseMessage]'; "
+        command += '$t.SetResult($r); return $t.Task }; '
+        command += "$status=0; $failure=''; try { $status=[int](Get-OcrResponse $client 'https://github.com/x').StatusCode } "
+        command += 'catch { $failure="$_" }; '
+        command += '@{status=$status;calls=$script:calls;waits=@($script:waits);failure=$failure} | ConvertTo-Json -Compress'
+        result = self.ps(command)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout.decode('utf-8', errors='replace'))
+
+    def test_transient_download_failure_is_retried(self):
+        for steps in ((503, 503, 200), (None, 429, 200)):
+            with self.subTest(steps=steps):
+                actual = self.responses(*steps)
+                self.assertEqual((actual['status'], actual['calls'], actual['waits']), (200, 3, [5, 15]))
+
+    def test_definitive_answer_is_not_retried(self):
+        for code in (200, 302, 403, 404):
+            with self.subTest(code=code):
+                actual = self.responses(code)
+                self.assertEqual((actual['status'], actual['calls'], actual['waits']), (code, 1, []))
+
+    def test_persistent_download_failure_ends_after_four_attempts(self):
+        actual = self.responses(503, 503, 503, 503)
+        self.assertEqual((actual['status'], actual['calls'], actual['waits']), (503, 4, [5, 15, 30]))
+        actual = self.responses(None, None, None, None)
+        self.assertIn('CONNECTION_LOST', actual['failure'])
+        self.assertEqual((actual['calls'], actual['waits']), (4, [5, 15, 30]))
+
+    def test_downloaded_bytes_still_checked_after_response(self):
+        asset = dict(self.lock['assets'][0], bytes=9)
+        for body, code, message in ((b'UNTRUSTED', 200, 'SHA256 divergente'), (b'SHORT', 200, 'tamanho HTTP diverge'),
+                                    (b'UNTRUSTED', 503, '503')):
+            with self.subTest(message=message):
+                command = '. ' + quoted(SCRIPT) + '; function Get-OcrResponse($Client, [Uri]$Uri) { '
+                command += '$r=New-Object Net.Http.HttpResponseMessage ([Net.HttpStatusCode]' + str(code) + '); '
+                command += "$r.Content=New-Object Net.Http.StringContent '" + body.decode() + "'; return $r }; "
+                command += '$asset=' + quoted(json.dumps(asset)) + ' | ConvertFrom-Json; '
+                command += 'Save-OcrPinnedAsset $asset ' + quoted(self.root) + ' $false'
+                self.failed_with(self.ps(command), message)
+                self.assertEqual(list(self.root.iterdir()), [])
+
     @unittest.skipUnless(os.environ.get('FREOA_OCR_TEST_CACHE'), 'Real binary cache not supplied; full native integration NOT_RUN')
     def test_native_offline_full_comma_languages_no_global_environment_change(self):
         destination = self.root / 'full runtime with spaces'

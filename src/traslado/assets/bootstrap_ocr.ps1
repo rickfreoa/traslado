@@ -104,6 +104,21 @@ function Get-OcrLockedFile([string]$Path, $Specification) {
     } catch { $stream.Dispose(); throw }
 }
 
+function Get-OcrResponse($Client, [Uri]$Uri) {
+    # Retry only server overload and connection failures; the caller still checks status, size and SHA256.
+    # shortcut: a transfer cut after the headers is not retried; extend this if that failure shows up.
+    foreach ($wait in @(5, 15, 30, 0)) {
+        $response = $null
+        try { $response = $Client.GetAsync($Uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult() }
+        catch { if ($wait -eq 0) { throw } }
+        if ($response) {
+            if ($wait -eq 0 -or [int]$response.StatusCode -notin @(408, 429, 500, 502, 503, 504)) { return $response }
+            $response.Dispose()
+        }
+        Start-Sleep -Seconds $wait
+    }
+}
+
 function Save-OcrPinnedAsset($Asset, [string]$Cache, [bool]$OnlyOffline) {
     Assert-OcrMemberName $Asset.name
     if ($Asset.name.Contains('/')) { throw 'OCR: nome de asset deve ser simples' }
@@ -128,7 +143,7 @@ function Save-OcrPinnedAsset($Asset, [string]$Cache, [bool]$OnlyOffline) {
     try {
         for ($redirect = 0; $redirect -le 5; $redirect++) {
             if ($uri.Scheme -ne 'https' -or $uri.Host -notin $allowed -or $uri.UserInfo) { throw 'OCR: redirect HTTPS invalido' }
-            $response = $client.GetAsync($uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+            $response = Get-OcrResponse $client $uri
             $code = [int]$response.StatusCode
             if ($code -in @(301, 302, 303, 307, 308)) {
                 if ($redirect -eq 5 -or -not $response.Headers.Location) { throw 'OCR: excesso de redirects' }
