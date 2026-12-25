@@ -54,6 +54,7 @@ class Segmento:
     b: int  # última linha + 1
     papel: str  # "prefixo", "nota", "continuacao"
     nota: "Nota | None" = None
+    bloco_novo: BlocoF | None = None  # preenchido na divisão; None = o bloco não foi dividido
 
 
 @dataclass
@@ -136,7 +137,7 @@ def _sobrescrito(span: dict, linha: dict) -> bool:
     return bool(maiores) and span["size"] <= 0.75 * max(maiores) and span["bbox"][3] < linha["bbox"][3] - 1.5
 
 
-def _chamadas(ctx: Contexto, pag: PaginaF, em_regiao: set[int]) -> list[Chamada]:
+def _chamadas(ctx: Contexto, pag: PaginaF, em_regiao: set[tuple[int, int]]) -> list[Chamada]:
     saida = []
     for bf in pag.blocos:
         b = bf.v2
@@ -162,7 +163,7 @@ def _chamadas(ctx: Contexto, pag: PaginaF, em_regiao: set[int]) -> list[Chamada]
     return saida
 
 
-def _achatadas(pag: PaginaF, em_regiao: set[int], numeros: set[str], ocupadas: dict[int, list]) -> list[Chamada]:
+def _achatadas(pag: PaginaF, em_regiao: set[tuple[int, int]], numeros: set[str], ocupadas: dict[int, list]) -> list[Chamada]:
     saida = []
     if not numeros:
         return saida
@@ -263,7 +264,7 @@ def aplicar(ctx: Contexto) -> None:
         for s in segs:
             if s.papel == "descartado":
                 continue
-            nb = getattr(s, "bloco_novo", s.bloco)
+            nb = s.bloco if s.bloco_novo is None else s.bloco_novo
             if s.papel in ("nota", "continuacao"):
                 nb.v2["role"] = "footnote"
                 if s.nota is not None:
@@ -271,7 +272,8 @@ def aplicar(ctx: Contexto) -> None:
     _emitir(ctx, chamadas, [n for ns in notas_por_pagina for n in ns], continuacoes, novo_de)
 
 
-def _emitir(ctx, chamadas, notas, continuacoes, novo_de) -> None:
+def _emitir(ctx: Contexto, chamadas: list[Chamada], notas: list[Nota], continuacoes: list[tuple[Nota, Segmento]],
+            novo_de: dict[tuple[int, int], tuple[BlocoF, int]]) -> None:
     rels = ctx.v2["relations"]
     validas = []
     for n in notas:
@@ -288,7 +290,7 @@ def _emitir(ctx, chamadas, notas, continuacoes, novo_de) -> None:
         validas.append(n)
     ok = {id(n) for n in validas}
     for nota, seg in continuacoes:
-        destino = getattr(seg, "bloco_novo", seg.bloco)
+        destino = seg.bloco if seg.bloco_novo is None else seg.bloco_novo
         if id(nota) in ok and seg.papel == "continuacao" and destino.v2["role"] == "footnote":
             rels.append(_relacao(ctx, "continuation", nota.partes[0], destino.v2["id"], "candidate",
                                  ["smaller_font", "page_sequence", "layout_footnote_region"], 0.5))

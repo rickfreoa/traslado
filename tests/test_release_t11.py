@@ -449,7 +449,7 @@ class Workflows(unittest.TestCase):
         return (ROOT / ".github/workflows" / nome).read_text(encoding="utf-8")
 
     def test_todas_as_actions_fixadas_por_sha_completo(self):
-        usos = [l for n in ("ci.yml", "release.yml", "revocation.yml", "fuzz.yml", "pypi.yml") if (ROOT / ".github/workflows" / n).is_file() for l in self.texto(n).splitlines() if re.match(r"\s*(- )?uses:", l)]
+        usos = [l for n in ("ci.yml", "release.yml", "revocation.yml", "fuzz.yml", "pypi.yml", "tipos.yml") if (ROOT / ".github/workflows" / n).is_file() for l in self.texto(n).splitlines() if re.match(r"\s*(- )?uses:", l)]
         self.assertGreaterEqual(len(usos), 8)
         for linha in usos:
             self.assertRegex(linha, r"uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+#\s*v\d", linha)

@@ -6,6 +6,10 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 
 - **Declaração de codificação que não lê os próprios bytes (HTML e XML).** Quando os bytes não são UTF-8 válido, a declaração só decide se for de codificação capaz de ler o ASCII em que ela mesma está escrita. As demais valem como declaração inválida, com o recuo estrito a Windows-1252 e o aviso `source_encoding_inferred`: `uu`, `hex`, `rot13` e semelhantes, que falhavam como `internal` (achados do fuzz noturno); `undefined`, que falhava como `malformed`; EBCDIC, que saía ilegível; `unicode_escape` e `raw_unicode_escape`, que alteravam o texto sem aviso; e, no Windows, `mbcs` e `oem`, que variam com a máquina.
 
+### Desenvolvimento
+
+- Piloto de verificação de tipos com `ty`, em workflow próprio (`tipos.yml`), que não participa da liberação de versão: recusa alerta novo e exige que `ty-baseline.json` acompanhe o código. O programa distribuído não muda de comportamento.
+
 ## 3.1.0 (22/12/2026)
 
 - **OCR de folha com tamanho declarado enorme.** PDF digitalizado que declara 1 pixel = 1 ponto (folha de cerca de 29 × 50 polegadas) passava do limite de pixels no DPI pedido, e a página ficava sem texto (`ocr_failed`). Agora o OCR roda na resolução da própria imagem, entre 9 milhões de pixels (A4 a 300 DPI) e o limite; o DPI usado fica em `metrics.ocr_dpi_reduced`, no `document.json`. As demais páginas não mudam.

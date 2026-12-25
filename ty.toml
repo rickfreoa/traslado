@@ -1,0 +1,9 @@
+# Piloto de tipos. Fora do pyproject.toml para não entrar no pacote distribuído.
+baseline = "ty-baseline.json"
+
+[environment]
+python-version = "3.11"
+python-platform = "win32"
+
+[src]
+include = ["src"]
