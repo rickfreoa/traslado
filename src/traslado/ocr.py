@@ -154,7 +154,7 @@ def _recognize(image: Path, workspace: Path, options: Options) -> tuple[Block, l
                 value = float(row["conf"])
                 if value >= 0 and row.get("text", "").strip():
                     confidences.append(value / 100)
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, AttributeError, ValueError):  # short row: missing fields come as None
                 continue
         confidence = sum(confidences) / len(confidences) if confidences else None
         warnings = ["ocr_empty"] if not text else []

@@ -140,6 +140,13 @@ class GeometryT11(unittest.TestCase):
                 self.assertEqual(notes, ["ocr_low_confidence"])
                 self.assertEqual(block.text.split(), words)
 
+    def test_short_tsv_rows_are_skipped_in_page_confidence(self):
+        whole = "5\t1\t1\t1\t1\t1\t10\t20\t30\t10\t90\t\"aspas\n"
+        for short in ("5\t1\n", "5\t1\t1\t1\t1\t2\t10\t20\t30\t10\t60\n"):
+            with self.subTest(short=short), self.fake(text='"aspas', raw_tsv="\t".join(HEADER) + "\n" + whole + short):
+                block, _ = ocr.recognize(self.root / "image.png", self.root, self.options)
+                self.assertEqual(block.confidence, .9)
+
     def test_line_confidence_follows_text_order_and_keeps_unscored_line(self):
         rows = [[5, 1, 1, 1, 3, 1, 10, 20, 30, 10, 90, "Alpha"],
                 [5, 1, 1, 1, 1, 1, 10, 40, 30, 10, 60, "beta"],
@@ -341,7 +348,7 @@ class GeometryT11(unittest.TestCase):
                         if "--list-langs" not in argv:
                             base = Path(argv[2])
                             txt = base.with_suffix(".txt").read_text(encoding="utf-8")
-                            rows = csv.DictReader(io.StringIO(base.with_suffix(".tsv").read_text(encoding="utf-8")), delimiter="\t")
+                            rows = csv.DictReader(io.StringIO(base.with_suffix(".tsv").read_text(encoding="utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE)
                             captured.append((txt, [r["text"].strip() for r in rows if r["level"] == "5" and r["text"].strip()]))
                         return code
                     workspace = self.root / f"real-{rotation}-{crop}"
