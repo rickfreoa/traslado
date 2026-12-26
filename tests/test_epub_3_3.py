@@ -125,6 +125,51 @@ class EpubNativo(unittest.TestCase):
         self.assertIn("](assets/epub-1.png)", md)
         self.assertEqual(doc.pages[0].blocks[0].details["print_page"], "5")
 
+    def test_marcacao_defeituosa_nao_apaga_o_capitulo(self):
+        raw = b"<html><head><title>T</title><body><p>DEPOIS</p><noscript><p>ALT</p></noscript></body></html>"
+        md = self.convert({"a.xhtml": raw})[1]
+        self.assertIn("DEPOIS\n\nALT", md)
+        with self.assertRaises(ConversionError) as caught:
+            self.convert({"a.xhtml": "<style>p{}<p>SUMIRIA</p>"})
+        self.assertEqual(caught.exception.code, "malformed")
+
+    def test_notas_saem_como_definicao_propria(self):
+        note = '<aside role="doc-footnote" id="n">NOTA</aside>'
+        call = '<p>A<a href="#n">1</a></p>'
+        for body, wanted in ((f"{call}<h2>T{note}</h2>", "## T\n\n[^1]: NOTA"), (f"{call}<pre>c{note}</pre>", "```\n\n[^1]: NOTA"),
+                             (f"{call}<ul><li>i{note}</li></ul>", "- i\n\n[^1]: NOTA"),
+                             (f"{call}<blockquote>q{note}</blockquote>", "> q\n\n[^1]: NOTA"),
+                             ('<p>x<a href="#a">1</a><a href="#n">2</a></p><aside role="doc-footnote" id="a">UM' + note + "</aside>",
+                              "[^1]: UM\n\n[^2]: NOTA"),
+                             ('<p>x<a href="#n">1</a> <span epub:type="footnote" id="n">NOTA</span> fim</p>', "x[^1] fim\n\n[^1]: NOTA"),
+                             ('<p>A<a xmlns:o="http://www.idpf.org/2007/ops" o:type="noteref" href="#n">1</a></p><p id="n">NOTA</p>',
+                              "A[^1]\n\n[^1]: NOTA")):
+            doc, md = self.convert({"a.xhtml": body})
+            self.assertIn(wanted, md)
+            self.assertEqual(self.codes(doc), set(), body)
+
+    def test_nota_fora_do_spine_e_chamada_sem_definicao(self):
+        call = '<p>A<a epub:type="noteref" href="notas.xhtml#n">1</a><a epub:type="noteref" href="#nada">2</a></p>'
+        doc, md = self.convert({"a.xhtml": call, "notas.xhtml": '<aside role="doc-footnote" id="n">NOTA</aside>'}, order=["c0"])
+        self.assertIn("A[^1]2\n\n[^1]: NOTA", md)
+        self.assertEqual(self.codes(doc), {"epub_note_outside_reading_order", "epub_note_reference_unresolved"})
+
+    def test_item_repetido_no_spine(self):
+        doc, md = self.convert({"a.xhtml": '<p>A<a href="#n">1</a></p><aside role="doc-footnote" id="n">N</aside>'}, order=["c0", "c0"])
+        self.assertIn("A[^1]\n\n[^1]: N\n\nA[^2]\n\n[^2]: N", md)
+        self.assertEqual(self.codes(doc), set())
+
+    def test_tabela_aninhada_mesclagem_extrema_e_orcamento(self):
+        doc, md = self.convert({"a.xhtml": "<table><tr><td><table><tr><td>A&amp;B</td><td>C</td></tr></table></td></tr></table>"})
+        self.assertIn("| A&amp;B \\| C |", md)
+        self.assertEqual(self.codes(doc), {"epub_nested_table_flattened"})
+        for span in ("1000000", "900"):
+            with self.assertRaises(ConversionError) as caught:
+                self.convert({"a.xhtml": f'<table><tr><td colspan="{span}">X</td></tr></table>'}, options={"max_cells": 2})
+            self.assertEqual(caught.exception.code, "resource_limit")
+        nested = "<ul><li>" * 40 + "texto " * 60 + "</li></ul>" * 40
+        self.assertIn("texto texto", self.convert({"a.xhtml": nested}, options={"max_output_bytes": 1000})[1])
+
     def test_codificacao_declarada(self):
         raw = f'<?xml version="1.0" encoding="iso-8859-1"?><html {NS}><body><p>Ação</p></body></html>'.encode("latin-1")
         self.assertIn("Ação", self.convert({"a.xhtml": raw})[1])

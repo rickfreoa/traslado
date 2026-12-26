@@ -21,13 +21,18 @@ from .safety import check_archive
 ENGINE = "epub"
 MAX_DEPTH = 200
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
-_SKIP = {"head", "script", "style", "template", "noscript"}
+_SKIP = {"head", "script", "style", "template"}
 _BLOCK = {"address", "article", "aside", "blockquote", "body", "center", "dd", "details", "div", "dl", "dt", "figcaption",
           "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hgroup", "hr", "html", "li", "main",
           "nav", "ol", "p", "pre", "section", "summary", "table", "ul"}
+# A note found inside one of these (or inside phrasing content) is printed after it, as a definition of its own.
+_WHOLE = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "pre", "table", "li", "dt", "dd", "blockquote", "figcaption", "summary"}
+_NOTE_TARGET = {"aside", "dd", "div", "li", "p", "section"}
+_OPS = "http://www.idpf.org/2007/ops"
 _MEDIA = {"audio", "video", "iframe", "object", "embed", "canvas"}
 _NOTE = {"footnote", "endnote", "rearnote", "doc-footnote", "doc-endnote"}
 _ENDNOTE = {"endnote", "rearnote", "doc-endnote"}
+_CALL = {"noteref", "doc-noteref"}
 _BACK = {"backlink", "doc-backlink"}
 _BREAK = {"pagebreak", "doc-pagebreak"}
 _IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".svg"}
@@ -58,9 +63,17 @@ class _Tree(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.root = Node("#root")
         self.open = [self.root]
+        self.ops = {"epub"}
 
     def handle_starttag(self, tag, attrs):
         tag = tag.rsplit(":", 1)[-1]
+        self.ops.update(k[6:] for k, v in attrs if k.startswith("xmlns:") and v == _OPS)
+        attrs = [("epub:type" if k.endswith(":type") and k[:-5] in self.ops else k, v) for k, v in attrs]
+        if tag in _BLOCK:
+            # Content ends an unclosed <head>, as in any reader.
+            head = next((i for i, node in enumerate(self.open) if node.tag == "head"), None)
+            if head is not None:
+                del self.open[head:]
         if tag == "p" and self.open[-1].tag == "p":
             self.open.pop()
         node = Node(tag, attrs)
@@ -121,7 +134,7 @@ class _Reader:
         self.assets: dict[str, str] = {}
         self.labels: dict[int, str] = {}       # id(note element) -> Markdown label
         self.refs: dict[int, str] = {}         # id(calling anchor) -> Markdown label
-        self.cells = self.budget = 0
+        self.cells = self.budget = self.in_cell = 0
         self.print_page: str | None = None
         self.page: Page
 
@@ -141,8 +154,8 @@ class _Reader:
                 raise ConversionError("encrypted", str(exc)) from exc
             raise
 
-    def charge(self, text):
-        self.budget += len(text.encode("utf-8", "surrogatepass")) + 1
+    def charge(self, size):
+        self.budget += size
         if self.budget > self.options.max_output_bytes:
             raise ConversionError("resource_limit", "EPUB excede limite de saída")
 
@@ -180,23 +193,77 @@ class _Reader:
         text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: escape(m[1], quote=False), text, flags=re.S)
         tree.feed(text.replace("\r\n", "\n").replace("\r", "\n"))
         tree.close()
+        if any(node.tag in _SKIP for node in tree.open):
+            raise ConversionError("malformed", "Capítulo do EPUB com marcação não encerrada: " + name)
         return tree.root
 
     def link_notes(self, trees):
-        """Number the notes in calling order. A note is one the book itself marks, never one guessed from its look."""
-        where = {(name, node.attrs["id"]): node for name, root in trees for node in root.walk() if node.attrs.get("id")}
-        for name, root in trees:
+        """Number the notes in calling order. A note is one the book itself marks, on the call or on the note."""
+        first: dict[tuple[str, str], Node] = {}
+
+        def index(name, root):
+            own = {node.attrs["id"]: node for node in root.walk() if node.attrs.get("id")}
+            for key, node in own.items():
+                first.setdefault((name, key), node)
+            return own
+
+        local = [index(*tree) if tree else {} for tree in trees]
+        loaded = {tree[0] for tree in trees if tree}
+        for number, tree in enumerate(trees):    # grows: a note may live in a file left out of the reading order
+            if tree is None:
+                continue
+            name, root = tree
+            self.page = self.document.pages[number]
             for node in root.walk():
                 if node.tag != "a" or node.kinds() & _BACK:
                     continue
+                marked = bool(node.kinds() & _CALL)
                 target = _resolve(name, node.attrs.get("href", ""))
-                note = where.get(target) if target else None
-                if note is None or not note.kinds() & _NOTE:
+                if target is None or not target[1]:
+                    continue
+                if marked and target[0] not in loaded and target[0] in self.members:
+                    if len(trees) >= self.options.max_pages:
+                        raise ConversionError("resource_limit", "EPUB excede limite de páginas")
+                    calling = self.page
+                    self.page = Page(len(trees) + 1, "native")
+                    self.document.pages.append(self.page)
+                    self.warn("epub_note_outside_reading_order")
+                    trees.append((target[0], self.load(target[0])))
+                    local.append(index(*trees[-1]))
+                    loaded.add(target[0])
+                    self.page = calling
+                note = local[number].get(target[1]) if target[0] == name else first.get(target)
+                if note is None:
+                    if marked:
+                        self.warn("epub_note_reference_unresolved")
+                    continue
+                if not note.kinds() & _NOTE and not (marked and note.tag in _NOTE_TARGET):
                     continue
                 if id(note) not in self.labels:
                     self.labels[id(note)] = _note_label("endnote" if note.kinds() & _ENDNOTE else "footnote",
                                                         str(len(self.labels) + 1))
                 self.refs[id(node)] = self.labels[id(note)]
+        for tree in trees:
+            if tree:
+                self.hoist(tree[1], None)
+
+    def hoist(self, node, queue):
+        """Move notes out of titles, paragraphs, lists, tables and other notes, to right after them."""
+        kept = []
+        for child in node.children:
+            if isinstance(child, str):
+                kept.append(child)
+                continue
+            note = id(child) in self.labels
+            if queue is not None:
+                (queue if note else kept).append(child)
+                self.hoist(child, queue)
+                continue
+            kept.append(child)
+            found = [] if note or child.tag in _WHOLE or child.tag not in _BLOCK and child.tag not in {"#root", "head"} else None
+            self.hoist(child, found)
+            kept.extend(found or [])
+        node.children = kept
 
     # -- content ---------------------------------------------------------------------------------------------------
 
@@ -251,7 +318,6 @@ class _Reader:
         return re.sub(r"\n{2,}", "\n", "\n".join(lines)).strip("\n")
 
     def block(self, kind, text="", **extra) -> Block:
-        self.charge(text)
         details = {"epub_kind": kind}
         if self.print_page:
             details["print_page"] = self.print_page
@@ -268,8 +334,7 @@ class _Reader:
             return None
         if member not in self.assets:
             data = self.read(member)
-            self.budget += len(data)
-            self.charge("")
+            self.charge(len(data))
             path = self.workspace / "assets" / f"epub-{len(self.assets) + 1}{suffix}"
             # Bytes are kept as they are: no decoding, so Core needs no Pillow.
             path.write_bytes(data)
@@ -360,6 +425,10 @@ class _Reader:
         return out
 
     def flat(self, block) -> str:
+        if block.kind == "table" and self.in_cell:
+            # Markdown has no table inside a cell, and the outer table escapes the text once.
+            self.warn("epub_nested_table_flattened")
+            return "\n".join(" | ".join(row) for row in block.rows)
         if block.kind == "table":
             return table_markdown(block.rows, max_cells=self.options.max_cells)
         return "#" * block.level + " " + block.text if block.level else block.text
@@ -392,7 +461,7 @@ class _Reader:
     def table(self, node, name) -> list[Block]:
         rows: list[list[str]] = []
         covered: dict[tuple[int, int], bool] = {}
-        after: list[Block] = []    # images and notes found in cells
+        after: list[Block] = []    # images found in cells
         before: list[Block] = []   # caption and stray content
 
         def stray(child):
@@ -427,8 +496,11 @@ class _Reader:
                     continue
                 while (y, len(row)) in covered:
                     row.append("")
-                wide, tall = (min(int(v), 1000) if re.fullmatch(r"[1-9]\d{0,5}", v) else 1
-                              for v in (cell.attrs.get("colspan", ""), cell.attrs.get("rowspan", "")))
+                spans = [cell.attrs.get(k, "").strip() for k in ("colspan", "rowspan")]
+                if any(re.fullmatch(r"\d{7,}", v) for v in spans):
+                    raise ConversionError("resource_limit", "Tabela do EPUB com mesclagem excessiva")
+                # HTML itself caps colspan at 1000; the row cap only bounds rows that do not exist.
+                wide, tall = (min(int(v), 1000) if re.fullmatch(r"[0-9]+", v) and int(v) else 1 for v in spans)
                 if wide > 1 or tall > 1:
                     self.warn("epub_table_merged_cells_need_review")
                 self.cells += wide * tall
@@ -437,10 +509,11 @@ class _Reader:
                 for below in range(1, tall):
                     for side in range(wide):
                         covered[(y + below, len(row) + side)] = True
+                self.in_cell += 1
                 inner = self.blocks(cell, name)
-                apart = [b for b in inner if b.kind == "image" or "note_family" in b.details]
-                after.extend(apart)
-                row.append("\n".join(self.flat(b) for b in inner if b not in apart))
+                after.extend(b for b in inner if b.kind == "image")
+                row.append("\n".join(self.flat(b) for b in inner if b.kind != "image"))
+                self.in_cell -= 1
                 row.extend([""] * (wide - 1))
             rows.append(row)
         rows = [row for row in rows if row]
@@ -479,13 +552,14 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                 trees.append((name, root))
             else:
                 trees.append((name, reader.load(name)))
-        reader.link_notes([t for t in trees if t])
+        reader.link_notes(trees)
         for page, tree in zip(document.pages, trees):
             reader.page = page
             if tree is None:
                 continue
             page.blocks = reader.blocks(tree[1], tree[0])
             text = "\n".join(reader.flat(b) for b in page.blocks if b.kind != "image")
+            reader.charge(len(text.encode("utf-8", "surrogatepass")))
             page.metrics.update(text_metrics(text))
             if page.metrics["suspect"]:
                 page.warnings.append("unicode_suspect")
