@@ -1,13 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Ricardo Peres Freoa
-# Fonte correspondente da compilação local: traslado-3.1.0.tar.gz
-# Referência da árvore em caso de publicação: https://github.com/rickfreoa/traslado/tree/v3.1.0
+# Fonte correspondente da compilação local: traslado-3.1.1.tar.gz
+# Referência da árvore em caso de publicação: https://github.com/rickfreoa/traslado/tree/v3.1.1
 # Códigos de saída: 0 = instalado/ativo; 1 = erro de download, hash ou attestation; 2 = falha nos gates ou parâmetros.
 main() {
 set -eu
 
-VERSION="3.1.0"
+VERSION="3.1.1"
 PROFILE="Full"
 EXTRAS=""
 LANGUAGES="por,eng,spa,ita,fra,deu"

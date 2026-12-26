@@ -2,7 +2,7 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## 3.1.1 (em preparação)
+## 3.1.1 (26/12/2026)
 
 - **Declaração de codificação que não lê os próprios bytes (HTML e XML).** Quando os bytes não são UTF-8 válido, a declaração só decide se for de codificação capaz de ler o ASCII em que ela mesma está escrita. As demais valem como declaração inválida, com o recuo estrito a Windows-1252 e o aviso `source_encoding_inferred`: `uu`, `hex`, `rot13` e semelhantes, que falhavam como `internal` (achados do fuzz noturno); `undefined`, que falhava como `malformed`; EBCDIC, que saía ilegível; `unicode_escape` e `raw_unicode_escape`, que alteravam o texto sem aviso; e, no Windows, `mbcs` e `oem`, que variam com a máquina.
 - **Aspas no texto reconhecido pelo OCR.** Uma palavra iniciada por aspas fazia a leitura das notas do Tesseract engolir as linhas seguintes: a confiança da folha saía calculada sobre parte das palavras, sem aviso, e, em folha longa, a conversão inteira falhava com `field larger than field limit (131072)`. O texto reconhecido não era afetado. Agora todas as palavras contam. Mudam só a `confidence` e, quando a média cruza 0,80, o aviso `ocr_low_confidence`; se for o único aviso do documento, mudam com ele o estado parcial e a linha de revisão no topo do `document.md`.
