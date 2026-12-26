@@ -169,6 +169,15 @@ class Estrutura(unittest.TestCase):
         self.assertIn("## Título direito\n", md)
         self.assertRegex(md, r"### 4\.3\s+Alienação do controle\n")
 
+    def test_tabela_logo_abaixo_de_prosa_espacada(self):
+        def mista(p):
+            for i in range(9):
+                for j, x in enumerate((40, 200, 400)):
+                    p.insert_text((x, 100 + 13 * i), "prosa comum" if i < 5 else f"Cel{i - 5}{j}", fontsize=10)
+        md = self.converter(mista, structure=True)[0]
+        self.assertIn("| Cel00 | Cel01 | Cel02 |\n| --- | --- | --- |\n| Cel10 |", md)
+        self.assertNotIn("| prosa", md)
+
     def test_busca_sem_grade_e_linear_nas_linhas(self):
         import fitz
         from unittest.mock import patch
@@ -179,7 +188,7 @@ class Estrutura(unittest.TestCase):
                 p = doc.new_page(width=595, height=842)
                 for i in range(n):
                     for x in (40, 200, 400):
-                        p.insert_text((x, 30 + 4 * i), "abc", fontsize=2)
+                        p.insert_text((x, 30 + 4 * i), "Abc de fg hi", fontsize=2)
                 original, conta = structure._colunas, []
                 with patch.object(structure, "_colunas", side_effect=lambda a, s: conta.append(len(a) + len(s)) or original(a, s)):
                     self.assertEqual(structure._sem_borda(p, []), [])

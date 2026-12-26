@@ -252,12 +252,16 @@ def _colunas(anteriores: list[list[float]], segs: list[list]) -> list[list[float
     return faixas
 
 
+def _prosa(segs: list[list]) -> bool:
+    """Linha com mais da metade dos segmentos iniciada por minúscula: prosa espaçada, fronteira de tabela."""
+    return sum(s[4][:1].islower() for s in segs) > .5 * len(segs)
+
+
 def _alinhadas(linhas: list[list[list]], colunas: list[list[float]]) -> int:
     """Colunas que são de tabela: em 60% das linhas e com a mesma borda esquerda, direita ou centro. Prosa em colunas
-    justificadas também abre vãos e encosta nas margens: denunciam-na as células longas ou iniciadas por minúscula."""
+    justificadas também abre vãos e encosta nas margens: denunciam-na as células longas (e as linhas de `_prosa`, que nem chegam aqui)."""
     celulas = [s for segs in linhas for s in segs]
-    if (sum(len(s[4].split()) >= 4 for s in celulas) > .3 * len(celulas)
-            or sum(s[4][:1].islower() for s in celulas) > .5 * len(celulas)):
+    if sum(len(s[4].split()) >= 4 for s in celulas) > .3 * len(celulas):
         return 0
     folga = .35 * median(s[3] - s[1] for s in celulas)
     total = 0
@@ -279,7 +283,7 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
     achadas = []
     i = 0
     while i < len(linhas):
-        if len(linhas[i]) < 3:
+        if len(linhas[i]) < 3 or _prosa(linhas[i]):
             i += 1
             continue
         fim = i + 1
@@ -288,7 +292,7 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
             segs = linhas[fim]
             passo = min(s[1] for s in segs) - max(s[3] for s in linhas[fim - 1])
             altura = median(s[3] - s[1] for s in linhas[fim - 1])
-            if passo > 1.8 * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2:
+            if passo > 1.8 * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
                 break
             proximas = _colunas(colunas, segs)
             if len(proximas) < 3:
