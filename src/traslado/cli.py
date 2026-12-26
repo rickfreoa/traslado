@@ -66,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     convert.add_argument("--chunk-size-chars", type=int)
     convert.add_argument("--chunk-overlap-chars", type=int)
     convert.add_argument("--no-tables", action="store_true", help="Desativar detecção geométrica de tabelas PDF; células Office/CSV são preservadas")
+    convert.add_argument("--structure", action="store_true",
+                         help="PDF com texto nativo: grava títulos (##) e mais tabelas no document.md, por heurística de fonte e posição")
     convert.add_argument("--schema", type=int, choices=[1, 2], default=1,
                          help="Esquema da saída. 1 (padrão): contrato da 2.x, sem mudança. 2 (EXPERIMENTAL): "
                               "document.json do modelo v2 enriquecido, document.md, chunks-v2.jsonl (com --chunks) "
@@ -222,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
             values["scan_previews"] = True
         if args.no_tables:
             values["tables"] = False
+        if args.structure:
+            values["structure"] = True
         if args.engine == "legacy":
             values["legacy"] = True
         options = Options(**values)

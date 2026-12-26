@@ -83,7 +83,7 @@ def _worker(src: Path, fonte: Path, destino: Path, opcoes: dict, prefixo: list[s
 
 
 def _opcoes(**valores) -> dict:
-    return {k: v for k, v in asdict(Options(chunks=True, **valores)).items() if k != "legacy" or v}
+    return {k: v for k, v in asdict(Options(chunks=True, **valores)).items() if k not in ("legacy", "structure") or v}
 
 
 def _gerar_camada_a(destino: Path) -> list[Path]:

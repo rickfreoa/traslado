@@ -11,7 +11,7 @@ from typing import Any
 from .model import Block, Document
 
 
-def table_markdown(rows: list[list[str]], *, max_cells: int = 1_000_000) -> str:
+def table_markdown(rows: list[list[str]], *, max_cells: int = 1_000_000, header: bool = False) -> str:
     if not rows:
         return ""
     width = max(len(r) for r in rows)
@@ -22,8 +22,9 @@ def table_markdown(rows: list[list[str]], *, max_cells: int = 1_000_000) -> str:
     def cell(s: str) -> str:
         return html.escape(str(s)).replace("|", "\\|").replace("\n", "<br>")
     clean = [[cell(x) for x in row] + [""] * (width - len(row)) for row in rows]
-    # A neutral header avoids claiming the first source row is a semantic header.
-    out = ["| " + " | ".join(f"Coluna {i+1}" for i in range(width)) + " |",
+    # A neutral header avoids claiming the first source row is a semantic header; --structure makes that claim.
+    names = clean.pop(0) if header else [f"Coluna {i+1}" for i in range(width)]
+    out = ["| " + " | ".join(names) + " |",
            "| " + " | ".join("---" for _ in range(width)) + " |"]
     out.extend("| " + " | ".join(row) + " |" for row in clean)
     return "\n".join(out)
@@ -141,8 +142,10 @@ def layout(document: Document) -> MarkdownLayout:
         previous = None
         for index, block in enumerate(page.blocks, 1):
             presentation = "literal"
+            level = getattr(block, "level", None)
             if block.kind == "table":
-                text = table_markdown(block.rows or [], max_cells=document.options.get("max_cells", 1_000_000))
+                text = table_markdown(block.rows or [], max_cells=document.options.get("max_cells", 1_000_000),
+                                      header=bool(document.options.get("structure")) and block.engine == "pymupdf")
             elif block.kind == "html_table":
                 text = block.text
             elif block.kind == "image":
@@ -151,11 +154,13 @@ def layout(document: Document) -> MarkdownLayout:
                     continue
                 text = f"![Imagem da página {page.number}]({block.asset})"
             else:
-                text, presentation = _readable_text(block, document.source_name)
+                text, presentation = ((" ".join(block.text.split()), "heading") if level
+                                      else _readable_text(block, document.source_name))
             part = len(parts)
             parts.append(text)
-            joined = _native_continuation(previous, block, document.source_name)
-            separators.append(" " if joined else "\n\n")
+            joined = not level and not getattr(previous, "level", None) and _native_continuation(previous, block, document.source_name)
+            # The marker stays outside the block span: the span still maps to source text only.
+            separators.append(" " if joined else "\n\n" + "#" * level + " " if level else "\n\n")
             if joined:
                 presentation += "+native_geometry_continuation"
             refs.append({"part": part, "page": page.number, "block": index,

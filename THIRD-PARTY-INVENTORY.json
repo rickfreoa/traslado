@@ -128,7 +128,7 @@
     }
   ],
   "candidate_version": "3.1.1",
-  "python_dependencies_snapshot_note": "The traslado 2.0.1 entry reflects the own package licensed under AGPL-3.0-or-later.",
+  "python_dependencies_snapshot_note": "The traslado entry reflects the own package licensed under AGPL-3.0-or-later.",
   "ocr_assets_lock_sha256": "4c3c319711bc8b03459252c832ea64891ff2abc810580377a24346d6ac1084d1",
   "ocr_downloads": [
     {

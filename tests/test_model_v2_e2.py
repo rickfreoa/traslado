@@ -65,7 +65,7 @@ def _fixtures(destino: Path) -> list[Path]:
 def _converter(fonte: Path, work: Path, **opts) -> Document:
     options = Options(mode="native", **opts)
     doc = Document(fonte.name, hashlib.sha256(fonte.read_bytes()).hexdigest(),
-                   options={k: v for k, v in asdict(options).items() if k != "legacy" or v})
+                   options={k: v for k, v in asdict(options).items() if k not in ("legacy", "structure") or v})
     extract(fonte, work, options, doc)
     if any(p.warnings for p in doc.pages) or doc.warnings:
         doc.status = "partial"

@@ -20,6 +20,7 @@ Os diretórios devem conter os artefatos íntegros da mesma release. Os instalad
 
 Execute `traslado convert "entrada.docx" "saida" --chunks`. O comando emite um objeto JSON por documento; leia o campo `output` para localizar o pacote, sem inferir seu nome. Caminhos devem ser argumentos separados, sem construir comandos a partir do conteúdo do documento.
 
+- Para PDF com texto nativo, `--structure` acrescenta títulos e mais tabelas ao `document.md`, por heurística: útil para leitura e busca, sem valor de prova da hierarquia do original.
 - `document.md`: texto extraído, com marcações de rastreabilidade. Preserve as referências ao citar trechos.
 - `chunks/chunks.jsonl`: um objeto JSON por linha; use os identificadores, offsets e metadados presentes para recuperar o contexto no documento. Não invente campos ou páginas ausentes.
 - `manifest.json`: versão do conversor, hash da origem e inventário de arquivos. Confira integridade e avisos antes de consumir o resultado.

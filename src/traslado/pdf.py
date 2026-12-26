@@ -476,14 +476,19 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
             _attach_native_lines(source, native_raw, blocks)
             if metrics["suspect"]:
                 page.warnings.append("native_unicode_suspect")
-            if options.tables and len(drawings) >= 3:
+            if options.tables and (len(drawings) >= 3 or options.structure):
                 try:
-                    detected = source.find_tables(strategy="lines_strict")
-                    for table in detected.tables:
-                        rows = [["" if c is None else str(c) for c in row] for row in table.extract()]
+                    if options.structure:
+                        from .structure import tabelas
+                        detected = tabelas(source)
+                    else:
+                        detected = ((table.bbox, [["" if c is None else str(c) for c in row] for row in table.extract()],
+                                     "lines_strict", any(cell is None for row in table.rows for cell in row.cells))
+                                    for table in source.find_tables(strategy="lines_strict").tables)
+                    for table_box, rows, strategy, merged in detected:
                         if sum(len(r) for r in rows) > options.max_cells:
                             raise ConversionError('resource_limit', "Tabela excede limite de células")
-                        box = finite_box(table.bbox)
+                        box = finite_box(table_box)
                         if any(b.kind == "text" and _intersects(b, box) and not _contained(b, box) for b in blocks):
                             page.warnings.append("pdf_table_overlap_text_preserved_possible_duplication")
                         if any(b.kind == "table" and _intersects(b, box) for b in blocks):
@@ -500,8 +505,8 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                         else:
                             blocks = [b for b in blocks if b.kind != "text" or not _contained(b, box)]
                         blocks.append(Block("table", bbox=box, rows=rows, engine="pymupdf",
-                                            details={"header_inferred": False, "strategy": "lines_strict"}))
-                        if any(cell is None for row in table.rows for cell in row.cells):
+                                            details={"header_inferred": options.structure, "strategy": strategy}))
+                        if merged:
                             page.warnings.append("pdf_table_merged_cells_need_review")
                 except Exception as exc:
                     localized(document, page, exc if isinstance(exc, ConversionError) else ConversionError("malformed", str(exc)))
@@ -566,3 +571,6 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
             finish()
         if options.furniture == "mark":
             _mark_furniture(document, heights)
+        if options.structure:
+            from .structure import titulos
+            titulos(document)

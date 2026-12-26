@@ -804,7 +804,7 @@ def _worker(src: Path, fonte: Path, destino: Path, chunks_v2: dict | None = None
     snapshot = destino / ("input" + fonte.suffix.lower())
     shutil.copyfile(fonte, snapshot)
     (destino / "pacote").mkdir()
-    opcoes = {k: v for k, v in asdict(Options(chunks=True, **opcoes_v1)).items() if k != "legacy" or v}
+    opcoes = {k: v for k, v in asdict(Options(chunks=True, **opcoes_v1)).items() if k not in ("legacy", "structure") or v}
     pedido = destino / "request.json"
     pedido.write_text(json.dumps({"source_name": fonte.name, "sha256": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
                                   "snapshot": str(snapshot), "workspace": str(destino / "pacote"), "options": opcoes,

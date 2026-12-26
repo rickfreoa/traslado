@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Ricardo Peres Freoa
+"""`--structure`: títulos e tabelas no document.md; sem a opção, nada muda e o módulo nem é importado."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from traslado.model import Block, Document, Options, Page
+from traslado.render import layout
+from traslado.runner import execute
+
+TEM_PDF = importlib.util.find_spec("fitz") is not None
+CORPO = "O texto do corpo segue em linhas comuns, sem destaque, para dar peso ao tamanho dez."
+
+
+def pdf(caminho, desenhar):
+    import fitz
+    with fitz.open() as doc:
+        for d in desenhar if isinstance(desenhar, list) else [desenhar]:
+            d(doc.new_page(width=595, height=842))
+        doc.save(caminho)
+
+
+def prosa(p, y, n=6, x=60):
+    for k in range(n):
+        p.insert_text((x, y + 13 * k), CORPO, fontsize=10)
+
+
+@unittest.skipUnless(TEM_PDF, "PyMuPDF ausente (perfil Core)")
+class Estrutura(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.raiz = Path(self.tmp.name)
+
+    def converter(self, desenhar, schema=1, **opcoes):
+        fonte = self.raiz / "doc.pdf"
+        pdf(fonte, desenhar)
+        saida = self.raiz / f"saida-{len(list(self.raiz.iterdir()))}"
+        r = execute(fonte, saida, Options(mode="native", language="eng", images=False, chunks=True, **opcoes), schema=schema)
+        self.assertIn(r["status"], ("complete", "partial"), r)
+        pasta = Path(r["output"])
+        return (pasta / "document.md").read_text(encoding="utf-8"), json.loads((pasta / "document.json").read_text(encoding="utf-8")), pasta
+
+    @staticmethod
+    def titulado(p):
+        p.insert_text((60, 120), "Do acordo de acionistas", fontsize=16)
+        prosa(p, 150)
+        p.insert_text((60, 260), "Cláusula primeira", fontname="hebo", fontsize=10)
+        prosa(p, 273)  # sem espaço: o extrator pode colar o título ao parágrafo
+
+    def test_titulos_por_tamanho_e_negrito_com_nivel(self):
+        md, doc, _ = self.converter(self.titulado, structure=True)
+        self.assertIn("\n\n## Do acordo de acionistas\n\n", md)
+        self.assertIn("\n\n### Cláusula primeira\n\n", md)
+        self.assertEqual(md.count("Cláusula primeira"), 1)
+        self.assertIs(doc["options"]["structure"], True)
+        self.assertEqual([b["level"] for b in doc["pages"][0]["blocks"] if "level" in b], [2, 3])
+
+    def test_sem_a_opcao_nada_muda_e_o_modulo_nao_e_importado(self):
+        md, doc, _ = self.converter(self.titulado)
+        self.assertNotIn("##", md)
+        self.assertNotIn("structure", doc["options"])
+        self.assertFalse([b for b in doc["pages"][0]["blocks"] if "level" in b])
+        codigo = ("import sys; from pathlib import Path; from traslado import pdf; from traslado.model import Document, Options;"
+                  "w = Path(sys.argv[2]); w.mkdir(); pdf.extract(Path(sys.argv[1]), w, Options(mode='native'), Document('doc.pdf', '0' * 64));"
+                  "sys.exit('traslado.structure' in sys.modules)")
+        r = subprocess.run([sys.executable, "-c", codigo, str(self.raiz / "doc.pdf"), str(self.raiz / "w")], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+
+    def test_marcador_do_titulo_fica_fora_do_intervalo_do_bloco(self):
+        bloco = Block("text", "Título\nquebrado", engine="pymupdf", level=2)
+        pronto = layout(Document("a.pdf", "0" * 64, pages=[Page(1, "native", [bloco])]))
+        ref, = pronto.refs
+        self.assertEqual(pronto.markdown[ref["char_start"]:ref["char_end"]], "Título quebrado")
+        self.assertTrue(pronto.markdown.endswith("\n\n## Título quebrado\n"))
+
+    def test_sumario_nao_vira_titulo(self):
+        def sumario(p):
+            for k in range(6):
+                p.insert_text((60, 120 + 30 * k), f"Capítulo {k} da obra", fontname="hebo", fontsize=12)
+            prosa(p, 400, 12)
+        self.assertNotIn("##", self.converter(sumario, structure=True)[0])
+
+    def test_documento_todo_em_negrito_nao_vira_titulo(self):
+        def negrito(p):
+            for k in range(10):
+                p.insert_text((60, 120 + 30 * k), "Linha solta em negrito", fontname="hebo", fontsize=10)
+                p.insert_text((60, 480 + 13 * k), "linha comum", fontsize=8)
+        self.assertNotIn("##", self.converter(negrito, structure=True)[0])
+
+    LINHAS = [("Classe", "Quantidade", "Percentual"), ("ON", "1.000", "50,0"), ("PNA", "600", "30,0"), ("PNB", "400", "20,0")]
+
+    def test_tabela_sem_grade_com_cabecalho_da_fonte(self):
+        def tabela(p):
+            prosa(p, 120)
+            for i, linha in enumerate(self.LINHAS):
+                for x, c in zip((80, 220, 360), linha):
+                    p.insert_text((x, 260 + 15 * i), c, fontsize=10)
+        md, doc, _ = self.converter(tabela, structure=True)
+        self.assertIn("| Classe | Quantidade | Percentual |\n| --- | --- | --- |\n| ON | 1.000 | 50,0 |", md)
+        self.assertEqual(md.count("Quantidade"), 1)
+        self.assertNotIn("Coluna 1", md)
+        t, = [b for b in doc["pages"][0]["blocks"] if b["kind"] == "table"]
+        self.assertEqual(t["details"], {"header_inferred": True, "strategy": "aligned_words"})
+        self.assertNotIn("|", self.converter(tabela)[0])
+
+    def test_prosa_justificada_em_colunas_nao_vira_tabela(self):
+        import fitz
+        palavras = "a sociedade anônima aberta divulga fato relevante quando o controlador aliena ações e o conselho delibera sobre a oferta".split()
+
+        def colunas(p):
+            for c, x in enumerate((50, 225, 400)):
+                for k in range(14):
+                    linha = [palavras[(5 * c + 3 * k + j) % len(palavras)] for j in range(3)]
+                    larguras = [fitz.get_text_length(w, fontsize=9) for w in linha]
+                    vao = (150 - sum(larguras)) / 2  # justificada: a última palavra encosta na margem direita
+                    for j, w in enumerate(linha):
+                        p.insert_text((x + sum(larguras[:j]) + j * vao, 120 + 13 * k), w, fontsize=9)
+        self.assertNotIn("|", self.converter(colunas, structure=True)[0])
+
+    def test_esquema_2_e_chunks_aceitam_a_estrutura(self):
+        md, v2, pasta = self.converter(self.titulado, schema=2, structure=True)
+        self.assertEqual([b["level"] for p in v2["pages"] for b in p["blocks"] if b["role"] == "heading"], [2, 3])
+        self.assertFalse([a for a in v2["warnings"] if a.startswith("enrich_failed")])
+        self.assertTrue(v2["sections"])
+        md1, _, pasta1 = self.converter(self.titulado, structure=True)
+        self.assertEqual(md, md1)
+        chunks = [json.loads(x) for x in next(pasta1.rglob("chunks.jsonl")).read_text(encoding="utf-8").splitlines()]
+        for c in chunks:
+            self.assertEqual(c["text"], md1[c["char_start"]:c["char_end"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

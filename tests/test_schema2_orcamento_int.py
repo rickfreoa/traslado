@@ -34,7 +34,7 @@ TEXTO = "".join(f"Parágrafo {i}: texto de teste com acentuação, para o orçam
 
 def _opcoes(**valores) -> dict:
     return {k: v for k, v in asdict(Options(chunks=True, chunk_size_chars=400, chunk_overlap_chars=0,
-                                            **valores)).items() if k != "legacy" or v}
+                                            **valores)).items() if k not in ("legacy", "structure") or v}
 
 
 def _worker(fonte: Path, destino: Path, opcoes: dict) -> tuple[int, dict | None, Path]:

@@ -63,6 +63,14 @@ Implantação lado a lado: `install.ps1 -NoPromote` (ou `install.sh --no-promote
 
 Limites conhecidos: os scripts e pacotes não têm assinatura de código (SmartScreen e Gatekeeper podem alertar); no Windows Server Core a extensão nativa do PyMuPDF não carrega e a instalação falha fechada.
 
+## Títulos e tabelas de PDF (3.2)
+
+```sh
+traslado convert contrato.pdf -o resultados --chunks --structure
+```
+
+Com `--structure` (ou `structure = true` em `[conversion]`), o `document.md` de PDF com texto nativo traz títulos (`##` a `######`) e mais tabelas, com a primeira linha da fonte como cabeçalho. É heurística de fonte e posição, sem modelo, e os chunks passam a levar o caminho de títulos. Sem a opção, a saída não muda. Não alcança página de OCR nem fórmula; confira tabela com célula mesclada ou cabeçalho de duas linhas. Detalhes em `CHANGELOG.md`.
+
 ## Novidades da série 3.0
 
 O caminho padrão não muda: `traslado convert` sem `--schema`, a interface Tk e a Biblioteca recebem o contrato da 2.x, do motor `classic`. `document.md` e `chunks.jsonl` saem idênticos aos da 2.x, salvo duas classes de documento: fonte de texto em Windows-1252 (K2), que a 2.x recusava como `malformed` e agora converte com o aviso `source_encoding_inferred`, e imagem com orientação EXIF de 2 a 8 (K3), girada antes do OCR e do asset, com o aviso `exif_orientation_applied`. Na primeira classe, bytes UTF-8 válidos se leem como UTF-8, qualquer que seja a declaração; a declaração do HTML ou do XML só decide quando os bytes não são UTF-8 válido. No `--schema 2`, experimental, página impressa e ligação de nota podem sair `confirmed`, mas a precisão dessas marcas ainda não foi medida contra gabarito.
@@ -211,7 +219,7 @@ Os relatórios de auditoria das versões candidatas não integram o repositório
 
 ```powershell
 & $python -I -m pip install --require-hashes -r requirements-full.hashes.lock -r requirements-test.hashes.lock
-& $python -I -m pip install --no-deps .\dist\traslado-2.0.1-py3-none-any.whl
+& $python -I -m pip install --no-deps (Get-Item .\dist\traslado-*.whl).FullName
 & $python -I -m unittest discover -s tests -v
 ```
 

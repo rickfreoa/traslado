@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Ricardo Peres Freoa
+"""Perfil opcional `--structure` (só PDF com texto nativo): títulos e tabelas no document.md.
+
+Heurística determinística sobre fonte, posição e palavras do próprio PDF; nenhum modelo. O caminho padrão não importa
+este módulo. Nada do texto se perde: título é o bloco com um nível, e a tabela só toma o lugar dos blocos cujos
+caracteres contém por inteiro (conferência em pdf.py).
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+from statistics import median
+from typing import Any
+
+import re
+
+from .model import Block, Document
+
+_MAIS = 1.5  # pontos acima do corpo para um tamanho valer como título
+_MARCADOR = re.compile(r"[•·▪■●○◦*]|[\-–—]\s*$")
+_LEGENDA = re.compile(r"(?:figur[ae]|fig\.|tabel[ae]|table|quadro|gráfico|chart|source|fonte|note|nota)\b[\s:.]*\d*", re.I)
+_NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
+
+
+def _visiveis(linha: dict) -> list[dict]:
+    return [s for s in linha["spans"] if s["text"].strip()]
+
+
+def _negrito(spans: list[dict]) -> bool:
+    return bool(spans) and all(s["flags"] & 16 or re.search(r"bold|black|heavy|semibold|demi", s["font"], re.I) for s in spans)
+
+
+def _corpo(document: Document) -> tuple[float, bool] | None:
+    """(tamanho predominante, se o negrito distingue): documento em que 30% do corpo é negrito não o usa como título."""
+    pesos: dict[float, int] = {}
+    negritos: dict[float, int] = {}
+    for page in document.pages:
+        for block in page.blocks:
+            for linha in (block.lines or []) if block.kind == "text" else []:
+                for s in _visiveis(linha):
+                    t = round(s["size"] * 2) / 2
+                    pesos[t] = pesos.get(t, 0) + len(s["text"].strip())
+                    if _negrito([s]):
+                        negritos[t] = negritos.get(t, 0) + len(s["text"].strip())
+    if not pesos:
+        return None
+    corpo = max(pesos, key=lambda t: (pesos[t], -t))
+    return corpo, negritos.get(corpo, 0) <= .3 * pesos[corpo]
+
+
+def _estilo(linha: dict, corpo: tuple[float, bool]) -> tuple[float, bool] | None:
+    """(tamanho, negrito) da linha com cara de título; None se for corpo."""
+    spans = _visiveis(linha)
+    if not spans:
+        return None
+    menor = min(s["size"] for s in spans)
+    negrito = _negrito(spans)
+    if menor >= corpo[0] + _MAIS or (negrito and corpo[1] and menor >= corpo[0] - .6):
+        return round(max(s["size"] for s in spans) * 2) / 2, negrito
+    return None
+
+
+def _texto_de_titulo(texto: str) -> bool:
+    t = " ".join(texto.split())
+    return (3 <= len(t) <= 160 and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
+            and not t.endswith((".", ";", ","))) and not (
+            _LEGENDA.match(t) or _MARCADOR.match(t))
+
+
+def _dividir(block: Block, corpo: tuple[float, bool]) -> list[Block]:
+    """Separa as linhas de título coladas ao parágrafo pelo extrator. Sem linha a linha exata, o bloco fica como está."""
+    linhas = [ln for ln in block.lines or [] if "".join(s["text"] for s in ln["spans"]).strip()]
+    textos = [t for t in block.text.split("\n") if t.strip()]
+    if len(linhas) < 2 or [t.split() for t in textos] != ["".join(s["text"] for s in ln["spans"]).split() for ln in linhas]:
+        return [block]
+    estilos = [_estilo(ln, corpo) for ln in linhas]
+    if all(estilos) and len(set(estilos)) == 1:
+        return [block]
+    grupos: list[list[int]] = []
+    for i, e in enumerate(estilos):
+        if grupos and estilos[grupos[-1][-1]] == e:
+            grupos[-1].append(i)
+        else:
+            grupos.append([i])
+    if not any(estilos[g[0]] and len(g) <= 3 and _texto_de_titulo(" ".join(textos[i] for i in g)) for g in grupos):
+        return [block]
+    saida = []
+    for g in grupos:
+        caixas = [linhas[i]["bbox"] for i in g]
+        novo = replace(block, text="\n".join(textos[i] for i in g).strip(), lines=[linhas[i] for i in g], details=dict(block.details),
+                       bbox=[min(c[0] for c in caixas), min(c[1] for c in caixas), max(c[2] for c in caixas), max(c[3] for c in caixas)])
+        saida.append(novo)
+    return saida
+
+
+def titulos(document: Document) -> None:
+    """Marca `level` (1 a 6) nos blocos de título; o render antepõe `#` fora do intervalo do bloco."""
+    corpo = _corpo(document)
+    if corpo is None:
+        return
+    achados: list[tuple[Block, float, bool]] = []
+    for page in document.pages:
+        if page.route == "ocr":
+            continue
+        blocos = []
+        for block in page.blocks:
+            blocos.extend(_dividir(block, corpo) if block.kind == "text" and block.engine == "pymupdf" and block.role != "furniture"
+                          and not getattr(block, "line_dirs", None) else [block])
+        page.blocks = blocos
+        for block in blocos:
+            if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
+                    or getattr(block, "line_dirs", None)):
+                continue
+            linhas = [ln for ln in block.lines if _visiveis(ln)]
+            estilos = {_estilo(ln, corpo) for ln in linhas}
+            if None in estilos or not estilos or len(linhas) > 3 or not _texto_de_titulo(block.text):
+                continue
+            achados.append((block, max(e[0] for e in estilos), all(e[1] for e in estilos)))
+    marcados = _sem_listas(document, _juntar(document, {id(b): (b, t, n) for b, t, n in achados}))
+    tamanhos = sorted({t for _, t in marcados}, reverse=True)
+    for block, t in marcados:
+        block.level = min(tamanhos.index(t) + 2, 6)  # o nível 1 é o nome do arquivo
+
+
+def _juntar(document: Document, estilo: dict[int, tuple[Block, float, bool]]) -> dict[int, tuple[Block, float]]:
+    """Título quebrado em blocos seguidos (mesmo estilo, colados na vertical e sobrepostos na horizontal) é um só."""
+    saida = {}
+    for page in document.pages:
+        blocos: list[Block] = []
+        for b in page.blocks:
+            a = blocos[-1] if blocos else None
+            if (a is not None and id(a) in saida and id(b) in estilo and estilo[id(b)][1:] == estilo[id(a)][1:]
+                    and a.role == b.role and not _NUMERADO.match(b.text) and len(a.text) + len(b.text) < 160
+                    and a.bbox and b.bbox and -2 <= b.bbox[1] - a.bbox[3] <= .5 * estilo[id(b)][1]
+                    and min(a.bbox[2], b.bbox[2]) > max(a.bbox[0], b.bbox[0])):
+                a.text += "\n" + b.text
+                a.lines = (a.lines or []) + (b.lines or [])
+                a.bbox = [min(a.bbox[0], b.bbox[0]), min(a.bbox[1], b.bbox[1]), max(a.bbox[2], b.bbox[2]), max(a.bbox[3], b.bbox[3])]
+                continue
+            blocos.append(b)
+            if id(b) in estilo:
+                saida[id(b)] = estilo[id(b)][:2]
+        page.blocks = blocos
+    return saida
+
+
+def _sem_listas(document: Document, marcados: dict[int, tuple[Block, float]]) -> list[tuple[Block, float]]:
+    """Quatro ou mais "títulos" seguidos do mesmo tamanho, sem corpo entre eles, são sumário ou lista."""
+    saida, fila = [], []
+
+    def fechar():
+        if len(fila) < 4:
+            saida.extend(fila)
+        fila.clear()
+
+    for page in document.pages:
+        for b in page.blocks:
+            m = marcados.get(id(b))
+            if m is None:
+                if b.role != "furniture":
+                    fechar()
+                continue
+            if fila and fila[-1][1] != m[1]:
+                fechar()
+            fila.append(m)
+    fechar()
+    return saida
+
+
+def _cheias(rows: list[list[str]]) -> float:
+    celulas = [c for r in rows for c in r]
+    return sum(bool(c.strip()) for c in celulas) / len(celulas) if celulas else 0.
+
+
+def _cruza(a: Any, b: Any) -> bool:
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def tabelas(source: Any) -> list[tuple[list[float], list[list[str]], str, bool]]:
+    """(caixa, linhas, estratégia, há célula mesclada). Entre as duas leituras de linhas desenhadas da mesma região,
+    vale a de maior proporção de células preenchidas; região quase vazia é gráfico, não tabela."""
+    candidatas = []
+    for estrategia in ("lines_strict", "lines"):
+        for t in source.find_tables(strategy=estrategia).tables:
+            rows = [["" if c is None else str(c) for c in row] for row in t.extract()]
+            if len(rows) < 2 or max(map(len, rows)) < 2 or not any(c.strip() for r in rows for c in r):
+                continue
+            cheias = _cheias(rows)
+            if estrategia == "lines" and cheias <= .5:
+                continue
+            candidatas.append((cheias, [float(x) for x in t.bbox], rows, estrategia,
+                               any(c is None for row in t.rows for c in row.cells)))
+    candidatas.sort(key=lambda c: -c[0])  # estável: no empate, lines_strict
+    saida: list[tuple] = []
+    for _, caixa, rows, estrategia, mescla in candidatas:
+        if not any(_cruza(caixa, s[0]) for s in saida):
+            saida.append((caixa, rows, estrategia, mescla))
+    for caixa, rows in _sem_borda(source, [s[0] for s in saida]):
+        saida.append((caixa, rows, "aligned_words", False))
+    return sorted(saida, key=lambda s: (s[0][1], s[0][0]))
+
+
+def _segmentos(source: Any, ocupadas: list) -> list[list[list]]:
+    """Linhas visuais da página; cada uma, segmentos [x0, y0, x1, y1, texto] separados por vão maior que o espaço normal."""
+    palavras = [w for w in source.get_text("words", sort=False)
+                if w[4].strip() and not any(_cruza(w[:4], o) for o in ocupadas)]
+    linhas: list[list] = []
+    for w in sorted(palavras, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+        meio, altura = (w[1] + w[3]) / 2, w[3] - w[1]
+        if linhas and abs(meio - linhas[-1][0]) <= .4 * max(altura, 1):
+            linhas[-1][1].append(w)
+        else:
+            linhas.append([meio, [w]])
+    saida = []
+    for _, ws in linhas:
+        ws.sort(key=lambda w: w[0])
+        altura = median(w[3] - w[1] for w in ws)
+        segs = [list(ws[0][:5])]
+        for anterior, w in zip(ws, ws[1:]):
+            # Outra linha do extrator (bloco, linha) é indício de outra célula: basta vão menor.
+            if w[0] - segs[-1][2] > (.75 if anterior[5:7] == w[5:7] else .3) * altura:
+                segs.append(list(w[:5]))
+            else:
+                s = segs[-1]
+                s[1], s[2], s[3], s[4] = min(s[1], w[1]), max(s[2], w[2]), max(s[3], w[3]), s[4] + " " + w[4]
+        saida.append(segs)
+    return saida
+
+
+def _colunas(linhas: list[list[list]]) -> list[list[float]]:
+    """Faixas horizontais disjuntas formadas pelos segmentos das linhas."""
+    faixas: list[list[float]] = []
+    for x0, x1 in sorted((s[0], s[2]) for segs in linhas for s in segs):
+        if faixas and x0 < faixas[-1][1]:
+            faixas[-1][1] = max(faixas[-1][1], x1)
+        else:
+            faixas.append([x0, x1])
+    return faixas
+
+
+def _alinhadas(linhas: list[list[list]], colunas: list[list[float]]) -> int:
+    """Colunas que são de tabela: em 60% das linhas e com a mesma borda esquerda, direita ou centro. Prosa em colunas
+    justificadas também abre vãos e encosta nas margens: denunciam-na as células longas ou iniciadas por minúscula."""
+    celulas = [s for segs in linhas for s in segs]
+    if (sum(len(s[4].split()) >= 4 for s in celulas) > .3 * len(celulas)
+            or sum(s[4][:1].islower() for s in celulas) > .5 * len(celulas)):
+        return 0
+    folga = .35 * median(s[3] - s[1] for s in celulas)
+    total = 0
+    for a, b in colunas:
+        col = [s for s in celulas if s[0] >= a - .01 and s[2] <= b + .01]
+        if len(col) < .6 * len(linhas):
+            continue
+        for borda in ([s[0] for s in col], [s[2] for s in col], [(s[0] + s[2]) / 2 for s in col]):
+            m = median(borda)
+            if sum(abs(x - m) <= folga for x in borda) >= .7 * len(col):
+                total += 1
+                break
+    return total
+
+
+def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list[str]]]]:
+    """Tabela sem grade: três ou mais linhas seguidas cujos segmentos formam as mesmas três ou mais colunas."""
+    linhas = _segmentos(source, ocupadas)
+    achadas = []
+    i = 0
+    while i < len(linhas):
+        if len(linhas[i]) < 3:
+            i += 1
+            continue
+        fim = i + 1
+        while fim < len(linhas):
+            segs = linhas[fim]
+            passo = min(s[1] for s in segs) - max(s[3] for s in linhas[fim - 1])
+            altura = median(s[3] - s[1] for s in linhas[fim - 1])
+            if passo > 1.8 * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2:
+                break
+            if len(_colunas(linhas[i:fim + 1])) < 3:
+                break
+            fim += 1
+        while fim > i and len(linhas[fim - 1]) < 2:
+            fim -= 1
+        corpo = linhas[i:fim]
+        colunas = _colunas(corpo)
+        if len(corpo) >= 3 and _alinhadas(corpo, colunas) >= 3 and sum(len(s) >= 3 for s in corpo) >= .6 * len(corpo):
+            rows = []
+            for segs in corpo:
+                row = [""] * len(colunas)
+                for s in segs:
+                    k = next(k for k, c in enumerate(colunas) if s[0] >= c[0] - .01 and s[2] <= c[1] + .01)
+                    row[k] = (row[k] + " " + s[4]).strip()
+                rows.append(row)
+            if _cheias(rows) >= .5:
+                todos = [s for segs in corpo for s in segs]
+                achadas.append(([min(s[0] for s in todos), min(s[1] for s in todos), max(s[2] for s in todos),
+                                 max(s[3] for s in todos)], rows))
+            i = fim
+        else:
+            i += 1
+    return achadas

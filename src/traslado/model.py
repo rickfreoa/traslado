@@ -39,6 +39,7 @@ class Options:
     max_memory_mb: int = 2048
     furniture: str = "mark"
     legacy: bool = False
+    structure: bool = False
 
     def __post_init__(self) -> None:
         if self.furniture not in ("off", "mark"):
@@ -59,7 +60,7 @@ class Options:
                 raise ValueError(f"Limite inválido: {name}")
         if self.chunk_overlap_chars >= self.chunk_size_chars:
             raise ValueError("A sobreposição dos chunks deve ser menor que o tamanho")
-        for name in ("legacy", "tables", "images", "scan_previews", "chunks", "overwrite"):
+        for name in ("legacy", "structure", "tables", "images", "scan_previews", "chunks", "overwrite"):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"Opção inválida: {name}")
         for name in ("tesseract", "tessdata", "advanced_kit"):
@@ -79,6 +80,7 @@ class Block:
     details: dict[str, Any] = field(default_factory=dict)
     role: str | None = None
     lines: list[dict] | None = None
+    level: int | None = None
 
 
 @dataclass
@@ -113,14 +115,16 @@ class Document:
         for key in ("submotor", "submotor_version", "experimental"):
             if data[key] is None:
                 data.pop(key)
-        if not data["options"].get("legacy"):
-            data["options"].pop("legacy", None)
+        for key in ("legacy", "structure"):
+            if not data["options"].get(key):
+                data["options"].pop(key, None)
         for page in data["pages"]:
             for block in page["blocks"]:
                 # Line geometry is internal to PDF analysis, never an output payload.
                 block.pop("lines", None)
-                if block.get("role") is None:
-                    block.pop("role", None)
+                for key in ("role", "level"):
+                    if block.get(key) is None:
+                        block.pop(key, None)
         return data
 
 

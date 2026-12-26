@@ -100,6 +100,7 @@ src/traslado/revocation.py
 src/traslado/runner.py
 src/traslado/runtime.py
 src/traslado/safety.py
+src/traslado/structure.py
 src/traslado/uicore.py
 src/traslado/webui.py
 src/traslado/windows_job.py

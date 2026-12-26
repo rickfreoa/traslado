@@ -62,6 +62,8 @@ def _papel(block: Block) -> str:
         return "table"
     if block.kind == "image":
         return "figure"
+    if getattr(block, "level", None):
+        return "heading"
     return {"body": "body", "furniture": "furniture"}.get(getattr(block, "role", None), "unknown")
 
 
@@ -148,7 +150,7 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
             ids[(page.number, k + 1)] = bid
             nb: dict[str, Any] = {"id": bid, "page": page.number, "ordinal": k, "bbox": b.bbox,
                                   "coord_system": "pdf_points_top_left", "text": b.text, "role": _papel(b),
-                                  "level": None, "engine": b.engine, "confidence": getattr(b, "confidence", None),
+                                  "level": getattr(b, "level", None), "engine": b.engine, "confidence": getattr(b, "confidence", None),
                                   "rows": (b.rows or []) if b.kind == "table" else b.rows, "warnings": []}
             if getattr(b, "asset", None) is not None:
                 nb["asset"] = b.asset
@@ -202,7 +204,8 @@ def _bloco_v1(b: dict[str, Any]) -> Block:
         kind = "text"
     role = {"body": "body", "furniture": "furniture"}.get(papel) if kind == "text" else None
     return Block(kind=kind, text=b["text"], bbox=b["bbox"], asset=b.get("asset"), engine=b["engine"],
-                 rows=b.get("rows"), confidence=b.get("confidence"), role=role)
+                 rows=b.get("rows"), confidence=b.get("confidence"), role="body" if papel == "heading" else role,
+                 level=b.get("level") if papel == "heading" else None)
 
 
 def para_documento_v1(v2: dict[str, Any], original: Document) -> Document:

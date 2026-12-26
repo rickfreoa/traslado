@@ -44,7 +44,7 @@ def _opcoes(modo: str | None) -> dict:
         sys.path.insert(0, str(RAIZ / "src"))
     from traslado.model import Options
     opcoes = Options() if modo is None else Options(mode=modo)
-    return {k: v for k, v in asdict(opcoes).items() if k != "legacy" or v}
+    return {k: v for k, v in asdict(opcoes).items() if k not in ("legacy", "structure") or v}
 
 
 def validar_estrutura(caminho: Path) -> list[tuple[str, str]]:
