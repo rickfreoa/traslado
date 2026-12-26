@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 from html import escape
+from html.entities import html5
 from html.parser import HTMLParser
 from pathlib import Path
 import posixpath
 import re
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
+from xml.parsers import expat
 import zipfile
 
 from .errors import ConversionError
@@ -29,6 +31,7 @@ _BLOCK = {"address", "article", "aside", "blockquote", "body", "center", "dd", "
 _WHOLE = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "pre", "table", "li", "dt", "dd", "blockquote", "figcaption", "summary"}
 _NOTE_TARGET = {"aside", "dd", "div", "li", "p", "section"}
 _OPS = "http://www.idpf.org/2007/ops"
+_CHAPTER = {".xhtml", ".html", ".htm", ".xml"}
 _MEDIA = {"audio", "video", "iframe", "object", "embed", "canvas"}
 _NOTE = {"footnote", "endnote", "rearnote", "doc-footnote", "doc-endnote"}
 _ENDNOTE = {"endnote", "rearnote", "doc-endnote"}
@@ -58,22 +61,60 @@ class Node:
             stack.extend(c for c in reversed(node.children) if isinstance(c, Node))
 
 
+def _strict(text: str) -> Node:
+    """Well-formed XHTML, read as XML: namespaces, comments and CDATA have their exact meaning."""
+    root = Node("#root")
+    opened = [root]
+
+    def start(tag, attrs):
+        if len(opened) > MAX_DEPTH:
+            raise ConversionError("resource_limit", "EPUB com elementos aninhados demais")
+        names = {f"{_OPS} type": "epub:type", "http://www.w3.org/1999/xlink href": "xlink:href"}
+        node = Node(tag.rsplit(" ", 1)[-1].lower(), [(names.get(k, k if " " not in k else ""), v) for k, v in attrs.items()])
+        opened[-1].children.append(node)
+        opened.append(node)
+
+    def entity(name, is_parameter):
+        if not is_parameter:
+            if name + ";" not in html5:
+                raise ConversionError("malformed", "Entidade desconhecida no EPUB: " + name[:40])
+            opened[-1].children.append(html5[name + ";"])
+
+    def declared(*_):
+        raise ConversionError("malformed", "Entidade XML não permitida no EPUB")
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    parser.buffer_text = True
+    # No DTD is ever opened: names such as &nbsp; are then reported as skipped and resolved from the stdlib table.
+    parser.UseForeignDTD(True)
+    parser.ExternalEntityRefHandler = lambda *_: 1
+    parser.StartElementHandler = start
+    parser.EndElementHandler = lambda tag: opened.pop()
+    parser.CharacterDataHandler = lambda data: opened[-1].children.append(data)
+    parser.SkippedEntityHandler = entity
+    parser.EntityDeclHandler = declared
+    parser.Parse(text, True)
+    return root
+
+
 class _Tree(HTMLParser):
+    """Recovery of a chapter that is not well-formed XML."""
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.root = Node("#root")
         self.open = [self.root]
-        self.ops = {"epub"}
+
+    def leave_head(self):
+        # Content ends an unclosed <head>, as in any reader.
+        head = next((i for i, node in enumerate(self.open) if node.tag == "head"), None)
+        if head is not None:
+            del self.open[head:]
 
     def handle_starttag(self, tag, attrs):
         tag = tag.rsplit(":", 1)[-1]
-        self.ops.update(k[6:] for k, v in attrs if k.startswith("xmlns:") and v == _OPS)
-        attrs = [("epub:type" if k.endswith(":type") and k[:-5] in self.ops else k, v) for k, v in attrs]
-        if tag in _BLOCK:
-            # Content ends an unclosed <head>, as in any reader.
-            head = next((i for i, node in enumerate(self.open) if node.tag == "head"), None)
-            if head is not None:
-                del self.open[head:]
+        if tag not in {"title", "meta", "link", "base", "style", "script", "template"}:
+            self.leave_head()
         if tag == "p" and self.open[-1].tag == "p":
             self.open.pop()
         node = Node(tag, attrs)
@@ -84,21 +125,42 @@ class _Tree(HTMLParser):
             self.open.append(node)
 
     def handle_startendtag(self, tag, attrs):
-        size = len(self.open)
         self.handle_starttag(tag, attrs)
         # "<p/>" and "<a id=.../>" are complete elements in XHTML.
-        if len(self.open) > size or self.open[-1].tag == tag.rsplit(":", 1)[-1] and tag not in _VOID:
+        if tag.rsplit(":", 1)[-1] not in _VOID:
             self.open.pop()
 
     def handle_endtag(self, tag):
         tag = tag.rsplit(":", 1)[-1]
         for index in range(len(self.open) - 1, 0, -1):
             if self.open[index].tag == tag:
+                self.unclosed(self.open[index + 1:])
                 del self.open[index:]
                 return
 
     def handle_data(self, data):
+        if self.open[-1].tag == "head" and data.strip():
+            self.leave_head()
         self.open[-1].children.append(data)
+
+    @staticmethod
+    def unclosed(nodes):
+        """What an unclosed skipped element swallowed cannot be told from its own content."""
+        if any(node.tag in _SKIP - {"head"} or node.tag == "title" for node in nodes):
+            raise ConversionError("malformed", "Capítulo do EPUB com marcação não encerrada")
+
+    @classmethod
+    def read(cls, text: str) -> Node:
+        tree = cls()
+        # HTMLParser drops CDATA sections, whose content is plain text; those inside comments stay comments.
+        text = re.sub(r"<!--.*?-->|<!\[CDATA\[(.*?)\]\]>", lambda m: "" if m[1] is None else escape(m[1], quote=False), text, flags=re.S)
+        try:
+            tree.feed(text)
+            tree.close()
+        except ValueError as exc:    # e.g. a numeric reference with thousands of digits
+            raise exc if isinstance(exc, ConversionError) else ConversionError("malformed", str(exc)[:200]) from exc
+        tree.unclosed(tree.open)
+        return tree.root
 
 
 def _xml(data: bytes):
@@ -135,6 +197,8 @@ class _Reader:
         self.labels: dict[int, str] = {}       # id(note element) -> Markdown label
         self.refs: dict[int, str] = {}         # id(calling anchor) -> Markdown label
         self.cells = self.budget = self.in_cell = 0
+        self.aside: dict[str, tuple[Page, Node] | None] = {}
+        self.parents: dict[int, dict[int, Node]] = {}
         self.print_page: str | None = None
         self.page: Page
 
@@ -188,14 +252,38 @@ class _Reader:
         self.page.source_encoding = encoding
         if encoding["method"] == "fallback":
             self.warn("source_encoding_inferred")
-        tree = _Tree()
-        # HTMLParser drops XHTML CDATA sections, whose content is plain text.
-        text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: escape(m[1], quote=False), text, flags=re.S)
-        tree.feed(text.replace("\r\n", "\n").replace("\r", "\n"))
-        tree.close()
-        if any(node.tag in _SKIP for node in tree.open):
-            raise ConversionError("malformed", "Capítulo do EPUB com marcação não encerrada: " + name)
-        return tree.root
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        try:
+            return _strict(text)
+        except expat.ExpatError:
+            self.warn("epub_markup_recovered")
+            return _Tree.read(text)
+
+    def outside(self, name) -> tuple[Page, Node] | None:
+        """A chapter left out of the reading order, read once and only because a link points into it."""
+        if name not in self.aside:
+            calling, self.page = self.page, Page(0, "native")
+            try:
+                self.aside[name] = (self.page, self.load(name))
+            except ConversionError as exc:
+                if exc.code == "resource_limit":
+                    raise
+                self.aside[name] = None
+            finally:
+                self.page = calling
+        return self.aside[name]
+
+    def note_of(self, target, call, root) -> Node | None:
+        """The note a marked call points at: the target itself, or the paragraph or item around an inline target."""
+        if id(root) not in self.parents:
+            self.parents[id(root)] = {id(child): node for node in root.walk() for child in node.children if isinstance(child, Node)}
+        parents = self.parents[id(root)]
+        note = target
+        while note is not None and note.tag not in _NOTE_TARGET:
+            note = parents.get(id(note))
+        if note is None or note is not target and note.tag in {"div", "section"}:
+            note = target if target.tag not in _BLOCK and target.tag != "a" else None
+        return None if note is None or any(node is call for node in note.walk()) else note
 
     def link_notes(self, trees):
         """Number the notes in calling order. A note is one the book itself marks, on the call or on the note."""
@@ -209,6 +297,8 @@ class _Reader:
 
         local = [index(*tree) if tree else {} for tree in trees]
         loaded = {tree[0] for tree in trees if tree}
+        outer: dict[tuple[str, str], Node] = {}
+        opened: set[str] = set()
         for number, tree in enumerate(trees):    # grows: a note may live in a file left out of the reading order
             if tree is None:
                 continue
@@ -221,24 +311,32 @@ class _Reader:
                 target = _resolve(name, node.attrs.get("href", ""))
                 if target is None or not target[1]:
                     continue
-                if marked and target[0] not in loaded and target[0] in self.members:
-                    if len(trees) >= self.options.max_pages:
-                        raise ConversionError("resource_limit", "EPUB excede limite de páginas")
-                    calling = self.page
-                    self.page = Page(len(trees) + 1, "native")
-                    self.document.pages.append(self.page)
-                    self.warn("epub_note_outside_reading_order")
-                    trees.append((target[0], self.load(target[0])))
-                    local.append(index(*trees[-1]))
-                    loaded.add(target[0])
-                    self.page = calling
-                note = local[number].get(target[1]) if target[0] == name else first.get(target)
+                other = None
+                if target[0] not in loaded and target[0] in self.members and posixpath.splitext(target[0])[1].lower() in _CHAPTER:
+                    other = self.outside(target[0])
+                    if other and target[0] not in opened:
+                        opened.add(target[0])
+                        outer.update({(target[0], n.attrs["id"]): n for n in other[1].walk() if n.attrs.get("id")})
+                note = (local[number].get(target[1]) if target[0] == name else first.get(target)) or outer.get(target)
+                if note is not None and not note.kinds() & _NOTE:
+                    where = root if target[0] == name else other[1] if other else next(t[1] for t in trees if t and t[0] == target[0])
+                    note = self.note_of(note, node, where) if marked else None
+                    if note is None and not marked:
+                        continue
                 if note is None:
                     if marked:
                         self.warn("epub_note_reference_unresolved")
                     continue
-                if not note.kinds() & _NOTE and not (marked and note.tag in _NOTE_TARGET):
-                    continue
+                if other:
+                    if len(trees) >= self.options.max_pages:
+                        raise ConversionError("resource_limit", "EPUB excede limite de páginas")
+                    page, tree_root = other
+                    page.number = len(trees) + 1
+                    page.warnings.append("epub_note_outside_reading_order")
+                    self.document.pages.append(page)
+                    trees.append((target[0], tree_root))
+                    local.append(index(*trees[-1]))
+                    loaded.add(target[0])
                 if id(note) not in self.labels:
                     self.labels[id(note)] = _note_label("endnote" if note.kinds() & _ENDNOTE else "footnote",
                                                         str(len(self.labels) + 1))
@@ -376,7 +474,7 @@ class _Reader:
     def is_block(self, node) -> bool:
         if id(node) in self.labels:
             return True
-        if node.kinds() & _BREAK:
+        if node.kinds() & _BREAK or id(node) in self.refs:
             return False
         if node.tag in _BLOCK:
             return True

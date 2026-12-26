@@ -105,7 +105,7 @@ REGISTRY: tuple[Converter, ...] = (
               ("max_archive_bytes", "max_pages", "max_cells", "max_output_bytes"),
               ("epub_table_merged_cells_need_review", "epub_nested_table_flattened", "epub_note_definition_unreferenced",
                "epub_note_reference_unresolved", "epub_note_outside_reading_order", "epub_image_unavailable",
-               "epub_spine_item_missing", "epub_hidden_content_omitted", "epub_math_flattened",
+               "epub_spine_item_missing", "epub_markup_recovered", "epub_hidden_content_omitted", "epub_math_flattened",
                "epub_media_not_extracted", "image_semantics_unverified", "unicode_suspect"), (), (), _epub),
     Converter("image", (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"),
               ("images", "ocr"), ("max_pages", "max_pixels", "ocr_timeout", "max_output_bytes"),

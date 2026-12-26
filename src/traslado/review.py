@@ -15,6 +15,7 @@ LABELS = {
     "epub_nested_table_flattened": "Tabela dentro de célula reduzida a texto — epub_nested_table_flattened",
     "epub_note_reference_unresolved": "Chamada de nota sem definição no EPUB — epub_note_reference_unresolved",
     "epub_note_outside_reading_order": "Notas em arquivo fora da ordem de leitura, incluídas ao fim — epub_note_outside_reading_order",
+    "epub_markup_recovered": "Capítulo do EPUB com marcação inválida, lido por recuperação — epub_markup_recovered",
     "epub_image_unavailable": "Imagem do EPUB indisponível — epub_image_unavailable",
     "epub_spine_item_missing": "Capítulo declarado e ausente no EPUB — epub_spine_item_missing",
     "epub_hidden_content_omitted": "Conteúdo oculto do EPUB omitido — epub_hidden_content_omitted",
