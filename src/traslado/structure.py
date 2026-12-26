@@ -67,6 +67,11 @@ def _texto_de_titulo(texto: str) -> bool:
             _LEGENDA.match(t) or _MARCADOR.match(t))
 
 
+def _ao_lado(a: list[float], b: list[float], vao: float) -> bool:
+    """Linhas na mesma altura e afastadas: títulos de colunas diferentes. Número e título da seção têm vão menor."""
+    return min(a[3], b[3]) > max(a[1], b[1]) and max(a[0], b[0]) - min(a[2], b[2]) > vao
+
+
 def _dividir(block: Block, corpo: tuple[float, bool]) -> list[Block]:
     """Separa as linhas de título coladas ao parágrafo pelo extrator. Sem linha a linha exata, o bloco fica como está."""
     linhas = [ln for ln in block.lines or [] if "".join(s["text"] for s in ln["spans"]).strip()]
@@ -74,15 +79,13 @@ def _dividir(block: Block, corpo: tuple[float, bool]) -> list[Block]:
     if len(linhas) < 2 or [t.split() for t in textos] != ["".join(s["text"] for s in ln["spans"]).split() for ln in linhas]:
         return [block]
     estilos = [_estilo(ln, corpo) for ln in linhas]
-    if all(estilos) and len(set(estilos)) == 1:
-        return [block]
     grupos: list[list[int]] = []
     for i, e in enumerate(estilos):
-        if grupos and estilos[grupos[-1][-1]] == e:
+        if grupos and estilos[i - 1] == e and not (e and _ao_lado(linhas[i - 1]["bbox"], linhas[i]["bbox"], 3 * e[0])):
             grupos[-1].append(i)
         else:
             grupos.append([i])
-    if not any(estilos[g[0]] and len(g) <= 3 and _texto_de_titulo(" ".join(textos[i] for i in g)) for g in grupos):
+    if len(grupos) < 2 or not any(estilos[g[0]] and len(g) <= 3 and _texto_de_titulo(" ".join(textos[i] for i in g)) for g in grupos):
         return [block]
     saida = []
     for g in grupos:
@@ -119,6 +122,7 @@ def titulos(document: Document) -> None:
     marcados = _sem_listas(document, _juntar(document, {id(b): (b, t, n) for b, t, n in achados}))
     tamanhos = sorted({t for _, t in marcados}, reverse=True)
     for block, t in marcados:
+        block.role = "body"  # com --furniture off o papel viria vazio; o v2 devolve título sempre como corpo
         block.level = min(tamanhos.index(t) + 2, 6)  # o nível 1 é o nome do arquivo
 
 
@@ -176,6 +180,16 @@ def _cruza(a: Any, b: Any) -> bool:
     return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
 
 
+def _sem_rotacao(source: Any, caixa: Any) -> list[float]:
+    """find_tables dá a caixa na folha exibida; blocos e palavras vêm sem a rotação."""
+    if not source.rotation:
+        return [float(x) for x in caixa]
+    x0, y0, x1, y1 = caixa
+    a, b, c, d, e, f = source.derotation_matrix
+    xs, ys = [a * x0 + c * y0 + e, a * x1 + c * y1 + e], [b * x0 + d * y0 + f, b * x1 + d * y1 + f]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
 def tabelas(source: Any) -> list[tuple[list[float], list[list[str]], str, bool]]:
     """(caixa, linhas, estratégia, há célula mesclada). Entre as duas leituras de linhas desenhadas da mesma região,
     vale a de maior proporção de células preenchidas; região quase vazia é gráfico, não tabela."""
@@ -188,7 +202,7 @@ def tabelas(source: Any) -> list[tuple[list[float], list[list[str]], str, bool]]
             cheias = _cheias(rows)
             if estrategia == "lines" and cheias <= .5:
                 continue
-            candidatas.append((cheias, [float(x) for x in t.bbox], rows, estrategia,
+            candidatas.append((cheias, _sem_rotacao(source, t.bbox), rows, estrategia,
                                any(c is None for row in t.rows for c in row.cells)))
     candidatas.sort(key=lambda c: -c[0])  # estável: no empate, lines_strict
     saida: list[tuple] = []
@@ -227,10 +241,10 @@ def _segmentos(source: Any, ocupadas: list) -> list[list[list]]:
     return saida
 
 
-def _colunas(linhas: list[list[list]]) -> list[list[float]]:
-    """Faixas horizontais disjuntas formadas pelos segmentos das linhas."""
+def _colunas(anteriores: list[list[float]], segs: list[list]) -> list[list[float]]:
+    """Faixas horizontais disjuntas: as anteriores mais as dos segmentos de outra linha."""
     faixas: list[list[float]] = []
-    for x0, x1 in sorted((s[0], s[2]) for segs in linhas for s in segs):
+    for x0, x1 in sorted([*map(tuple, anteriores), *((s[0], s[2]) for s in segs)]):
         if faixas and x0 < faixas[-1][1]:
             faixas[-1][1] = max(faixas[-1][1], x1)
         else:
@@ -269,19 +283,22 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
             i += 1
             continue
         fim = i + 1
+        colunas = _colunas([], linhas[i])
         while fim < len(linhas):
             segs = linhas[fim]
             passo = min(s[1] for s in segs) - max(s[3] for s in linhas[fim - 1])
             altura = median(s[3] - s[1] for s in linhas[fim - 1])
             if passo > 1.8 * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2:
                 break
-            if len(_colunas(linhas[i:fim + 1])) < 3:
+            proximas = _colunas(colunas, segs)
+            if len(proximas) < 3:
                 break
+            colunas = proximas
             fim += 1
         while fim > i and len(linhas[fim - 1]) < 2:
             fim -= 1
         corpo = linhas[i:fim]
-        colunas = _colunas(corpo)
+        colunas = [c for c in colunas if any(s[0] >= c[0] - .01 and s[2] <= c[1] + .01 for segs in corpo for s in segs)]
         if len(corpo) >= 3 and _alinhadas(corpo, colunas) >= 3 and sum(len(s) >= 3 for s in corpo) >= .6 * len(corpo):
             rows = []
             for segs in corpo:
@@ -294,7 +311,5 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
                 todos = [s for segs in corpo for s in segs]
                 achadas.append(([min(s[0] for s in todos), min(s[1] for s in todos), max(s[2] for s in todos),
                                  max(s[3] for s in todos)], rows))
-            i = fim
-        else:
-            i += 1
+        i = max(fim, i + 1)
     return achadas

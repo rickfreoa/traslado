@@ -134,6 +134,58 @@ class Estrutura(unittest.TestCase):
         for c in chunks:
             self.assertEqual(c["text"], md1[c["char_start"]:c["char_end"]])
 
+    def test_mobiliario_desligado(self):
+        self.assertIn("## Do acordo de acionistas", self.converter(self.titulado, structure=True, furniture="off")[0])
+
+    def test_tabela_em_folha_girada_sai_uma_vez_so(self):
+        for rotacao in (0, 90, 180, 270):
+            def grade(p):
+                for x in (60, 180, 300, 420):
+                    p.draw_line((x, 200), (x, 260))
+                for y in (200, 220, 240, 260):
+                    p.draw_line((60, y), (420, y))
+                for i in range(3):
+                    for j in range(3):
+                        p.insert_text((65 + 120 * j, 215 + 20 * i), f"Cel{i}{j}", fontsize=10)
+                p.set_rotation(rotacao)
+            with self.subTest(rotacao=rotacao):
+                md = self.converter(grade, structure=True)[0]
+                for i in range(3):
+                    for j in range(3):
+                        self.assertEqual(md.count(f"Cel{i}{j}"), 1)
+
+    def test_titulos_lado_a_lado_nao_se_unem_e_numero_da_secao_fica(self):
+        def colunas(p):
+            for x, nome in ((40, "Título esquerdo"), (330, "Título direito")):
+                p.insert_text((x, 120), nome, fontsize=16)
+                for k in range(8):
+                    p.insert_text((x, 150 + 13 * k), "Texto comum da coluna, sem destaque.", fontsize=10)
+            p.insert_text((40, 300), "4.3", fontname="hebo", fontsize=10)
+            p.insert_text((68, 300), "Alienação do controle", fontname="hebo", fontsize=10)
+            for k in range(4):
+                p.insert_text((40, 330 + 13 * k), "Texto comum da coluna, sem destaque.", fontsize=10)
+        md = self.converter(colunas, structure=True)[0]
+        self.assertIn("## Título esquerdo\n", md)
+        self.assertIn("## Título direito\n", md)
+        self.assertRegex(md, r"### 4\.3\s+Alienação do controle\n")
+
+    def test_busca_sem_grade_e_linear_nas_linhas(self):
+        import fitz
+        from unittest.mock import patch
+        from traslado import structure
+        vistos = []
+        for n in (80, 160):
+            with fitz.open() as doc:
+                p = doc.new_page(width=595, height=842)
+                for i in range(n):
+                    for x in (40, 200, 400):
+                        p.insert_text((x, 30 + 4 * i), "abc", fontsize=2)
+                original, conta = structure._colunas, []
+                with patch.object(structure, "_colunas", side_effect=lambda a, s: conta.append(len(a) + len(s)) or original(a, s)):
+                    self.assertEqual(structure._sem_borda(p, []), [])
+                vistos.append(sum(conta))
+        self.assertLess(vistos[1], 2.5 * vistos[0])
+
 
 if __name__ == "__main__":
     unittest.main()

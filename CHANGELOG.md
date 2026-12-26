@@ -7,6 +7,7 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 - **Títulos e tabelas de PDF no Markdown, por opção (`--structure`, ou `structure = true` no TOML).** Só em página de PDF com texto nativo; sem a opção, `document.md`, `chunks.jsonl` e `document.json` não mudam, e o módulo novo nem é carregado.
   - Títulos: linha em tamanho maior que o corpo, ou em negrito quando o negrito distingue, sai com `##` a `######`, conforme o tamanho; o nível 1 continua a ser o nome do arquivo. Título colado ao parágrafo é separado, e título quebrado em linhas é unido. Sequência de quatro ou mais "títulos" sem corpo entre eles é tratada como sumário ou lista. O `document.json` registra `level` no bloco.
   - Tabelas: além das de grade desenhada, as de linhas parciais e as sem grade com três ou mais colunas alinhadas. A primeira linha da fonte sai como cabeçalho, no lugar de `Coluna 1`, `Coluna 2`. O bloco registra a estratégia usada.
+  - Custo: em PDF nativo, a conversão leva de duas a três vezes o tempo (600 páginas: de 31 para 73 s na medição de desenvolvimento).
   - É heurística de fonte e posição, sem modelo. Limites: não alcança página de OCR, fórmula, tabela sem grade de duas colunas nem título que só se distingue pelo sentido; célula mesclada e cabeçalho de duas linhas pedem revisão. Quando a tabela não contém por inteiro o texto do bloco original, os dois ficam, com aviso, e há repetição.
 
 ## 3.1.1 (26/12/2026)
