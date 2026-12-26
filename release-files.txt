@@ -74,6 +74,7 @@ src/traslado/enrich/rotulos.py
 src/traslado/enrich/sinais.py
 src/traslado/enrich/structure.py
 src/traslado/enrich/tables.py
+src/traslado/epub.py
 src/traslado/errors.py
 src/traslado/formats.py
 src/traslado/legacy.py

@@ -2,6 +2,12 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## Não publicado
+
+- EPUB 2 e 3 com leitor próprio (`src/traslado/epub.py`), só com a biblioteca padrão: ordem de leitura, títulos,
+  listas, citações, tabelas, imagens e notas ligadas; paginação do impresso em `details.print_page`; DRM recusado.
+  Conversão de pasta passa a incluir `.epub`. `--engine legacy` mantém o caminho anterior.
+
 ## 3.2.0 (26/12/2026)
 
 - **Títulos e tabelas de PDF no Markdown, por opção (`--structure`, ou `structure = true` no TOML).** Só em página de PDF com texto nativo; sem a opção, `document.md`, `chunks.jsonl` e `document.json` não mudam, e o módulo novo nem é carregado.

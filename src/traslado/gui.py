@@ -32,7 +32,7 @@ BG, CARD, TEXT, MUTED, BORDER = "#F4F4F4", "#FFFFFF", "#1F1F1F", "#666666", "#D9
 # janela é coberta pelos testes de DPI (rc6) e pelo E2E de instalação.
 FIELD_BORDER, DISABLED_BG, DISABLED_FG, HOVER_BG = "#7C7C84", "#D6D6D6", "#4A4A4F", "#EDEDED"
 SUPPORTED_FILETYPES = [
-    ("Documentos suportados", "*.docx *.pdf *.xlsx *.pptx *.csv *.tsv *.html *.htm *.json *.xml *.txt *.md *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"),
+    ("Documentos suportados", "*.docx *.pdf *.epub *.xlsx *.pptx *.csv *.tsv *.html *.htm *.json *.xml *.txt *.md *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"),
     ("Word", "*.docx"), ("PDF", "*.pdf"), ("Excel", "*.xlsx *.csv *.tsv"),
     ("PowerPoint", "*.pptx"), ("Texto e dados", "*.txt *.md *.json *.xml *.html *.htm"),
     ("Imagens", "*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp"), ("Todos os arquivos", "*.*")]

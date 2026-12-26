@@ -46,7 +46,10 @@ class DetectionE3(unittest.TestCase):
                 with zipfile.ZipFile(p, 'w') as z:
                     z.writestr('mimetype', mime)
                 result = execute(p, root / 'out')
-                self.assertEqual(result['error_code'], 'unsupported', result)
+                # .epub tem leitor próprio desde a 3.3.0: a assinatura o encaminha, e o pacote vazio falha por falta de parte.
+                self.assertEqual(result['error_code'], 'missing_part' if fmt == '.epub' else 'unsupported', result)
+                if fmt == '.epub':
+                    continue
                 self.assertIn(fmt, result['error'])
 
     def test_supported_formats_dispatch_by_content(self):

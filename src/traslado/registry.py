@@ -58,13 +58,18 @@ def _extractor(name: str):
     return extract
 
 
+def _epub(path, workspace, options, document):
+    from .epub import extract
+    extract(path, workspace, options, document)
+
+
 def _legacy(path, workspace, options, document):
     from .legacy import extract
     extract(path, workspace, options, document)
 
 
 REGISTRY: tuple[Converter, ...] = (
-    Converter("legacy", (".doc", ".rtf", ".odt", ".ods", ".odp", ".ppt", ".epub"),
+    Converter("legacy", (".doc", ".rtf", ".odt", ".ods", ".odp", ".ppt"),
               ("native_text", "tables", "images", "notes"),
               ("max_input_bytes", "max_archive_bytes", "max_cells", "max_output_bytes"),
               ("legacy_engine_experimental", "legacy_layout_unavailable", "image_semantics_unverified",
@@ -96,6 +101,11 @@ REGISTRY: tuple[Converter, ...] = (
               ("pptx_groups_notes_charts_not_extracted", "pptx_order_geometric_heuristic",
                "pptx_shape_coordinates_missing_document_order", "image_semantics_unverified"),
               ("pptx",), ("PIL",), _extractor("pptx")),
+    Converter("epub", (".epub",), ("native_text", "tables", "images", "notes"),
+              ("max_archive_bytes", "max_pages", "max_cells", "max_output_bytes"),
+              ("epub_table_merged_cells_need_review", "epub_note_definition_unreferenced", "epub_image_unavailable",
+               "epub_spine_item_missing", "epub_hidden_content_omitted", "epub_math_flattened",
+               "epub_media_not_extracted", "image_semantics_unverified", "unicode_suspect"), (), (), _epub),
     Converter("image", (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"),
               ("images", "ocr"), ("max_pages", "max_pixels", "ocr_timeout", "max_output_bytes"),
               ("image_text_not_extracted_native_mode", "image_semantics_unverified", "ocr_low_confidence"),

@@ -199,7 +199,7 @@ Cada conversão publicada cria uma subpasta **com o nome do documento no destino
 - HTML: apenas texto local; scripts/estilos são descartados. Não renderiza navegador, busca URLs nem carrega recursos remotos.
 - Imagens: normalização e OCR local; não existe descrição semântica por visão nesta rc4.
 - JSON/XML: conteúdo textual; não há transformação semântica de esquema.
-- PDF com senha, `.doc/.xls/.ppt`, RTF, EPUB/OFD e formatos não listados são incompatíveis nesta rc4.
+- PDF com senha, `.doc/.xls/.ppt`, RTF, OFD e formatos não listados são incompatíveis nesta rc4.
 
 Limites padrão: 256 MiB de entrada, 512 MiB de expansão de arquivo, 5.000 páginas, 20 milhões de pixels por imagem/render, 128 MiB de saída, 1 milhão de células, 3.600 s por trabalho (limite configurável, com cancelamento) e 180 s por OCR. No Windows, um Job Object contém o processo de trabalho e seus descendentes: criação suspensa antes da atribuição, encerramento ao fechar o job, teto padrão de 2 GiB de memória comprometida total e 32 processos. `max_memory_mb` é configurável entre 128 e 16.384 MiB. Em outros sistemas, há encerramento por sessão/deadline, mas esse teto Windows de memória não é aplicado. Isso reduz impacto de entradas hostis; não constitui isolamento de arquivos ou rede. O motor e as bibliotecas locais rodam com as permissões do usuário; não há antivírus ou sandbox de filesystem/rede.
 
@@ -296,6 +296,14 @@ A nova conversão termina em pasta privada antes da substituição. A publicaç�
 OCR exige todos os idiomas selecionados. A rc9 consulta `--list-langs` com o executável/tessdata efetivos e verifica diagnósticos de carregamento após a execução. Não reduz silenciosamente `eng+fra+por` a `eng`. O bloco OCR registra `requested_languages`, `available_languages` e `language_validation`; uma listagem de modelos disponíveis não prova a qualidade do reconhecimento. `confidence` continua sendo média de escores do motor, não acurácia, e `fidelity` permanece `unverified`, inclusive com confiança alta. Trocas de ordinais, grafia e números exigem comparação com a página original; não são corrigidas por substituições heurísticas.
 
 A rc9 também elimina espaços iniciais da faixa de sobreposição quando o intervalo já coberto permite, conservando offsets, hashes, proteção de tabelas/código e sobreposição efetiva. Evidências rc8 são históricas, em `audit/history-rc8/`. O relatório rc9 contém os resultados atuais e os limites de validação.
+## EPUB
+
+EPUB 2 e 3 são lidos por leitor próprio, sem módulo adicional e sem rede: capítulos na ordem de leitura, títulos,
+listas, citações, tabelas, imagens e notas marcadas pelo próprio livro (`[^1]`, `[^e1]` para notas de fim). Cada
+item da ordem de leitura é uma "página" lógica. Se o livro declara a paginação do impresso, o número fica em
+`details.print_page` de cada bloco no `document.json`, fora do texto. Livro com DRM é recusado. Fórmulas viram texto
+corrido, conteúdo oculto e mídia ficam de fora, sempre com aviso. `--engine legacy` continua usando o anydoc.
+
 ## Formatos legados (experimental)
 
 O extra opcional `legacy` combina com Core e Full: `pip install 'traslado[legacy]'`
@@ -303,7 +311,7 @@ ou `pip install 'traslado[full,legacy]'`. Ative explicitamente com
 `traslado convert arquivo.rtf -o resultados --engine legacy`, ou `legacy = true`
 na seção `[conversion]` do TOML. A GUI ainda não oferece esse controle.
 
-DOC, RTF, ODT, ODS, ODP, PPT e EPUB usam exclusivamente o módulo compilado
+DOC, RTF, ODT, ODS, ODP e PPT (e EPUB, quando `--engine legacy` é pedido) usam exclusivamente o módulo compilado
 local do anydoc 0.2.4; XLS não é suportado. DOCX, XLSX e PPTX continuam com os
 extratores existentes. Não há OCR hospedado nem acesso à rede no adaptador.
 
