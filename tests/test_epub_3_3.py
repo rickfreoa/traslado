@@ -197,6 +197,8 @@ class EpubNativo(unittest.TestCase):
         doc, md = self.convert({"a.xhtml": "<p>ANTES</p><head><p>MEIO</p></head><p>DEPOIS</p>"})
         self.assertIn("ANTES\n\nMEIO\n\nDEPOIS", md)
         self.assertEqual(self.codes(doc), {"epub_markup_recovered"})
+        doc, md = self.convert({"a.xhtml": '<p>A<a href="notas.xht#n">1</a></p>', "notas.xht": '<aside role="doc-footnote" id="n">NOTA</aside>'}, order=["c0"])
+        self.assertIn("A[^1]\n\n[^1]: NOTA", md)
         import time
         for bomb in ("<!--", "<![CDATA[", "<?a ", "&a", "<a b='", "<", "</", "<!a", "&#x"):
             start = time.perf_counter()

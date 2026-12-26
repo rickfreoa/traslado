@@ -2,11 +2,12 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## Não publicado
+## 3.3.0 (26/12/2026)
 
 - EPUB 2 e 3 com leitor próprio (`src/traslado/epub.py`), só com a biblioteca padrão: ordem de leitura, títulos,
   listas, citações, tabelas, imagens e notas ligadas; paginação do impresso em `details.print_page`; DRM recusado.
-  Conversão de pasta passa a incluir `.epub`. `--engine legacy` mantém o caminho anterior.
+  Nota é só a que o livro marca, na chamada ou na definição. XHTML é lido como XML; capítulo inválido é lido por
+  recuperação, com o aviso `epub_markup_recovered`. Conversão de pasta passa a incluir `.epub`. `--engine legacy` mantém o caminho anterior.
 
 ## 3.2.0 (26/12/2026)
 

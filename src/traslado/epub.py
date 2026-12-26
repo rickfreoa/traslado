@@ -31,7 +31,7 @@ _BLOCK = {"address", "article", "aside", "blockquote", "body", "center", "dd", "
 _WHOLE = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "pre", "table", "li", "dt", "dd", "blockquote", "figcaption", "summary"}
 _NOTE_TARGET = {"aside", "dd", "div", "li", "p", "section"}
 _OPS = "http://www.idpf.org/2007/ops"
-_CHAPTER = {".xhtml", ".html", ".htm", ".xml"}
+_CHAPTER = {"application/xhtml+xml", "text/html", "application/xml", "text/x-oeb1-document"}
 _MEDIA = {"audio", "video", "iframe", "object", "embed", "canvas"}
 _NOTE = {"footnote", "endnote", "rearnote", "doc-footnote", "doc-endnote"}
 _ENDNOTE = {"endnote", "rearnote", "doc-endnote"}
@@ -224,6 +224,7 @@ class _Reader:
         self.cells = self.budget = self.in_cell = 0
         self.aside: dict[str, tuple[Page, Node] | None] = {}
         self.parents: dict[int, dict[int, Node]] = {}
+        self.media: dict[str, str] = {}
         self.print_page: str | None = None
         self.page: Page
 
@@ -259,7 +260,8 @@ class _Reader:
         manifest = {}
         for item in _named(package, "item"):
             target = _resolve(opf, item.get("href") or "")
-            manifest[item.get("id")] = (target[0] if target else None, (item.get("media-type") or "").lower())
+            manifest[item.get("id")] = (target[0] if target else None, (item.get("media-type") or "").strip().lower())
+        self.media = {name: media for name, media in manifest.values() if name}
         items = [manifest.get(e.get("idref"), (None, "")) for e in _named(package, "itemref")]
         if not items:
             raise ConversionError("missing_part", "EPUB sem ordem de leitura")
@@ -351,7 +353,7 @@ class _Reader:
                         self.warn("epub_note_reference_unresolved")
                     continue
                 other = None
-                if target[0] not in loaded and target[0] in self.members and posixpath.splitext(target[0])[1].lower() in _CHAPTER:
+                if target[0] not in loaded and target[0] in self.members and self.media.get(target[0]) in _CHAPTER:
                     other = self.outside(target[0])
                     if other is None and not marked:
                         self.warn("epub_note_reference_unresolved")    # it may hold a note, and cannot be read
