@@ -69,7 +69,7 @@ class EpubNativo(unittest.TestCase):
             "notas.xhtml": '<ol><li id="n1" epub:type="endnote"><p>Nota final. <a role="doc-backlink" href="um.xhtml">volta</a></p></li></ol>'
                            '<aside epub:type="footnote" id="solta"><p>Sem chamada.</p></aside>'})
         self.assertIn("Texto[^e1] segue[^2].", md)
-        self.assertIn("[^2]: Rodapé.\n    \n    Outro.", md)
+        self.assertIn("[^2]: Rodapé.\n\n    Outro.", md)
         self.assertIn("[^e1]: Nota final.\n", md)
         self.assertNotIn("volta", md)
         self.assertIn("Sem chamada.", md)
@@ -80,7 +80,7 @@ class EpubNativo(unittest.TestCase):
                                          '<blockquote><p>um</p><p>dois</p></blockquote><pre>a\n  b</pre>'
                                          '<p>ver <a href="https://ex.org/a b">sítio</a> e <a href="b.xhtml">interno</a></p>'})
         self.assertIn("3. três\n   - sub\n\n4. quatro", md)
-        self.assertIn("> um\n> \n> dois", md)
+        self.assertIn("> um\n>\n> dois", md)
         self.assertIn("```\na\n  b\n```", md)
         self.assertIn("[sítio](<https://ex.org/a%20b>) e interno", md)
 
@@ -109,6 +109,21 @@ class EpubNativo(unittest.TestCase):
         self.assertNotIn("índice", md)
         self.assertIn("visível", md)
         self.assertEqual(self.codes(doc), {"epub_hidden_content_omitted", "epub_spine_item_missing"})
+
+    def test_nada_some_em_marcacao_irregular(self):
+        for body, wanted in (
+                ("<table>SOLTO<tr>LINHA<td>a</td></tr><td>SEMTR</td></table>", ("SOLTO", "LINHA", "SEMTR")),
+                ("<p><![CDATA[a < DENTRO]]></p>", ("a < DENTRO",)),
+                ('<p>x<a href="#n">1</a></p><aside hidden="" epub:type="footnote" id="n">OCULTA</aside>', ("x[^1]", "[^1]: OCULTA")),
+                ('<p>x<a href="#n">1</a></p><aside epub:type="footnote" id="n"/>', ("[^1]:",)),
+                ('<table><tr><td>c<a href="#n">1</a><aside epub:type="footnote" id="n">NOTA</aside></td></tr></table>', ("| c[^1] |\n\n[^1]: NOTA",)),
+                ('<script src="x"/><style/><p>DEPOIS</p>', ("DEPOIS",))):
+            md = self.convert({"a.xhtml": body})[1]
+            for text in wanted:
+                self.assertIn(text, md, body)
+        doc, md = self.convert({"a.xhtml": '<div epub:type="pagebreak">5</div><pre>c<img src="i.png"/></pre>'}, extra={"OPS/i.png": b"x"})
+        self.assertIn("](assets/epub-1.png)", md)
+        self.assertEqual(doc.pages[0].blocks[0].details["print_page"], "5")
 
     def test_codificacao_declarada(self):
         raw = f'<?xml version="1.0" encoding="iso-8859-1"?><html {NS}><body><p>Ação</p></body></html>'.encode("latin-1")

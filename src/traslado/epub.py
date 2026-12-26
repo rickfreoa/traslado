@@ -3,6 +3,7 @@
 """Native EPUB 2/3 reader: spine order, headings, lists, tables, images and linked notes. Stdlib only, no network."""
 from __future__ import annotations
 
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 import posixpath
@@ -175,6 +176,8 @@ class _Reader:
         if encoding["method"] == "fallback":
             self.warn("source_encoding_inferred")
         tree = _Tree()
+        # HTMLParser drops XHTML CDATA sections, whose content is plain text.
+        text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", lambda m: escape(m[1], quote=False), text, flags=re.S)
         tree.feed(text.replace("\r\n", "\n").replace("\r", "\n"))
         tree.close()
         return tree.root
@@ -293,10 +296,11 @@ class _Reader:
                 run.children.append(child)
                 continue
             flush()
-            if self.hidden(child):
-                continue
+            # A called note is content even when hidden: readers open it as a pop-up.
             if id(child) in self.labels:
                 out.extend(self.note(child, name))
+                continue
+            if self.hidden(child):
                 continue
             if child.kinds() & _NOTE:
                 self.warn("epub_note_definition_unreferenced")
@@ -305,7 +309,11 @@ class _Reader:
         return out
 
     def is_block(self, node) -> bool:
-        if node.tag in _BLOCK or id(node) in self.labels:
+        if id(node) in self.labels:
+            return True
+        if node.kinds() & _BREAK:
+            return False
+        if node.tag in _BLOCK:
             return True
         return any(isinstance(c, Node) and self.is_block(c) for c in node.children) and node.tag not in _SKIP
 
@@ -323,9 +331,11 @@ class _Reader:
         if tag == "hr":
             return [self.block("rule", "---")]
         if tag == "pre":
-            text = self.inline(node, name, []).replace("\x00", "\n").strip("\n")
+            images = []
+            text = self.inline(node, name, images).replace("\x00", "\n").strip("\n")
             fence = "`" * max(3, 1 + max((len(run) for run in re.findall("`+", text)), default=0))
-            return [self.block("code", f"{fence}\n{text}\n{fence}")] if text.strip() else []
+            out = [self.block("code", f"{fence}\n{text}\n{fence}")] if text.strip() else []
+            return out + [b for b in (self.image(i, name) for i in images) if b]
         inner = self.blocks(node, name)
         return self.prefixed("quote", inner, "> ", "> ") if tag == "blockquote" else inner
 
@@ -337,7 +347,7 @@ class _Reader:
             if run:
                 text = ("\n" if kind == "list_item" else "\n\n").join(run)
                 mark = first if not out else rest
-                out.append(self.block(kind, mark + text.replace("\n", "\n" + rest)))
+                out.append(self.block(kind, mark + re.sub(r"\n(?=(\n)?)", lambda m: "\n" + (rest.rstrip() if m[1] else rest), text)))
                 run.clear()
 
         for item in blocks:
@@ -382,23 +392,38 @@ class _Reader:
     def table(self, node, name) -> list[Block]:
         rows: list[list[str]] = []
         covered: dict[tuple[int, int], bool] = {}
-        images: list[Block] = []
-        before: list[Block] = []
+        after: list[Block] = []    # images and notes found in cells
+        before: list[Block] = []   # caption and stray content
+
+        def stray(child):
+            """Content outside any cell is invalid, but it is still the book's text."""
+            holder = Node("#run")
+            holder.children.append(child)
+            before.extend(self.blocks(holder, name))
 
         def lines(parent):
             for child in parent.children:
-                if isinstance(child, Node) and not self.hidden(child):
+                if isinstance(child, str) or child.tag not in {"tr", "thead", "tbody", "tfoot", "td", "th", "caption"}:
+                    stray(child)
+                elif not self.hidden(child):
                     if child.tag == "tr":
                         yield child
-                    elif child.tag in {"thead", "tbody", "tfoot"}:
-                        yield from lines(child)
                     elif child.tag == "caption":
                         before.extend(self.blocks(child, name))
+                    elif child.tag in {"td", "th"}:
+                        line = Node("tr")
+                        line.children.append(child)
+                        yield line
+                    else:
+                        yield from lines(child)
 
         for y, line in enumerate(lines(node)):
             row: list[str] = []
             for cell in line.children:
                 if not isinstance(cell, Node) or cell.tag not in {"td", "th"}:
+                    stray(cell)
+                    continue
+                if self.hidden(cell):
                     continue
                 while (y, len(row)) in covered:
                     row.append("")
@@ -413,18 +438,21 @@ class _Reader:
                     for side in range(wide):
                         covered[(y + below, len(row) + side)] = True
                 inner = self.blocks(cell, name)
-                images.extend(b for b in inner if b.kind == "image")
-                row.append("\n".join(self.flat(b) for b in inner if b.kind != "image"))
+                apart = [b for b in inner if b.kind == "image" or "note_family" in b.details]
+                after.extend(apart)
+                row.append("\n".join(self.flat(b) for b in inner if b not in apart))
                 row.extend([""] * (wide - 1))
             rows.append(row)
         rows = [row for row in rows if row]
         grid = [self.block("table", block_kind="table", rows=rows)] if any(any(r) for r in rows) else []
-        return before + grid + images
+        return before + grid + after
 
     def note(self, node, name) -> list[Block]:
         label = self.labels[id(node)]
         # The marker element itself ("li", "aside", "p") only contributes its content.
         out = self.prefixed("note", self.blocks(node, name), label + ": ", "    ")
+        if not out:
+            out = [self.block("note", label + ":")]
         for block in out:
             block.details["note_family"] = "endnote" if node.kinds() & _ENDNOTE else "footnote"
             block.details["note_id"] = node.attrs.get("id", "")
