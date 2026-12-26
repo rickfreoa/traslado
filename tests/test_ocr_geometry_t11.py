@@ -118,15 +118,27 @@ class GeometryT11(unittest.TestCase):
             [5, 1, 1, 1, 1, 1, 10, 20, 30, 10, 90, '"Acordo'],
             [5, 1, 1, 1, 1, 2, 45, 20, 40, 10, 80, 'de'],
             [5, 1, 1, 1, 1, 3, 90, 20, 50, 10, -1, 'Acionistas"'],
-            [5, 1, 1, 1, 2, 1, 10, 40, 10, 10, 70, '"A"'],
+            [5, 1, 1, 1, 2, 1, 10, 40, 10, 10, 85, '"A"'],
         ])
         with self.fake(text='"Acordo de Acionistas"\n"A"\n', raw_tsv=raw):
             blocks, notes = self.recognize()
         self.assertEqual(notes, [])
         self.assertEqual([b.text for b in blocks], ['"Acordo de Acionistas"\n"A"'])
         self.assertIsNotNone(blocks[0].bbox)
-        self.assertAlmostEqual(blocks[0].confidence, (.9 + .8 + .7) / 3)  # conf -1 stays out of the mean
-        self.assertEqual(blocks[0].line_confidence, [.85, .7])
+        self.assertAlmostEqual(blocks[0].confidence, (.9 + .8 + .85) / 3)  # conf -1 stays out of the mean
+        self.assertEqual(blocks[0].line_confidence, [.85, .85])
+
+    def test_unescaped_quote_neither_skews_page_confidence_nor_breaks_the_conversion(self):
+        # 2 words: the quote swallowed the second row. 6000 words: csv.Error (field above 131,072 characters).
+        for total in (2, 6000):
+            words = ['"aspas'] + ["palavra"] * (total - 1)
+            raw = "\t".join(HEADER) + "\n" + "".join(
+                f"5\t1\t1\t1\t1\t{n}\t10\t20\t30\t10\t{40 if n == 1 else 60}\t{w}\n" for n, w in enumerate(words, 1))
+            with self.subTest(total=total), self.fake(text=" ".join(words), raw_tsv=raw):
+                block, notes = ocr.recognize(self.root / "image.png", self.root, self.options)
+                self.assertAlmostEqual(block.confidence, (.4 + .6 * (total - 1)) / total)
+                self.assertEqual(notes, ["ocr_low_confidence"])
+                self.assertEqual(block.text.split(), words)
 
     def test_line_confidence_follows_text_order_and_keeps_unscored_line(self):
         rows = [[5, 1, 1, 1, 3, 1, 10, 20, 30, 10, 90, "Alpha"],

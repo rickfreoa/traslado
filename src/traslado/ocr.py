@@ -146,10 +146,10 @@ def _recognize(image: Path, workspace: Path, options: Options) -> tuple[Block, l
         text = text_file.read_text(encoding="utf-8").strip()
         confidences = []
         tsv = tsv_file.read_text(encoding="utf-8")
-        # recognize() keeps its 1.0.0 confidence parse. Geometry needs QUOTE_NONE: Tesseract does not
-        # escape quotes, and a word starting with '"' would otherwise swallow tabs and following rows.
+        # QUOTE_NONE: Tesseract does not escape quotes, and a word starting with '"' would otherwise swallow
+        # tabs and following rows (wrong confidence, or csv.Error above 131,072 characters).
         rows = list(csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE))
-        for row in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
+        for row in rows:
             try:
                 value = float(row["conf"])
                 if value >= 0 and row.get("text", "").strip():
