@@ -65,6 +65,7 @@ def _strict(text: str) -> Node:
     """Well-formed XHTML, read as XML: namespaces, comments and CDATA have their exact meaning."""
     root = Node("#root")
     opened = [root]
+    unknown: list[str] = []
 
     def start(tag, attrs):
         if len(opened) > MAX_DEPTH:
@@ -74,27 +75,38 @@ def _strict(text: str) -> Node:
         opened[-1].children.append(node)
         opened.append(node)
 
-    def entity(name, is_parameter):
-        if not is_parameter:
-            if name + ";" not in html5:
-                raise ConversionError("malformed", "Entidade desconhecida no EPUB: " + name[:40])
-            opened[-1].children.append(html5[name + ";"])
+    def end(tag):
+        node = opened.pop()
+        if node.tag in _VOID:    # "<br>text</br>" is well-formed: the text belongs to what surrounds it
+            opened[-1].children.extend(node.children)
+            node.children = []
+
+    def named(match):
+        """No DTD is ever opened, so names such as &nbsp; become references before parsing, in attributes too."""
+        name = match[1]
+        if name is None or name in {"amp", "lt", "gt", "quot", "apos"}:
+            return match[0]
+        if name + ";" not in html5:
+            unknown.append(name)
+            return match[0]
+        return "".join(f"&#{ord(c)};" for c in html5[name + ";"])
 
     def declared(*_):
         raise ConversionError("malformed", "Entidade XML não permitida no EPUB")
 
     parser = expat.ParserCreate(namespace_separator=" ")
     parser.buffer_text = True
-    # No DTD is ever opened: names such as &nbsp; are then reported as skipped and resolved from the stdlib table.
-    parser.UseForeignDTD(True)
-    parser.ExternalEntityRefHandler = lambda *_: 1
     parser.StartElementHandler = start
-    parser.EndElementHandler = lambda tag: opened.pop()
+    parser.EndElementHandler = end
     parser.CharacterDataHandler = lambda data: opened[-1].children.append(data)
-    parser.SkippedEntityHandler = entity
     parser.EntityDeclHandler = declared
-    parser.Parse(text, True)
+    parser.Parse(_ENTITY.sub(named, text), True)
+    if unknown:
+        raise expat.ExpatError("Entidade desconhecida: " + unknown[0][:40])
     return root
+
+
+_ENTITY = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|&([A-Za-z][A-Za-z0-9]*);", re.S)
 
 
 class _Tree(HTMLParser):
@@ -273,17 +285,25 @@ class _Reader:
                 self.page = calling
         return self.aside[name]
 
-    def note_of(self, target, call, root) -> Node | None:
-        """The note a marked call points at: the target itself, or the paragraph or item around an inline target."""
+    def above(self, node, root):
+        """The node and its ancestors, from the inside out."""
         if id(root) not in self.parents:
-            self.parents[id(root)] = {id(child): node for node in root.walk() for child in node.children if isinstance(child, Node)}
-        parents = self.parents[id(root)]
-        note = target
-        while note is not None and note.tag not in _NOTE_TARGET:
-            note = parents.get(id(note))
-        if note is None or note is not target and note.tag in {"div", "section"}:
-            note = target if target.tag not in _BLOCK and target.tag != "a" else None
-        return None if note is None or any(node is call for node in note.walk()) else note
+            self.parents[id(root)] = {id(child): up for up in root.walk() for child in up.children if isinstance(child, Node)}
+        while node is not None:
+            yield node
+            node = self.parents[id(root)].get(id(node))
+
+    def note_of(self, target, root, marked, call, call_root) -> Node | None:
+        """The note at a target: the marked note that holds it or, for a marked call, the paragraph or item around it."""
+        chain = list(self.above(target, root))
+        note = next((node for node in chain if node.kinds() & _NOTE), None)
+        if note is None and marked:
+            note = next((node for node in chain if node.tag in _NOTE_TARGET), None)
+            if note is None or note is not target and note.tag in {"div", "section"}:
+                note = target if target.tag not in _BLOCK and target.tag != "a" else None
+            if root is call_root and any(node is note for node in self.above(call, call_root)):
+                return None
+        return note
 
     def link_notes(self, trees):
         """Number the notes in calling order. A note is one the book itself marks, on the call or on the note."""
@@ -299,6 +319,10 @@ class _Reader:
         loaded = {tree[0] for tree in trees if tree}
         outer: dict[tuple[str, str], Node] = {}
         opened: set[str] = set()
+        roots: dict[str, Node] = {}
+        for tree in trees:
+            if tree:
+                roots.setdefault(*tree)
         for number, tree in enumerate(trees):    # grows: a note may live in a file left out of the reading order
             if tree is None:
                 continue
@@ -310,6 +334,8 @@ class _Reader:
                 marked = bool(node.kinds() & _CALL)
                 target = _resolve(name, node.attrs.get("href", ""))
                 if target is None or not target[1]:
+                    if marked:
+                        self.warn("epub_note_reference_unresolved")
                     continue
                 other = None
                 if target[0] not in loaded and target[0] in self.members and posixpath.splitext(target[0])[1].lower() in _CHAPTER:
@@ -318,11 +344,9 @@ class _Reader:
                         opened.add(target[0])
                         outer.update({(target[0], n.attrs["id"]): n for n in other[1].walk() if n.attrs.get("id")})
                 note = (local[number].get(target[1]) if target[0] == name else first.get(target)) or outer.get(target)
-                if note is not None and not note.kinds() & _NOTE:
-                    where = root if target[0] == name else other[1] if other else next(t[1] for t in trees if t and t[0] == target[0])
-                    note = self.note_of(note, node, where) if marked else None
-                    if note is None and not marked:
-                        continue
+                if note is not None:
+                    where = root if target[0] == name else other[1] if other else roots[target[0]]
+                    note = self.note_of(note, where, marked, node, root)
                 if note is None:
                     if marked:
                         self.warn("epub_note_reference_unresolved")
@@ -337,6 +361,7 @@ class _Reader:
                     trees.append((target[0], tree_root))
                     local.append(index(*trees[-1]))
                     loaded.add(target[0])
+                    roots[target[0]] = tree_root
                 if id(note) not in self.labels:
                     self.labels[id(note)] = _note_label("endnote" if note.kinds() & _ENDNOTE else "footnote",
                                                         str(len(self.labels) + 1))
@@ -505,17 +530,23 @@ class _Reader:
     def prefixed(self, kind, blocks, first, rest) -> list[Block]:
         """One text block per run of text; images stay blocks of their own, since only they carry the asset."""
         out, run = [], []
+        started = False
 
         def flush():
+            nonlocal started
             if run:
                 text = ("\n" if kind == "list_item" else "\n\n").join(run)
-                mark = first if not out else rest
+                mark = rest if started else first
+                started = True
                 out.append(self.block(kind, mark + re.sub(r"\n(?=(\n)?)", lambda m: "\n" + (rest.rstrip() if m[1] else rest), text)))
                 run.clear()
 
         for item in blocks:
             if item.kind == "image":
                 flush()
+                if not started:
+                    out.append(self.block(kind, first.rstrip()))
+                    started = True
                 out.append(item)
             else:
                 run.append(self.flat(item))

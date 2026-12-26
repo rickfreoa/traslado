@@ -177,6 +177,32 @@ class EpubNativo(unittest.TestCase):
         self.assertEqual(self.codes(doc), {"epub_note_outside_reading_order"})
         self.assertEqual(len(doc.pages), 2)
 
+        doc, md = self.convert({"a.xhtml": '<p>A<a href="notas.xhtml#n">1</a><a epub:type="noteref" href="notas.xhtml">2</a></p>',
+                                "notas.xhtml": '<aside role="doc-footnote"><span id="n">NOTA</span></aside>'}, order=["c0"])
+        self.assertIn("A[^1]2\n\n[^1]: NOTA", md)
+        self.assertEqual(self.codes(doc), {"epub_note_outside_reading_order", "epub_note_reference_unresolved"})
+
+    def test_entidade_em_atributo_e_conteudo_em_elemento_vazio(self):
+        body = ('<p>A<a href="#n&eacute;">1</a></p><aside role="doc-footnote" id="n">ERRADA</aside>'
+                '<aside role="doc-footnote" id="n&#233;">CERTA</aside><p>X<br>Y</br>Z</p><hr>W</hr><p>&naoexiste;</p>')
+        doc, md = self.convert({"a.xhtml": body.replace("<p>&naoexiste;</p>", "")})
+        self.assertIn("[^1]: CERTA", md)
+        self.assertIn("X\nYZ\n\n---\n\nW", md)
+        self.assertEqual(self.codes(doc), {"epub_note_definition_unreferenced"})
+        self.assertIn("epub_markup_recovered", self.codes(self.convert({"a.xhtml": body})[0]))
+
+    def test_imagem_no_inicio_da_nota_e_do_item(self):
+        _, md = self.convert({"a.xhtml": '<p>A<a href="#n">1</a></p><aside role="doc-footnote" id="n"><img src="i.png"/><p>NOTA</p></aside>'
+                                         '<ul><li><img src="i.png"/>item</li></ul>'}, extra={"OPS/i.png": b"x"})
+        self.assertRegex(md, r"\[\^1\]:\n\n!\[[^]]+\]\(assets/epub-1.png\)\n\n    NOTA\n\n- item\n\n!")
+
+    def test_muitas_chamadas_para_a_mesma_nota(self):
+        import time
+        n, start = 8000, time.perf_counter()
+        md = self.convert({"a.xhtml": "<p>" + '<a epub:type="noteref" href="#n">1</a>' * n + '</p><p id="n">' + "<span>T</span>" * n + "</p>"})[1]
+        self.assertEqual(md.count("[^1]"), n + 1)
+        self.assertLess(time.perf_counter() - start, 20)    # quadratic cost took over a minute
+
     def test_item_repetido_no_spine(self):
         doc, md = self.convert({"a.xhtml": '<p>A<a href="#n">1</a></p><aside role="doc-footnote" id="n">N</aside>'}, order=["c0", "c0"])
         self.assertIn("A[^1]\n\n[^1]: N\n\nA[^2]\n\n[^2]: N", md)
