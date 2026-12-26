@@ -103,10 +103,16 @@ def _strict(text: str) -> Node:
     parser.Parse(_ENTITY.sub(named, text), True)
     if unknown:
         raise expat.ExpatError("Entidade desconhecida: " + unknown[0][:40])
+    for head in (node for node in root.walk() if node.tag == "head"):
+        def text_in(node):
+            return any(isinstance(c, str) and c.strip() for c in node.children)
+        if text_in(head) or any(n.tag in _BLOCK or n.tag not in _SKIP | {"title"} and text_in(n) for n in head.walk() if n is not head):
+            raise expat.ExpatError("Texto do livro dentro de head")
     return root
 
 
-_ENTITY = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<\?.*?\?>|&([A-Za-z][A-Za-z0-9]*);", re.S)
+# "\\Z": an unclosed section is read once to the end, not once for each opening.
+_ENTITY = re.compile(r"<!--.*?(?:-->|\Z)|<!\[CDATA\[.*?(?:\]\]>|\Z)|<\?.*?(?:\?>|\Z)|&([A-Za-z][A-Za-z0-9]*);", re.S)
 
 
 class _Tree(HTMLParser):
@@ -165,7 +171,14 @@ class _Tree(HTMLParser):
     def read(cls, text: str) -> Node:
         tree = cls()
         # HTMLParser drops CDATA sections, whose content is plain text; those inside comments stay comments.
-        text = re.sub(r"<!--.*?-->|<!\[CDATA\[(.*?)\]\]>", lambda m: "" if m[1] is None else escape(m[1], quote=False), text, flags=re.S)
+        def section(match):
+            if match[1] is not None:
+                return escape(match[1], quote=False)
+            if not match[0].endswith("-->"):
+                raise ConversionError("malformed", "Capítulo do EPUB com comentário não encerrado")
+            return ""
+
+        text = re.sub(r"<!--.*?(?:-->|\Z)|<!\[CDATA\[(.*?)(?:\]\]>|\Z)", section, text, flags=re.S)
         try:
             tree.feed(text)
             tree.close()
@@ -340,6 +353,8 @@ class _Reader:
                 other = None
                 if target[0] not in loaded and target[0] in self.members and posixpath.splitext(target[0])[1].lower() in _CHAPTER:
                     other = self.outside(target[0])
+                    if other is None and not marked:
+                        self.warn("epub_note_reference_unresolved")    # it may hold a note, and cannot be read
                     if other and target[0] not in opened:
                         opened.add(target[0])
                         outer.update({(target[0], n.attrs["id"]): n for n in other[1].walk() if n.attrs.get("id")})

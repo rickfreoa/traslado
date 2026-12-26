@@ -191,6 +191,21 @@ class EpubNativo(unittest.TestCase):
         self.assertEqual(self.codes(doc), {"epub_note_definition_unreferenced"})
         self.assertIn("epub_markup_recovered", self.codes(self.convert({"a.xhtml": body})[0]))
 
+    def test_quarta_revisao(self):
+        doc, _ = self.convert({"a.xhtml": '<p>A<a href="notas.xhtml#n">1</a></p>', "notas.xhtml": b'<aside role="doc-footnote" id="n">NOTA<style>'}, order=["c0"])
+        self.assertEqual(self.codes(doc), {"epub_note_reference_unresolved"})
+        doc, md = self.convert({"a.xhtml": "<p>ANTES</p><head><p>MEIO</p></head><p>DEPOIS</p>"})
+        self.assertIn("ANTES\n\nMEIO\n\nDEPOIS", md)
+        self.assertEqual(self.codes(doc), {"epub_markup_recovered"})
+        import time
+        for bomb in ("<!--", "<![CDATA[", "<?a ", "&a", "<a b='", "<", "</", "<!a", "&#x"):
+            start = time.perf_counter()
+            try:
+                self.convert({"a.xhtml": bomb * 60000 + "<p>FINAL</p>"})
+            except ConversionError as exc:
+                self.assertIn(exc.code, {"malformed", "resource_limit"}, bomb)
+            self.assertLess(time.perf_counter() - start, 10, bomb)
+
     def test_imagem_no_inicio_da_nota_e_do_item(self):
         _, md = self.convert({"a.xhtml": '<p>A<a href="#n">1</a></p><aside role="doc-footnote" id="n"><img src="i.png"/><p>NOTA</p></aside>'
                                          '<ul><li><img src="i.png"/>item</li></ul>'}, extra={"OPS/i.png": b"x"})
