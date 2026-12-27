@@ -102,6 +102,26 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter(d, structure=True)
         self.assertIn("## Direitos dos acionistas:", md)
 
+    def test_muita_nota_de_rodape_nao_faz_do_texto_um_titulo(self):
+        def d(p):
+            for k in range(12):
+                p.insert_text((60, 80 + 40 * k), CORPO[:70], fontsize=12)
+            for k in range(20):
+                p.insert_text((60, 580 + 11 * k), CORPO, fontsize=9)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertNotIn("##", md)
+
+    def test_cabecalho_de_tabela_em_letra_menor_nao_e_titulo_e_razao_social_no_fim_e(self):
+        def d(p):
+            prosa(p, 80, 12)
+            for k in range(16):
+                p.insert_text((60, 270 + 14 * k), "Total do período" if k % 5 == 0 else "Provisão para áreas, conforme nota",
+                              fontname="hebo" if k % 5 == 0 else "helv", fontsize=7)
+            p.insert_text((60, 560), "PLEITO DE CONTA COLETIVA DA OBSA INTERNATIONAL INC.", fontname="hebo", fontsize=10)
+            prosa(p, 590)
+        md, _, _ = self.converter([d, lambda p: prosa(p, 80, 40)], structure=True)
+        self.assertEqual([x for x in md.splitlines() if x.startswith("##")], ["## PLEITO DE CONTA COLETIVA DA OBSA INTERNATIONAL INC."])
+
     def test_titulo_em_anexo_de_letra_menor_e_corpo_de_letra_maior(self):
         def anexo(p):
             p.insert_text((60, 100), "ANEXO I", fontname="hebo", fontsize=8)

@@ -22,6 +22,7 @@ _MARCADOR = re.compile(r"[•·▪■●○◦*]|[\-–—]\s*$")
 _LEGENDA = re.compile(r"(?:figur[ae]|fig\.|tabel[ae]|table|quadro|gráfico|chart|source|fonte|note|nota)\b[\s:.]*\d*", re.I)
 _SUMARIO = re.compile(r"(?:\.\s?){4,}\s*\d+\s*$")
 _ITEM = re.compile(r"\(?(?:[a-z]|[ivx]+|\d+(?:\.\d+)*)[.)]\s*\S|\d+(?:\.\d+)+\s+\S", re.I)
+_RAZAO_SOCIAL = re.compile(r"\b(?:S\.\s?A|S/A|LTDA|CIA|INC|CO|CORP|LTD)\.$", re.I)
 _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
 
@@ -48,7 +49,8 @@ def _corpo(pages: list) -> tuple[float, bool, int] | None:
                         negritos[t] = negritos.get(t, 0) + len(s["text"].strip())
     if not pesos:
         return None
-    corpo = max(pesos, key=lambda t: (pesos[t], -t))
+    # Voto e parecer têm quase tanta nota de rodapé quanto texto: entre tamanhos de peso comparável, o corpo é o maior.
+    corpo = max(t for t in pesos if pesos[t] >= .5 * max(pesos.values()))
     return corpo, negritos.get(corpo, 0) <= .7 * pesos[corpo], pesos[corpo]
 
 
@@ -58,7 +60,11 @@ def _na_folha(page: Any, corpo: tuple[float, bool, int]) -> tuple[float, bool, f
     local = _corpo([page])
     if local is None:
         return corpo[0], corpo[1], corpo[0]
-    return local[0] if local[0] > corpo[0] and local[2] >= 500 else corpo[0], corpo[1], min(corpo[0], local[0])
+    # Tabela em letra menor no meio do texto comum não rebaixa o corpo: só a folha quase toda em letra menor.
+    comum = sum(len(s["text"].strip()) for b in page.blocks if b.kind == "text" for ln in b.lines or [] for s in _visiveis(ln)
+                if s["size"] >= corpo[0] - .6)
+    menor = local[0] < corpo[0] and comum < .1 * local[2]
+    return local[0] if local[0] > corpo[0] and local[2] >= 500 else corpo[0], corpo[1], local[0] if menor else corpo[0]
 
 
 def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool] | None:
@@ -79,7 +85,7 @@ def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool
     t = " ".join(texto.split())
     longo = negrito and _ITEM.match(t)
     return (linhas <= (6 if longo else 3) and 3 <= len(t) <= (500 if longo else 160) and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
-            and not t.endswith((".", ";", ","))) and not (
+            and (not t.endswith((".", ";", ",")) or _RAZAO_SOCIAL.search(t))) and not (
             _LEGENDA.match(t) or _MARCADOR.match(t) or _SUMARIO.search(t) or re.search(r"^:|\n\s*:", texto))
 
 
