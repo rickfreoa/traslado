@@ -19,6 +19,7 @@ from .model import Block, Document
 _MAIS = 1.5  # pontos acima do corpo para um tamanho valer como título
 _MARCADOR = re.compile(r"[•·▪■●○◦*]|[\-–—]\s*$")
 _LEGENDA = re.compile(r"(?:figur[ae]|fig\.|tabel[ae]|table|quadro|gráfico|chart|source|fonte|note|nota)\b[\s:.]*\d*", re.I)
+_SUMARIO = re.compile(r"(?:\.\s?){4,}\s*\d+\s*$")
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
 
 
@@ -30,11 +31,11 @@ def _negrito(spans: list[dict]) -> bool:
     return bool(spans) and all(s["flags"] & 16 or re.search(r"bold|black|heavy|semibold|demi", s["font"], re.I) for s in spans)
 
 
-def _corpo(document: Document) -> tuple[float, bool] | None:
+def _corpo(pages: list) -> tuple[float, bool] | None:
     """(tamanho predominante, se o negrito distingue): documento em que 30% do corpo é negrito não o usa como título."""
     pesos: dict[float, int] = {}
     negritos: dict[float, int] = {}
-    for page in document.pages:
+    for page in pages:
         for block in page.blocks:
             for linha in (block.lines or []) if block.kind == "text" else []:
                 for s in _visiveis(linha):
@@ -48,15 +49,22 @@ def _corpo(document: Document) -> tuple[float, bool] | None:
     return corpo, negritos.get(corpo, 0) <= .3 * pesos[corpo]
 
 
-def _estilo(linha: dict, corpo: tuple[float, bool]) -> tuple[float, bool] | None:
+def _na_folha(page: Any, corpo: tuple[float, bool]) -> tuple[float, bool, float]:
+    """O corpo do documento e o da folha, se menor: anexo e certidão em letra menor também têm títulos em negrito."""
+    local = _corpo([page])
+    return (*corpo, min(corpo[0], local[0]) if local else corpo[0])
+
+
+def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool] | None:
     """(tamanho, negrito) da linha com cara de título; None se for corpo."""
     spans = _visiveis(linha)
     if not spans:
         return None
     menor = min(s["size"] for s in spans)
     negrito = _negrito(spans)
-    if menor >= corpo[0] + _MAIS or (negrito and corpo[1] and menor >= corpo[0] - .6):
-        return round(max(s["size"] for s in spans) * 2) / 2, negrito
+    maior = max(s["size"] for s in spans)  # versalete: só a inicial tem o tamanho cheio
+    if menor >= corpo[0] + _MAIS or (negrito and corpo[1] and maior >= corpo[2] - .6):
+        return round(maior * 2) / 2, negrito
     return None
 
 
@@ -64,7 +72,7 @@ def _texto_de_titulo(texto: str) -> bool:
     t = " ".join(texto.split())
     return (3 <= len(t) <= 160 and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
             and not t.endswith((".", ";", ","))) and not (
-            _LEGENDA.match(t) or _MARCADOR.match(t))
+            _LEGENDA.match(t) or _MARCADOR.match(t) or _SUMARIO.search(t) or re.search(r"^:|\n\s*:", texto))
 
 
 def _ao_lado(a: list[float], b: list[float], vao: float) -> bool:
@@ -72,7 +80,7 @@ def _ao_lado(a: list[float], b: list[float], vao: float) -> bool:
     return min(a[3], b[3]) > max(a[1], b[1]) and max(a[0], b[0]) - min(a[2], b[2]) > vao
 
 
-def _dividir(block: Block, corpo: tuple[float, bool]) -> list[Block]:
+def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
     """Separa as linhas de título coladas ao parágrafo pelo extrator. Sem linha a linha exata, o bloco fica como está."""
     linhas = [ln for ln in block.lines or [] if "".join(s["text"] for s in ln["spans"]).strip()]
     textos = [t for t in block.text.split("\n") if t.strip()]
@@ -96,23 +104,46 @@ def _dividir(block: Block, corpo: tuple[float, bool]) -> list[Block]:
     return saida
 
 
+def _corridos(document: Document) -> set[int]:
+    """Cabeçalho ou rodapé: o mesmo texto, sem os algarismos, na mesma altura de três ou mais folhas."""
+    lugares: dict[str, list[tuple[int, float, int]]] = {}
+    for folha, page in enumerate(document.pages):
+        for b in page.blocks:
+            if b.kind == "text" and b.bbox and len(b.text) <= 160:
+                lugares.setdefault(re.sub(r"[\d\s]", "", b.text).lower(), []).append((folha, b.bbox[1], id(b)))
+    return {i for iguais in lugares.values() if len(iguais) >= 3
+            for _, y, i in iguais if len({f for f, outro, _ in iguais if abs(outro - y) <= 3}) >= 3}
+
+
+def _rotulo(block: Block, page: Any) -> bool:
+    """"Relator:" com o valor ao lado, na mesma linha, é campo de ficha, não título."""
+    return bool(block.bbox and block.text.rstrip().endswith(":") and any(
+        b is not block and b.bbox and b.bbox[0] >= block.bbox[2] and abs(b.bbox[1] - block.bbox[1]) <= 4 for b in page.blocks))
+
+
 def titulos(document: Document) -> None:
     """Marca `level` (1 a 6) nos blocos de título; o render antepõe `#` fora do intervalo do bloco."""
-    corpo = _corpo(document)
-    if corpo is None:
+    geral = _corpo(document.pages)
+    if geral is None:
         return
     achados: list[tuple[Block, float, bool]] = []
     for page in document.pages:
         if page.route == "ocr":
             continue
+        corpo = _na_folha(page, geral)
         blocos = []
         for block in page.blocks:
             blocos.extend(_dividir(block, corpo) if block.kind == "text" and block.engine == "pymupdf" and block.role != "furniture"
                           and not getattr(block, "line_dirs", None) else [block])
         page.blocks = blocos
-        for block in blocos:
+    corridos = _corridos(document)
+    for page in document.pages:
+        if page.route == "ocr":
+            continue
+        corpo = _na_folha(page, geral)
+        for block in page.blocks:
             if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
-                    or getattr(block, "line_dirs", None)):
+                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, page)):
                 continue
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
