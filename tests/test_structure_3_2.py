@@ -72,6 +72,55 @@ class Estrutura(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", codigo, str(self.raiz / "doc.pdf"), str(self.raiz / "w")], capture_output=True)
         self.assertEqual(r.returncode, 0, r.stderr[-500:])
 
+    def test_cabecalho_repetido_nao_e_titulo_e_ata_numerada_no_mesmo_lugar_e(self):
+        def folha(k):
+            def d(p):
+                p.insert_text((60, 60), "COMISSÃO DE VALORES", fontname="hebo", fontsize=14)
+                p.insert_text((60, 120), f"ATA DA REUNIÃO {k}", fontname="hebo", fontsize=14)
+                prosa(p, 160)
+            return d
+        md, _, _ = self.converter([folha(k) for k in (45, 46, 47)], structure=True)
+        self.assertEqual((md.count("# COMISSÃO DE VALORES"), md.count("COMISSÃO DE VALORES")), (0, 3))
+        self.assertEqual([md.count(f"## ATA DA REUNIÃO {k}") for k in (45, 46, 47)], [1, 1, 1])
+
+    def test_rotulo_de_ficha_artigo_ao_lado_e_linha_de_sumario_nao_sao_titulos(self):
+        def d(p):
+            for y, rotulo, valor in ((100, "Relatora:", "Diretora Fulana de Tal"), (130, "Art. 11", "A manutenção temporária")):
+                p.insert_text((60, y), rotulo, fontname="hebo", fontsize=10)
+                p.insert_text((160, y), valor, fontsize=10)
+            p.insert_text((60, 170), "CAPÍTULO II: SAÍDA .................... 26", fontname="hebo", fontsize=10)
+            prosa(p, 220)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertNotIn("##", md)
+
+    def test_titulo_em_anexo_de_letra_menor_e_corpo_de_letra_maior(self):
+        def anexo(p):
+            p.insert_text((60, 100), "ANEXO I", fontname="hebo", fontsize=8)
+            for k in range(8):
+                p.insert_text((60, 130 + 11 * k), CORPO, fontsize=8)
+
+        def maior(p):
+            for k in range(8):
+                p.insert_text((60, 130 + 60 * k), CORPO[:60], fontsize=13)
+                p.insert_text((60, 146 + 60 * k), CORPO[:60], fontsize=13)
+        md, _, _ = self.converter([lambda p: prosa(p, 100, 40), anexo, maior], structure=True)
+        self.assertEqual([x for x in md.splitlines() if x.startswith("##")], ["## ANEXO I"])
+
+    def test_item_longo_numerado_em_negrito_e_titulo_e_paragrafo_longo_em_negrito_nao(self):
+        longo = ["(a) objetivos da política ou prática de remuneração, informando se a política foi",
+                 "aprovada, o órgão responsável por sua aprovação, a data da aprovação e, caso o emissor",
+                 "divulgue a política, os locais na rede mundial de computadores em que o documento",
+                 "pode ser consultado pelos acionistas da companhia"]
+
+        def d(p):
+            for y, linhas in ((100, longo), (300, [longo[0][4:], *longo[1:]])):
+                for k, t in enumerate(linhas):
+                    p.insert_text((60, y + 12 * k), t, fontname="hebo", fontsize=10)
+                prosa(p, y + 70)
+        md, _, _ = self.converter([d, lambda p: prosa(p, 100, 40)], structure=True)
+        self.assertEqual(sum(x.startswith("##") for x in md.splitlines()), 1)
+        self.assertIn("## (a) objetivos", md)
+
     def test_marcador_do_titulo_fica_fora_do_intervalo_do_bloco(self):
         bloco = Block("text", "Título\nquebrado", engine="pymupdf", level=2)
         pronto = layout(Document("a.pdf", "0" * 64, pages=[Page(1, "native", [bloco])]))
