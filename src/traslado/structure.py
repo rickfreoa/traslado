@@ -20,6 +20,8 @@ _MAIS = 1.5  # pontos acima do corpo para um tamanho valer como título
 _MARCADOR = re.compile(r"[•·▪■●○◦*]|[\-–—]\s*$")
 _LEGENDA = re.compile(r"(?:figur[ae]|fig\.|tabel[ae]|table|quadro|gráfico|chart|source|fonte|note|nota)\b[\s:.]*\d*", re.I)
 _SUMARIO = re.compile(r"(?:\.\s?){4,}\s*\d+\s*$")
+_ITEM = re.compile(r"\(?(?:[a-z]|[ivx]+|\d+(?:\.\d+)*)[.)]\s*\S|\d+(?:\.\d+)+\s+\S", re.I)
+_SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
 
 
@@ -31,8 +33,8 @@ def _negrito(spans: list[dict]) -> bool:
     return bool(spans) and all(s["flags"] & 16 or re.search(r"bold|black|heavy|semibold|demi", s["font"], re.I) for s in spans)
 
 
-def _corpo(pages: list) -> tuple[float, bool] | None:
-    """(tamanho predominante, se o negrito distingue): documento em que 30% do corpo é negrito não o usa como título."""
+def _corpo(pages: list) -> tuple[float, bool, int] | None:
+    """(tamanho predominante, se o negrito distingue, letras nesse tamanho): com 70% do corpo em negrito, ele não distingue nada."""
     pesos: dict[float, int] = {}
     negritos: dict[float, int] = {}
     for page in pages:
@@ -46,13 +48,16 @@ def _corpo(pages: list) -> tuple[float, bool] | None:
     if not pesos:
         return None
     corpo = max(pesos, key=lambda t: (pesos[t], -t))
-    return corpo, negritos.get(corpo, 0) <= .3 * pesos[corpo]
+    return corpo, negritos.get(corpo, 0) <= .7 * pesos[corpo], pesos[corpo]
 
 
-def _na_folha(page: Any, corpo: tuple[float, bool]) -> tuple[float, bool, float]:
-    """O corpo do documento e o da folha, se menor: anexo e certidão em letra menor também têm títulos em negrito."""
+def _na_folha(page: Any, corpo: tuple[float, bool, int]) -> tuple[float, bool, float]:
+    """(corpo para o tamanho, se o negrito distingue, corpo para o negrito). Anexo em letra menor também tem título em
+    negrito; e folha de texto corrido em letra maior não é toda ela título."""
     local = _corpo([page])
-    return (*corpo, min(corpo[0], local[0]) if local else corpo[0])
+    if local is None:
+        return corpo[0], corpo[1], corpo[0]
+    return local[0] if local[0] > corpo[0] and local[2] >= 500 else corpo[0], corpo[1], min(corpo[0], local[0])
 
 
 def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool] | None:
@@ -68,9 +73,11 @@ def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool]
     return None
 
 
-def _texto_de_titulo(texto: str) -> bool:
+def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool:
+    """Até três linhas; o item numerado em negrito, próprio de formulário e proposta da administração, vai a seis."""
     t = " ".join(texto.split())
-    return (3 <= len(t) <= 160 and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
+    longo = negrito and _ITEM.match(t)
+    return (linhas <= (6 if longo else 3) and 3 <= len(t) <= (500 if longo else 160) and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
             and not t.endswith((".", ";", ","))) and not (
             _LEGENDA.match(t) or _MARCADOR.match(t) or _SUMARIO.search(t) or re.search(r"^:|\n\s*:", texto))
 
@@ -93,7 +100,7 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
             grupos[-1].append(i)
         else:
             grupos.append([i])
-    if len(grupos) < 2 or not any(estilos[g[0]] and len(g) <= 3 and _texto_de_titulo(" ".join(textos[i] for i in g)) for g in grupos):
+    if len(grupos) < 2 or not any(estilos[g[0]] and _texto_de_titulo(" ".join(textos[i] for i in g), len(g), estilos[g[0]][1]) for g in grupos):
         return [block]
     saida = []
     for g in grupos:
@@ -105,19 +112,19 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
 
 
 def _corridos(document: Document) -> set[int]:
-    """Cabeçalho ou rodapé: o mesmo texto, sem os algarismos, na mesma altura de três ou mais folhas."""
+    """Cabeçalho ou rodapé: o mesmo texto na mesma altura de três ou mais folhas."""
     lugares: dict[str, list[tuple[int, float, int]]] = {}
     for folha, page in enumerate(document.pages):
         for b in page.blocks:
             if b.kind == "text" and b.bbox and len(b.text) <= 160:
-                lugares.setdefault(re.sub(r"[\d\s]", "", b.text).lower(), []).append((folha, b.bbox[1], id(b)))
+                lugares.setdefault("".join(b.text.split()).lower(), []).append((folha, b.bbox[1], id(b)))
     return {i for iguais in lugares.values() if len(iguais) >= 3
             for _, y, i in iguais if len({f for f, outro, _ in iguais if abs(outro - y) <= 3}) >= 3}
 
 
 def _rotulo(block: Block, page: Any) -> bool:
-    """"Relator:" com o valor ao lado, na mesma linha, é campo de ficha, não título."""
-    return bool(block.bbox and block.text.rstrip().endswith(":") and any(
+    """"Relator:" ou "Art. 11" com o texto ao lado, na mesma linha, não é título."""
+    return bool(block.bbox and (block.text.rstrip().endswith(":") or _SO_ARTIGO.fullmatch(block.text)) and any(
         b is not block and b.bbox and b.bbox[0] >= block.bbox[2] and abs(b.bbox[1] - block.bbox[1]) <= 4 for b in page.blocks))
 
 
@@ -147,7 +154,7 @@ def titulos(document: Document) -> None:
                 continue
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
-            if None in estilos or not estilos or len(linhas) > 3 or not _texto_de_titulo(block.text):
+            if None in estilos or not estilos or not _texto_de_titulo(block.text, len(linhas), all(e[1] for e in estilos)):
                 continue
             achados.append((block, max(e[0] for e in estilos), all(e[1] for e in estilos)))
     marcados = _sem_listas(document, _juntar(document, {id(b): (b, t, n) for b, t, n in achados}))
