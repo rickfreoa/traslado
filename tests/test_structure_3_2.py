@@ -119,6 +119,18 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter(d, structure=True)
         self.assertIn("## DA RESPONSABILIDADE DOS ADMINISTRADORES", md)
 
+    def test_folhas_de_letra_diferente_tem_cada_uma_o_seu_corpo(self):
+        def menor(p):
+            p.insert_text((40, 80), "DOS DEVERES DOS ADMINISTRADORES", fontsize=12)
+            for k in range(20):
+                p.insert_text((40, 105 + 13 * k), CORPO, fontsize=10)
+
+        def maior(p):
+            for k in range(15):
+                p.insert_text((40, 80 + 19 * k), CORPO[:74], fontsize=12)
+        md, _, _ = self.converter([menor, maior], structure=True)
+        self.assertEqual([x for x in md.splitlines() if x.startswith("##")], ["## DOS DEVERES DOS ADMINISTRADORES"])
+
     def test_cabecalho_de_tabela_em_letra_menor_nao_e_titulo_e_razao_social_no_fim_e(self):
         def d(p):
             prosa(p, 80, 12)

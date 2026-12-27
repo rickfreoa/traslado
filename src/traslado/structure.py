@@ -66,8 +66,10 @@ def _na_folha(page: Any, corpo: tuple[float, bool, int]) -> tuple[float, bool, f
     # Tabela em letra menor no meio do texto comum não rebaixa o corpo: só a folha quase toda em letra menor.
     comum = sum(len(s["text"].strip()) for b in page.blocks if b.kind == "text" for ln in b.lines or [] for s in _visiveis(ln)
                 if s["size"] >= corpo[0] - .6)
-    menor = local[0] < corpo[0] and comum < .1 * local[2]
-    return local[0] if local[0] > corpo[0] and local[2] >= 500 else corpo[0], corpo[1], local[0] if menor else corpo[0]
+    if local[0] < corpo[0] and comum >= .1 * local[2]:
+        return corpo[0], corpo[1], corpo[0]
+    # Folha de texto corrido em outra letra tem corpo próprio; com pouco texto, só o negrito a mede por ela.
+    return local[0] if local[2] >= 500 else corpo[0], corpo[1], min(corpo[0], local[0])
 
 
 def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool] | None:
