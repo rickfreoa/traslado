@@ -64,8 +64,11 @@ def _na_folha(page: Any, corpo: tuple[float, bool, int]) -> tuple[float, bool, f
     if local is None:
         return corpo[0], corpo[1], corpo[0]
     # Tabela em letra menor no meio do texto comum não rebaixa o corpo: só a folha quase toda em letra menor.
-    comum = sum(len(s["text"].strip()) for b in page.blocks if b.kind == "text" for ln in b.lines or [] for s in _visiveis(ln)
-                if s["size"] >= corpo[0] - .6)
+    # Rubrica em maiúsculas não é texto comum.
+    comum = 0
+    for ln in (ln for b in page.blocks if b.kind == "text" for ln in b.lines or []):
+        texto = "".join(s["text"] for s in _visiveis(ln) if s["size"] >= corpo[0] - .6).strip()
+        comum += len(texto) if texto != texto.upper() else 0
     if local[0] < corpo[0] and comum >= .1 * local[2]:
         return corpo[0], corpo[1], corpo[0]
     # Folha de texto corrido em outra letra tem corpo próprio; com pouco texto, só o negrito a mede por ela.

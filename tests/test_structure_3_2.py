@@ -131,6 +131,15 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter([menor, maior], structure=True)
         self.assertEqual([x for x in md.splitlines() if x.startswith("##")], ["## DOS DEVERES DOS ADMINISTRADORES"])
 
+        def secoes(p):
+            for i, t in enumerate(("DA RESPONSABILIDADE DOS ADMINISTRADORES NA GESTAO DA COMPANHIA",
+                                   "DOS DEVERES DOS CONSELHEIROS NA FISCALIZACAO DOS ATOS DE GESTAO",
+                                   "DA RESPONSABILIDADE DOS ACIONISTAS NO EXERCICIO DO DIREITO DE VOTO")):
+                p.insert_text((40, 80 + 220 * i), t, fontsize=12)
+                prosa(p, 105 + 220 * i, 6, 40)
+        md, _, _ = self.converter([secoes, maior], structure=True)
+        self.assertEqual(sum(x.startswith("## ") for x in md.splitlines()), 3)
+
     def test_cabecalho_de_tabela_em_letra_menor_nao_e_titulo_e_razao_social_no_fim_e(self):
         def d(p):
             prosa(p, 80, 12)
