@@ -2,7 +2,9 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## 3.3.0 (26/12/2026)
+## 3.3.1 (26/12/2026)
+
+Primeira publicação da série 3.3. A tag `v3.3.0` existe, mas não gerou release nem pacote; o código é o mesmo, salvo o número da versão.
 
 - EPUB 2 e 3 com leitor próprio (`src/traslado/epub.py`), só com a biblioteca padrão: ordem de leitura, títulos,
   listas, citações, tabelas, imagens e notas ligadas; paginação do impresso em `details.print_page`; DRM recusado.
