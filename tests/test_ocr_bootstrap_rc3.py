@@ -181,12 +181,12 @@ class OcrBootstrapRC3(unittest.TestCase):
                 actual = self.responses(code)
                 self.assertEqual((actual['status'], actual['calls'], actual['waits']), (code, 1, []))
 
-    def test_persistent_download_failure_ends_after_four_attempts(self):
-        actual = self.responses(503, 503, 503, 503)
-        self.assertEqual((actual['status'], actual['calls'], actual['waits']), (503, 4, [5, 15, 30]))
-        actual = self.responses(None, None, None, None)
+    def test_persistent_download_failure_ends_after_six_attempts(self):
+        actual = self.responses(*[503] * 6)
+        self.assertEqual((actual['status'], actual['calls'], actual['waits']), (503, 6, [5, 15, 30, 60, 120]))
+        actual = self.responses(*[None] * 6)
         self.assertIn('CONNECTION_LOST', actual['failure'])
-        self.assertEqual((actual['calls'], actual['waits']), (4, [5, 15, 30]))
+        self.assertEqual((actual['calls'], actual['waits']), (6, [5, 15, 30, 60, 120]))
 
     def test_downloaded_bytes_still_checked_after_response(self):
         asset = dict(self.lock['assets'][0], bytes=9)

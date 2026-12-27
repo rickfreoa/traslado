@@ -2,6 +2,10 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## Não lançada
+
+- Instalador: a espera por servidor de download sobrecarregado (503 e semelhantes) sobe de 50 segundos para quase 4 minutos, em seis tentativas; `install.sh` passa a repetir o download com `curl`.
+
 ## 3.3.1 (26/12/2026)
 
 Primeira publicação da série 3.3. A tag `v3.3.0` existe, mas não gerou release nem pacote; o código é o mesmo, salvo o número da versão.

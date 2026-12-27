@@ -117,7 +117,7 @@ download_https() {
     esac
     mkdir -p "$(dirname "$dest")"
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "$url" -o "$dest" || exit 1
+        curl -fsSL --retry 5 "$url" -o "$dest" || exit 1
     elif command -v wget >/dev/null 2>&1; then
         wget -qO "$dest" "$url" || exit 1
     else

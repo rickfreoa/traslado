@@ -107,7 +107,7 @@ function Get-OcrLockedFile([string]$Path, $Specification) {
 function Get-OcrResponse($Client, [Uri]$Uri) {
     # Retry only server overload and connection failures; the caller still checks status, size and SHA256.
     # shortcut: a transfer cut after the headers is not retried; extend this if that failure shows up.
-    foreach ($wait in @(5, 15, 30, 0)) {
+    foreach ($wait in @(5, 15, 30, 60, 120, 0)) {
         $response = $null
         try { $response = $Client.GetAsync($Uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult() }
         catch { if ($wait -eq 0) { throw } }
