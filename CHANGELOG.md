@@ -2,9 +2,9 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## Não lançada
+## 3.4.0 (27/12/2026)
 
-- `--structure`: títulos em documento jurídico. Deixam de virar título o cabeçalho repetido, o rótulo de ficha ("Relatora:"), "Art. 11" com o texto ao lado e a linha de sumário; passam a virar o título em anexo de letra menor, em versalete, o item longo numerado em negrito e o de documento com muito negrito. Sem a opção, a saída não muda.
+- `--structure`: títulos em documento jurídico. Deixam de virar título o cabeçalho repetido, o rótulo de ficha ("Relatora:"), "Art. 11" com o texto ao lado, a linha de sumário e o texto comum de voto com muita nota de rodapé. Passam a virar o título em anexo de letra menor, em versalete, o item longo numerado em negrito, o que termina em razão social ("S.A.", "Inc.") e o de documento com muito negrito. Em 30 páginas de 15 documentos públicos brasileiros, anotadas antes da medição: precisão de 0,76 para 0,93 e cobertura de 0,47 para 0,57. Sem a opção, a saída não muda.
 - Instalador: a espera por servidor de download sobrecarregado (503 e semelhantes) sobe de 50 segundos para quase 4 minutos, em seis tentativas; `install.sh` passa a repetir o download com `curl`.
 
 ## 3.3.1 (26/12/2026)
