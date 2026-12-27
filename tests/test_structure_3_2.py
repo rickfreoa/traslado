@@ -111,6 +111,14 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter(d, structure=True)
         self.assertNotIn("##", md)
 
+    def test_rubrica_extensa_em_documento_curto_continua_titulo(self):
+        def d(p):
+            p.insert_text((40, 100), "DA RESPONSABILIDADE DOS ADMINISTRADORES NA GESTAO DA COMPANHIA", fontname="hebo", fontsize=12)
+            p.insert_text((40, 135), "O conselho deve examinar os documentos e deliberar sobre a proposta.", fontsize=10)
+            p.insert_text((40, 150), "Os administradores devem informar os acionistas.", fontsize=10)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertIn("## DA RESPONSABILIDADE DOS ADMINISTRADORES", md)
+
     def test_cabecalho_de_tabela_em_letra_menor_nao_e_titulo_e_razao_social_no_fim_e(self):
         def d(p):
             prosa(p, 80, 12)

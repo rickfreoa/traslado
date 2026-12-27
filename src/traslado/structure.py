@@ -50,7 +50,10 @@ def _corpo(pages: list) -> tuple[float, bool, int] | None:
     if not pesos:
         return None
     # Voto e parecer têm quase tanta nota de rodapé quanto texto: entre tamanhos de peso comparável, o corpo é o maior.
-    corpo = max(t for t in pesos if pesos[t] >= .5 * max(pesos.values()))
+    # Rubrica também pode pesar: o tamanho maior só ganha com mil letras, a maior parte sem negrito.
+    corpo = max(pesos, key=lambda t: (pesos[t], -t))
+    piso = max(.5 * pesos[corpo], 1000)
+    corpo = max([corpo, *(t for t, n in pesos.items() if n >= piso and negritos.get(t, 0) < .5 * n)])
     return corpo, negritos.get(corpo, 0) <= .7 * pesos[corpo], pesos[corpo]
 
 
