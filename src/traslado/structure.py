@@ -8,6 +8,7 @@ caracteres contém por inteiro (conferência em pdf.py).
 """
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from dataclasses import replace
 from statistics import median
 from typing import Any
@@ -138,12 +139,12 @@ def _corridos(document: Document) -> set[int]:
     return saida
 
 
-def _rotulo(block: Block, direita: dict[int, float]) -> bool:
-    """"Relator:" ou "Art. 11" com o texto ao lado, na mesma linha, não é título."""
+def _rotulo(block: Block, linhas: dict[int, list[float]]) -> bool:
+    """"Relator:" ou "Art. 11" com o texto logo ao lado (até 150 pontos; além disso é outra coluna) não é título."""
     if not block.bbox or not (block.text.rstrip().endswith(":") or _SO_ARTIGO.fullmatch(block.text)):
         return False
-    y = int(block.bbox[1])
-    return any(direita.get(k, -1.) >= block.bbox[2] for k in range(y - 4, y + 5))
+    y, x = int(block.bbox[1]), block.bbox[2]
+    return any(bisect_left(xs, x) < bisect_right(xs, x + 150) for k in range(y - 4, y + 5) if (xs := linhas.get(k)))
 
 
 def titulos(document: Document) -> None:
@@ -166,13 +167,15 @@ def titulos(document: Document) -> None:
         if page.route == "ocr":
             continue
         corpo = _na_folha(page, geral)
-        direita: dict[int, float] = {}  # por altura, o bloco que começa mais à direita
+        lados: dict[int, list[float]] = {}  # por altura, onde começa cada bloco
         for b in page.blocks:
             if b.bbox:
-                direita[int(b.bbox[1])] = max(direita.get(int(b.bbox[1]), -1.), b.bbox[0])
+                lados.setdefault(int(b.bbox[1]), []).append(b.bbox[0])
+        for xs in lados.values():
+            xs.sort()
         for block in page.blocks:
             if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
-                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, direita)):
+                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, lados)):
                 continue
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}

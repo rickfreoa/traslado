@@ -93,6 +93,15 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter(d, structure=True)
         self.assertNotIn("##", md)
 
+    def test_titulo_com_dois_pontos_ao_lado_de_outra_coluna_continua_titulo(self):
+        def d(p):
+            p.insert_text((40, 120), "Direitos dos acionistas:", fontname="hebo", fontsize=10)
+            for x, y in ((330, 120), (40, 140)):
+                for k in range(20):
+                    p.insert_text((x, y + 13 * k), CORPO[:45], fontsize=10)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertIn("## Direitos dos acionistas:", md)
+
     def test_titulo_em_anexo_de_letra_menor_e_corpo_de_letra_maior(self):
         def anexo(p):
             p.insert_text((60, 100), "ANEXO I", fontname="hebo", fontsize=8)
