@@ -113,19 +113,37 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
 
 def _corridos(document: Document) -> set[int]:
     """Cabeçalho ou rodapé: o mesmo texto na mesma altura de três ou mais folhas."""
-    lugares: dict[str, list[tuple[int, float, int]]] = {}
+    lugares: dict[str, list[tuple[float, int, int]]] = {}
     for folha, page in enumerate(document.pages):
         for b in page.blocks:
             if b.kind == "text" and b.bbox and len(b.text) <= 160:
-                lugares.setdefault("".join(b.text.split()).lower(), []).append((folha, b.bbox[1], id(b)))
-    return {i for iguais in lugares.values() if len(iguais) >= 3
-            for _, y, i in iguais if len({f for f, outro, _ in iguais if abs(outro - y) <= 3}) >= 3}
+                lugares.setdefault("".join(b.text.split()).lower(), []).append((b.bbox[1], folha, id(b)))
+    saida = set()
+    for iguais in lugares.values():
+        iguais.sort()
+        inicio = fim = 0
+        folhas: dict[int, int] = {}  # janela de 3 pontos para cada lado: um cabeçalho em 2.000 folhas não custa 2.000²
+        for y, _, i in iguais:
+            while fim < len(iguais) and iguais[fim][0] <= y + 3:
+                folhas[iguais[fim][1]] = folhas.get(iguais[fim][1], 0) + 1
+                fim += 1
+            while iguais[inicio][0] < y - 3:
+                f = iguais[inicio][1]
+                folhas[f] -= 1
+                if not folhas[f]:
+                    del folhas[f]
+                inicio += 1
+            if len(folhas) >= 3:
+                saida.add(i)
+    return saida
 
 
-def _rotulo(block: Block, page: Any) -> bool:
+def _rotulo(block: Block, direita: dict[int, float]) -> bool:
     """"Relator:" ou "Art. 11" com o texto ao lado, na mesma linha, não é título."""
-    return bool(block.bbox and (block.text.rstrip().endswith(":") or _SO_ARTIGO.fullmatch(block.text)) and any(
-        b is not block and b.bbox and b.bbox[0] >= block.bbox[2] and abs(b.bbox[1] - block.bbox[1]) <= 4 for b in page.blocks))
+    if not block.bbox or not (block.text.rstrip().endswith(":") or _SO_ARTIGO.fullmatch(block.text)):
+        return False
+    y = int(block.bbox[1])
+    return any(direita.get(k, -1.) >= block.bbox[2] for k in range(y - 4, y + 5))
 
 
 def titulos(document: Document) -> None:
@@ -148,9 +166,13 @@ def titulos(document: Document) -> None:
         if page.route == "ocr":
             continue
         corpo = _na_folha(page, geral)
+        direita: dict[int, float] = {}  # por altura, o bloco que começa mais à direita
+        for b in page.blocks:
+            if b.bbox:
+                direita[int(b.bbox[1])] = max(direita.get(int(b.bbox[1]), -1.), b.bbox[0])
         for block in page.blocks:
             if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
-                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, page)):
+                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, direita)):
                 continue
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
