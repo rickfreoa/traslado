@@ -492,8 +492,15 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                         separadas: set[int] = set()
                         if options.structure:
                             partes = [separar(b, box) if b.kind == "text" and _intersects(b, box) else [b] for b in blocks]
-                            separadas = {id(b) for ps in partes if len(ps) > 1 for b in ps}  # a de fora só encosta na tabela
-                            blocks = [b for ps in partes for b in ps]
+                            soltas = {id(b) for ps in partes if len(ps) > 1 for b in ps}  # a de fora só encosta na tabela
+                            novos = [b for ps in partes for b in ps]
+                            # Tabela deduzida só do alinhamento não vale texto repetido: sem substituição exata, fica o texto.
+                            if strategy == "aligned_words" and (
+                                    any(b.kind == "text" and id(b) not in soltas and _intersects(b, box) and not _contained(b, box) for b in novos)
+                                    or Counter(c for b in novos if b.kind == "text" and _contained(b, box) for c in b.text if not c.isspace())
+                                    - Counter(c for row in rows for cell in row for c in cell if not c.isspace())):
+                                continue
+                            separadas, blocks = soltas, novos
                         if any(b.kind == "text" and id(b) not in separadas and _intersects(b, box) and not _contained(b, box) for b in blocks):
                             page.warnings.append("pdf_table_overlap_text_preserved_possible_duplication")
                         if any(b.kind == "table" and _intersects(b, box) for b in blocks):

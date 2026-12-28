@@ -20,7 +20,6 @@ from .model import Block, Document
 _MAIS = 1.5  # pontos acima do corpo para um tamanho valer como título
 _MARCADOR = re.compile(r"[•·▪■●○◦*]|[\-–—]\s*$")
 _LEGENDA = re.compile(r"(?:figur[ae]|fig\.|tabel[ae]|table|quadro|gráfico|chart|source|fonte|note|nota)\b[\s:.]*\d*", re.I)
-_SUMARIO = re.compile(r"(?:\.\s?){4,}\s*\d+\s*$")
 _ITEM = re.compile(r"\(?(?:[a-z]|[ivx]+|\d+(?:\.\d+)*)[.)]\s*\S|\d+(?:\.\d+)+\s+\S", re.I)
 _RAZAO_SOCIAL = re.compile(r"\b(?:S\.\s?A|S/A|LTDA|CIA|INC|CO|CORP|LTD)\.$", re.I)
 _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
@@ -36,10 +35,17 @@ _FRASE = re.compile(  # começa como oração ou tem verbo flexionado: não é n
     r"|.*\b(?:é|são|foi|foram|há|tem|têm|deve[m]?|pode[m]?|está|estão|fica[m]?|\w+(?:[aei]rá|[aei]rão))\b", re.S)
 _MARCADOR_SO = re.compile(r"\s*(?:\(?[a-z]{1,7}\)|\d+(?:\.\d+)*\.?)\s*")
 _NOME_NO_INICIO = re.compile(  # "2.9. Condições Suspensivas. A consumação…", "4. ORDEM DO DIA: Deliberar…", "MESA: Presidente…"
-    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*`\[\]<>\\\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
+    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*_~`\[\]<>\\\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
 _ABREVIADO = re.compile(r"(?:Exm[oa]|Ilm[oa]|Prof[a]?|Des[a]?|Art|Arts)$", re.I)
 _NUMERO = re.compile(r"(?:R\$)?[(\-–]?(?:R\$)?\d[\d.,]*%?\)?|[-–—]|n/?a", re.I)  # sobre texto sem espaços
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
+
+
+def _sumario(texto: str) -> bool:
+    """Linha de sumário: pontilhado e número da página no fim. Sem regex, que tornaria ao pontilhado a cada ponto."""
+    t = texto.rstrip()
+    antes = t.rstrip("0123456789")
+    return antes != t and (antes[len(antes.rstrip(". \t\n\xa0")):].count(".") >= 4)
 
 
 def _visiveis(linha: dict) -> list[dict]:
@@ -111,13 +117,13 @@ def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool
     longo = negrito and _ITEM.match(t)
     return (linhas <= (6 if longo else 3) and 3 <= len(t) <= (500 if longo else 160) and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
             and (not t.endswith((".", ";", ",")) or _RAZAO_SOCIAL.search(t))) and not (
-            _LEGENDA.match(t) or _MARCADOR.match(t) or _SUMARIO.search(t) or re.search(r"^:|\n\s*:", texto))
+            _LEGENDA.match(t) or _MARCADOR.match(t) or _sumario(t) or re.search(r"^:|\n\s*:", texto))
 
 
 def _divisao(linhas: list[str]) -> int:
     """Quantas linhas, a partir da primeira, formam "CAPÍTULO I / DA DENOMINAÇÃO E SEDE"; 0 se não for divisão."""
     m = _DIVISAO.fullmatch(linhas[0].strip()) if linhas else None
-    if m is None or not linhas[0].strip()[0].isupper() or linhas[0].rstrip().endswith((",", ";")) or _SUMARIO.search(linhas[0]):
+    if m is None or not linhas[0].strip()[0].isupper() or linhas[0].rstrip().endswith((",", ";")) or _sumario(linhas[0]):
         return 0
     nome = m[2].strip()
     if nome and (not nome[0].isupper() or re.search(r"\s\d+$", nome) or len(nome) > 120 or nome.endswith(".")):
@@ -151,11 +157,18 @@ def _parte(block: Block, linhas: list[dict], textos: list[str], g: list[int]) ->
 
 
 def separar(block: Block, caixa: list[float]) -> list[Block]:
-    """Bloco cortado pela tabela (legenda colada à primeira linha): as linhas de dentro e as de fora viram blocos próprios,
-    para o texto não sair duas vezes. Sem linha a linha exata, ou com linha a cavalo da borda, fica como está."""
+    """Bloco que a tabela corta (legenda colada à primeira linha): as linhas de dentro e as de fora viram blocos próprios,
+    para o texto não sair duas vezes. Linha é de dentro se o meio dela está na tabela e ela passa da borda em até 6 pontos
+    (espaço no fim da célula). Sem linha a linha exata, ou com linha que só em parte é da tabela, fica como está."""
     linhas, textos = _linha_a_linha(block)
-    dentro = [ln["bbox"][0] >= caixa[0] - 2 and ln["bbox"][2] <= caixa[2] + 2 and ln["bbox"][1] >= caixa[1] - 2 and ln["bbox"][3] <= caixa[3] + 2 for ln in linhas]
-    if not any(dentro) or all(dentro) or any(not d and _cruza(ln["bbox"], [caixa[0], caixa[1] + 1, caixa[2], caixa[3] - 1]) for d, ln in zip(dentro, linhas)):
+    dentro = []
+    for ln in linhas:
+        x0, y0, x1, y1 = ln["bbox"]
+        meio = caixa[1] <= (y0 + y1) / 2 <= caixa[3] and min(x1, caixa[2]) > max(x0, caixa[0])
+        if meio and not (x0 >= caixa[0] - 6 and x1 <= caixa[2] + 6):
+            return [block]
+        dentro.append(meio)
+    if not any(dentro):
         return [block]
     grupos: list[list[int]] = []
     for i, d in enumerate(dentro):
@@ -163,7 +176,12 @@ def separar(block: Block, caixa: list[float]) -> list[Block]:
             grupos[-1].append(i)
         else:
             grupos.append([i])
-    return [_parte(block, linhas, textos, g) for g in grupos]
+    partes = [_parte(block, linhas, textos, g) for g in grupos]
+    for parte, g in zip(partes, grupos):
+        if dentro[g[0]]:
+            b = parte.bbox
+            parte.bbox = [max(b[0], caixa[0]), max(b[1], caixa[1]), min(b[2], caixa[2]), min(b[3], caixa[3])]
+    return partes
 
 
 def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
@@ -175,6 +193,8 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
     i = 0
     while i < len(linhas):  # divisão no começo do bloco ou depois de frase encerrada; no meio da frase é só remissão
         n = _divisao(textos[i:i + 4]) if i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":")) or estilos[i - 1] else 0
+        if not n and _DE_ATA.fullmatch(textos[i].strip()) and (i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":"))):
+            n = 1
         for k in range(i, i + n):
             estilos[k] = estilos[k] or (corpo[0], False)
         i += n or 1
@@ -250,7 +270,9 @@ def titulos(document: Document) -> None:
                 lados.setdefault(int(b.bbox[1]), []).append(b.bbox[0])
         for xs in lados.values():
             xs.sort()
+        sem_nome = None  # "CAPÍTULO I" sozinho: o nome pode vir no bloco seguinte
         for block in page.blocks:
+            acima, sem_nome = sem_nome, None
             if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
                     or getattr(block, "line_dirs", None) or id(block) in corridos
                     or (_rotulo(block, lados) and not _DE_ATA.fullmatch(block.text.strip()))):
@@ -258,7 +280,11 @@ def titulos(document: Document) -> None:
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
             divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
-            if (divisao and divisao == len(linhas)) or _DE_ATA.fullmatch(block.text.strip()):
+            if divisao == 1 == len(linhas) and not _DIVISAO.fullmatch(block.text.strip())[2]:
+                sem_nome = block
+            nomeia = (acima is not None and acima.bbox and block.bbox and 0 <= block.bbox[1] - acima.bbox[3] <= 3 * corpo[0]
+                      and block.text == block.text.upper() and not _ITEM.match(block.text.strip()) and _texto_de_titulo(block.text, len(linhas)))
+            if (divisao and divisao == len(linhas)) or nomeia or _DE_ATA.fullmatch(block.text.strip()):
                 achados.append((block, max([corpo[0], *(e[0] for e in estilos if e)]), bool(estilos) and all(e and e[1] for e in estilos)))
                 continue
             if None in estilos or not estilos or not _texto_de_titulo(block.text, len(linhas), all(e[1] for e in estilos)):
@@ -284,7 +310,7 @@ def _nome_da_clausula(block: Block, anterior: Block | None = None) -> list[Block
              and abs(anterior.bbox[1] - block.bbox[1]) <= 4 and anterior.bbox[2] <= block.bbox[0] + 1)
     prefixo = anterior.text.strip() + " " if solto else ""
     m = _NOME_NO_INICIO.match(prefixo + block.text.lstrip())
-    if m is None:
+    if m is None or re.search(r"\n\s*\n", m[0]):  # linha em branco encerraria o negrito
         return [block]
     if not m["ata"]:
         nome = " ".join(m["nome"].split())

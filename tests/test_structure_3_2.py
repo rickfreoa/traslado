@@ -117,28 +117,43 @@ class Estrutura(unittest.TestCase):
         self.assertIn("| Total do ativo circulante da companhia | 86.135 | 42.936 |", md)
 
     def test_legenda_colada_a_tabela_nao_repete_a_primeira_linha(self):
-        def d(p):
-            p.insert_text((60, 207), "Legenda", fontsize=10)
-            for k, linha in enumerate((("Rotulo longo de caixa", "1", "2"), ("Rotulo longo de clientes", "3", "4"), ("Rotulo longo de estoques", "5", "6"))):
-                for x, t in zip((60, 350, 450), linha):
-                    p.insert_text((x, 220 + 26 * k), t, fontsize=10)
-        md, doc, _ = self.converter(d, structure=True)
-        self.assertEqual([md.count(t) for t in ("Legenda", "longo de caixa", "longo de clientes", "longo de estoques")], [1, 1, 1, 1])
-        self.assertIn("| Rotulo longo de caixa | 1 | 2 |", md)
-        self.assertFalse(any("duplication" in w for w in doc["pages"][0]["warnings"]))
+        for y, fim in ((207, ""), (208, ""), (210, ""), (207, " "), (207, "     ")):
+            def d(p):
+                p.insert_text((60, y), "Legenda", fontsize=10)
+                for k, linha in enumerate((("Rotulo longo de caixa", "1", "2"), ("Rotulo longo de clientes", "3", "4"), ("Rotulo longo de estoques", "5", "6"))):
+                    for x, t in zip((60, 350, 450), linha):
+                        p.insert_text((x, 220 + 26 * k), t + fim, fontsize=10)
+            md, doc, _ = self.converter(d, structure=True)
+            with self.subTest(y=y, fim=fim):
+                self.assertEqual([md.count(t) for t in ("Legenda", "longo de caixa", "longo de clientes", "longo de estoques")], [1, 1, 1, 1])
+                self.assertFalse(any("duplication" in w for w in doc["pages"][0]["warnings"]))
+                if len(fim) < 2:
+                    self.assertIn("| Rotulo longo de caixa | 1 | 2 |", md)
 
     def test_achados_da_revisao_da_3_5_0(self):
         import time
-        from traslado.structure import _descida, _dividir, _nome_da_clausula, _numerica
+        from traslado.structure import _descida, _dividir, _divisao, _nome_da_clausula, _numerica
         self.assertTrue(_descida(["TİTULO I", "CAPÍTULO I", "SEÇÃO I", "1. Objeto"]))  # İ (U+0130) casa com i em re.I
-        for t in ("2.9. Condições [Suspensivas. A consumação](url) depende.", "2.9. NADA FOI PAGO. O saldo segue."):
+        for t in ("2.9. Condições [Suspensivas. A consumação](url) depende.", "2.9. Condições _Suspensivas. A consumação_ depende.",
+                  "2.9. Condições\n \nSuspensivas. A consumação depende.", "2.9. NADA FOI PAGO. O saldo segue."):
             self.assertEqual(len(_nome_da_clausula(Block("text", t, engine="pymupdf"))), 1, t)
         n = 40000
         linha = {"bbox": [0, 0, 1, 1], "spans": [{"text": "Texto comum.", "size": 10, "flags": 0, "font": "helv"}]}
         inicio = time.perf_counter()
+        _divisao(["CAPÍTULO I " + "." * n + "X"])
         _dividir(Block("text", "\n".join(["Texto comum."] * n), lines=[linha] * n), (10, True, 10))
         _numerica([[[0, 0, 1, 1, "a"]] + [[0, 0, 1, 1, "R$" + "\u2003" * n + "X"]] * 4])
         self.assertLess(time.perf_counter() - inicio, 3)  # quadrático levava mais de 5 s só na primeira
+
+    def test_nome_do_capitulo_em_outro_bloco_e_relatorio_colado_ao_texto(self):
+        def d(p):
+            p.insert_text((220, 100), "CAPÍTULO I", fontsize=10)
+            p.insert_text((160, 126), "DA DENOMINAÇÃO, SEDE E OBJETO", fontsize=10)
+            prosa(p, 180)
+            p.insert_text((60, 300), "RELATÓRIO\n" + CORPO, fontsize=10)
+        md, doc, _ = self.converter(d, structure=True)
+        for t in ("CAPÍTULO I", "DA DENOMINAÇÃO, SEDE E OBJETO", "RELATÓRIO"):
+            self.assertRegex(md, rf"\n## [^\n]*{t}")
 
     def test_capitulo_secao_e_itens_seguidos_nao_sao_sumario(self):
         from traslado.structure import _descida
