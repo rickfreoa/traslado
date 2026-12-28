@@ -479,7 +479,7 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
             if options.tables and (len(drawings) >= 3 or options.structure):
                 try:
                     if options.structure:
-                        from .structure import tabelas
+                        from .structure import separar, tabelas
                         detected = tabelas(source)
                     else:
                         detected = ((table.bbox, [["" if c is None else str(c) for c in row] for row in table.extract()],
@@ -489,7 +489,12 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                         if sum(len(r) for r in rows) > options.max_cells:
                             raise ConversionError('resource_limit', "Tabela excede limite de células")
                         box = finite_box(table_box)
-                        if any(b.kind == "text" and _intersects(b, box) and not _contained(b, box) for b in blocks):
+                        separadas: set[int] = set()
+                        if options.structure:
+                            partes = [separar(b, box) if b.kind == "text" and _intersects(b, box) else [b] for b in blocks]
+                            separadas = {id(b) for ps in partes if len(ps) > 1 for b in ps}  # a de fora só encosta na tabela
+                            blocks = [b for ps in partes for b in ps]
+                        if any(b.kind == "text" and id(b) not in separadas and _intersects(b, box) and not _contained(b, box) for b in blocks):
                             page.warnings.append("pdf_table_overlap_text_preserved_possible_duplication")
                         if any(b.kind == "table" and _intersects(b, box) for b in blocks):
                             page.warnings.append("pdf_overlapping_table_regions_need_review")

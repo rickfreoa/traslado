@@ -36,9 +36,9 @@ _FRASE = re.compile(  # começa como oração ou tem verbo flexionado: não é n
     r"|.*\b(?:é|são|foi|foram|há|tem|têm|deve[m]?|pode[m]?|está|estão|fica[m]?|\w+(?:[aei]rá|[aei]rão))\b", re.S)
 _MARCADOR_SO = re.compile(r"\s*(?:\(?[a-z]{1,7}\)|\d+(?:\.\d+)*\.?)\s*")
 _NOME_NO_INICIO = re.compile(  # "2.9. Condições Suspensivas. A consumação…", "4. ORDEM DO DIA: Deliberar…", "MESA: Presidente…"
-    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*`\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
+    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*`\[\]<>\\\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
 _ABREVIADO = re.compile(r"(?:Exm[oa]|Ilm[oa]|Prof[a]?|Des[a]?|Art|Arts)$", re.I)
-_NUMERO = re.compile(r"(?:R\$\s*)?[(\-–]?\s*(?:R\$\s*)?\d[\d.,]*\s*%?\)?|[-–—]|n/?a", re.I)
+_NUMERO = re.compile(r"(?:R\$)?[(\-–]?(?:R\$)?\d[\d.,]*%?\)?|[-–—]|n/?a", re.I)  # sobre texto sem espaços
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
 
 
@@ -135,16 +135,46 @@ def _ao_lado(a: list[float], b: list[float], vao: float) -> bool:
     return min(a[3], b[3]) > max(a[1], b[1]) and max(a[0], b[0]) - min(a[2], b[2]) > vao
 
 
-def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
-    """Separa as linhas de título coladas ao parágrafo pelo extrator. Sem linha a linha exata, o bloco fica como está."""
+def _linha_a_linha(block: Block) -> tuple[list[dict], list[str]]:
+    """Linhas do extrator e do texto, uma a uma; vazias se não coincidirem exatamente."""
     linhas = [ln for ln in block.lines or [] if "".join(s["text"] for s in ln["spans"]).strip()]
     textos = [t for t in block.text.split("\n") if t.strip()]
-    if len(linhas) < 2 or [t.split() for t in textos] != ["".join(s["text"] for s in ln["spans"]).split() for ln in linhas]:
+    if [t.split() for t in textos] != ["".join(s["text"] for s in ln["spans"]).split() for ln in linhas]:
+        return [], []
+    return linhas, textos
+
+
+def _parte(block: Block, linhas: list[dict], textos: list[str], g: list[int]) -> Block:
+    caixas = [linhas[i]["bbox"] for i in g]
+    return replace(block, text="\n".join(textos[i] for i in g).strip(), lines=[linhas[i] for i in g], details=dict(block.details),
+                   bbox=[min(c[0] for c in caixas), min(c[1] for c in caixas), max(c[2] for c in caixas), max(c[3] for c in caixas)])
+
+
+def separar(block: Block, caixa: list[float]) -> list[Block]:
+    """Bloco cortado pela tabela (legenda colada à primeira linha): as linhas de dentro e as de fora viram blocos próprios,
+    para o texto não sair duas vezes. Sem linha a linha exata, ou com linha a cavalo da borda, fica como está."""
+    linhas, textos = _linha_a_linha(block)
+    dentro = [ln["bbox"][0] >= caixa[0] - 2 and ln["bbox"][2] <= caixa[2] + 2 and ln["bbox"][1] >= caixa[1] - 2 and ln["bbox"][3] <= caixa[3] + 2 for ln in linhas]
+    if not any(dentro) or all(dentro) or any(not d and _cruza(ln["bbox"], [caixa[0], caixa[1] + 1, caixa[2], caixa[3] - 1]) for d, ln in zip(dentro, linhas)):
+        return [block]
+    grupos: list[list[int]] = []
+    for i, d in enumerate(dentro):
+        if grupos and dentro[i - 1] == d:
+            grupos[-1].append(i)
+        else:
+            grupos.append([i])
+    return [_parte(block, linhas, textos, g) for g in grupos]
+
+
+def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
+    """Separa as linhas de título coladas ao parágrafo pelo extrator. Sem linha a linha exata, o bloco fica como está."""
+    linhas, textos = _linha_a_linha(block)
+    if len(linhas) < 2:
         return [block]
     estilos = [_estilo(ln, corpo) for ln in linhas]
     i = 0
     while i < len(linhas):  # divisão no começo do bloco ou depois de frase encerrada; no meio da frase é só remissão
-        n = _divisao(textos[i:]) if i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":")) or estilos[i - 1] else 0
+        n = _divisao(textos[i:i + 4]) if i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":")) or estilos[i - 1] else 0
         for k in range(i, i + n):
             estilos[k] = estilos[k] or (corpo[0], False)
         i += n or 1
@@ -156,13 +186,7 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
             grupos.append([i])
     if len(grupos) < 2 or not any(estilos[g[0]] and _texto_de_titulo(" ".join(textos[i] for i in g), len(g), estilos[g[0]][1]) for g in grupos):
         return [block]
-    saida = []
-    for g in grupos:
-        caixas = [linhas[i]["bbox"] for i in g]
-        novo = replace(block, text="\n".join(textos[i] for i in g).strip(), lines=[linhas[i] for i in g], details=dict(block.details),
-                       bbox=[min(c[0] for c in caixas), min(c[1] for c in caixas), max(c[2] for c in caixas), max(c[3] for c in caixas)])
-        saida.append(novo)
-    return saida
+    return [_parte(block, linhas, textos, g) for g in grupos]
 
 
 def _corridos(document: Document) -> set[int]:
@@ -268,7 +292,7 @@ def _nome_da_clausula(block: Block, anterior: Block | None = None) -> list[Block
         cheias = [p for p in re.findall(r"[^\W\d_]+", nome) if len(p) > 3]
         solta = re.fullmatch(r"\d+\.", m["n"]) and not re.fullmatch(_RUBRICAS, nome.upper())  # "1. Fulano. Obra": nota ou bibliografia
         if (len(nome.split()) > 14 or not nome[0].isupper() or _ABREVIADO.search(nome) or not cheias
-                or not (maiusculas or _realcado(block, m["nome"]) or not solta and (all(p[0].isupper() for p in cheias)
+                or maiusculas and _FRASE.match(nome.capitalize()) or not (maiusculas or _realcado(block, m["nome"]) or not solta and (all(p[0].isupper() for p in cheias)
                                                                                     or len(nome.split()) <= 10 and not _FRASE.match(nome)))):
             return [block]
     texto, fim = block.text.lstrip(), m.end() - len(prefixo)
@@ -342,7 +366,7 @@ def _descida(textos: list[str]) -> bool:
     for t in textos:
         d, n = _DIVISAO.match(t), re.match(r"\s*(\d+(?:\.\d+)*)[.\s]", t)
         if d:
-            niveis.append(("LIVRO", "TITULO", "CAPITULO", "SECAO", "SUBSECAO").index(d[1].upper().translate(str.maketrans("ÍÇÃ", "ICA"))))
+            niveis.append(next(i for i, inicio in enumerate(("L", "T", "C", "SE", "")) if d[1].upper().startswith(inicio)))
         elif n:
             niveis.append(5 + n[1].rstrip(".").count("."))
     return len(niveis) >= 2 and len(textos) <= 8 and all(a < b for a, b in zip(niveis, niveis[1:]))
@@ -435,7 +459,7 @@ def _prosa(segs: list[list]) -> bool:
 
 
 def _numerica(linhas: list[list[list]]) -> bool:
-    demais = [s[4].strip() for segs in linhas for s in segs[1:]]
+    demais = ["".join(s[4].split()) for segs in linhas for s in segs[1:]]
     return len(demais) >= 4 and sum(bool(_NUMERO.fullmatch(t)) for t in demais) >= .7 * len(demais)
 
 
