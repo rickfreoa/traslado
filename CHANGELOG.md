@@ -9,7 +9,9 @@ Só na opção `--structure`; sem ela, a saída não muda.
 - **Nome de cláusula em destaque.** O nome que abre o parágrafo ("2.9. Condições Suspensivas. A consumação…", "MESA: …") sai em negrito, na mesma linha do texto, sem virar título. No `document.json`, é bloco próprio, com `details.run_in_heading`; no modelo v2, `run_in_heading: true`. As marcas `**` ficam fora do intervalo do bloco, como o `#` dos títulos. Decide por letra e vocabulário: nome apenas sublinhado é reconhecido pelo texto, não pelo traço.
 - **Títulos sem negrito.** "CAPÍTULO I" e o nome que o segue, "RELATÓRIO", "VOTO" e as rubricas de ata sozinhas na linha ("PRESENTES:") passam a título. Capítulo, seção e item seguidos deixam de ser tomados por sumário.
 - **Deixam de ser título** o marcador sem texto ("(iii)"), a função de quem assina ("Presidente"), "Total" e "Saldo", o texto todo entre parênteses e a fala em julgamento ("O EXMO. SR. MINISTRO …:").
-- **Tabela numérica sem fios**, com rótulo longo na primeira coluna ou linhas mais espaçadas, como em demonstração financeira.
+- **Tabela numérica sem fios**, com rótulo longo na primeira coluna ou linhas mais espaçadas, como em demonstração financeira. Tabela deduzida só do alinhamento é recusada quando não substitui exatamente o texto; antes, tabela e texto saíam repetidos, com aviso.
+- **Medição.** 48 páginas de 24 documentos públicos brasileiros não usados no desenvolvimento, anotadas antes, medidas uma vez. Nome de cláusula: 15 de 18 reconhecidos, nenhum indevido. Títulos: cobertura de 0,60 para 0,65 e precisão de 0,90 para 0,88 (F1 de 0,72 para 0,75); o erro novo, item de sumário em duas linhas, foi corrigido depois da medição, sem nova conta. Linhas de tabela certas: de 15 para 16, em 20.
+- **Limites conhecidos.** Título apenas sublinhado, título no meio de um bloco que o extrator uniu ao texto e segundo nome de cláusula no mesmo bloco ainda passam.
 
 ## 3.4.0 (27/12/2026)
 

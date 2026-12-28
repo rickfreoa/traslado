@@ -102,7 +102,8 @@ class Estrutura(unittest.TestCase):
         for t in ("5.1. Não se aplica o prazo. Os demais correm.", "5.2. Compete ao conselho convocar. A diretoria assiste.",
                   "5.3. Dividendos serão pagos em julho. O saldo fica retido.", "1. Comparato. O poder de controle.", "Valor Total da Emissão. O valor é certo."):
             self.assertIsNone(nome(t), t)
-        for t in ("(iii)", "Presidente", "Total", "O EXMO. SR. MINISTRO FULANO DE TAL (Relator):", "Presidente\nSecretário", "(Valores expressos em milhares de reais)"):
+        self.assertEqual(nome("8.5. Boa-fé; Nulidade. Este Contrato foi celebrado."), "8.5. Boa-fé; Nulidade.")
+        for t in ("(iii)", "(viii)\u200b", "Presidente", "Total", "O EXMO. SR. MINISTRO FULANO DE TAL (Relator):", "Presidente\nSecretário", "(Valores expressos em milhares de reais)"):
             self.assertFalse(_texto_de_titulo(t, 1, True), t)
         self.assertTrue(_texto_de_titulo("(iii) Forma de pagamento", 1, True))
 
@@ -188,6 +189,8 @@ class Estrutura(unittest.TestCase):
 
     def test_capitulo_secao_e_itens_seguidos_nao_sao_sumario(self):
         from traslado.structure import _descida
+        from traslado.structure import _divisao
+        self.assertEqual(_divisao(["CAPÍTULO I DA DENOMINAÇÃO E COMPOSIÇÃO DO", "FUNDO ........................ 3"]), 0)
         self.assertTrue(_descida(["CAPÍTULO I", "DO FUNDO", "SEÇÃO I", "1. Objeto"]))
         self.assertFalse(_descida(["CAPÍTULO I - A", "CAPÍTULO II - B", "CAPÍTULO III - C", "CAPÍTULO IV - D"]))
 

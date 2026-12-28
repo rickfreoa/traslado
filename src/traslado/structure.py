@@ -35,7 +35,7 @@ _FRASE = re.compile(  # começa como oração ou tem verbo flexionado: não é n
     r"|.*\b(?:é|são|foi|foram|há|tem|têm|deve[m]?|pode[m]?|está|estão|fica[m]?|\w+(?:[aei]rá|[aei]rão))\b", re.S)
 _MARCADOR_SO = re.compile(r"\s*(?:\(?[a-z]{1,7}\)|\d+(?:\.\d+)*\.?)\s*")
 _NOME_NO_INICIO = re.compile(  # "2.9. Condições Suspensivas. A consumação…", "4. ORDEM DO DIA: Deliberar…", "MESA: Presidente…"
-    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*_~`\[\]<>\\\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
+    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:*_~`\[\]<>\\\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
 _ABREVIADO = re.compile(r"(?:Exm[oa]|Ilm[oa]|Prof[a]?|Des[a]?|Art|Arts)$", re.I)
 _NUMERO = re.compile(r"(?:R\$)?[(\-–]?(?:R\$)?\d[\d.,]*%?\)?|[-–—]|n/?a", re.I)  # sobre texto sem espaços
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
@@ -111,7 +111,7 @@ def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool]
 
 def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool:
     """Até três linhas; o item numerado em negrito, próprio de formulário e proposta da administração, vai a seis."""
-    t = " ".join(texto.split())
+    t = " ".join(texto.replace("\u200b", " ").split())
     if _NUNCA.fullmatch(t) or all(_NUNCA.fullmatch(ln.strip()) for ln in texto.split("\n") if ln.strip()):
         return False
     longo = negrito and _ITEM.match(t)
@@ -130,6 +130,8 @@ def _divisao(linhas: list[str]) -> int:
         return 0  # "Capítulo II deste Regulamento", ou linha de sumário com a página
     if not (m[1].isupper() or nome or linhas[0].strip().istitle() or m[1].istitle()):
         return 0
+    if any(_sumario(t) for t in linhas[1:4]):
+        return 0  # item de sumário em duas linhas
     n = 1
     while n < min(4, len(linhas)) and (t := linhas[n].strip()) and t == t.upper() and sum(c.isalpha() for c in t) >= 3 and not _NUNCA.fullmatch(t) and not _DE_ATA.fullmatch(t) and not _DIVISAO.match(t) and not _ITEM.match(t):
         n += 1
