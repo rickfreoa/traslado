@@ -112,7 +112,7 @@ def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool]
 def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool:
     """Até três linhas; o item numerado em negrito, próprio de formulário e proposta da administração, vai a seis."""
     t = " ".join(texto.split())
-    if _NUNCA.fullmatch(t):
+    if _NUNCA.fullmatch(t) or all(_NUNCA.fullmatch(ln.strip()) for ln in texto.split("\n") if ln.strip()):
         return False
     longo = negrito and _ITEM.match(t)
     return (linhas <= (6 if longo else 3) and 3 <= len(t) <= (500 if longo else 160) and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))

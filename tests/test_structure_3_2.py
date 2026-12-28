@@ -102,7 +102,7 @@ class Estrutura(unittest.TestCase):
         for t in ("5.1. Não se aplica o prazo. Os demais correm.", "5.2. Compete ao conselho convocar. A diretoria assiste.",
                   "5.3. Dividendos serão pagos em julho. O saldo fica retido.", "1. Comparato. O poder de controle.", "Valor Total da Emissão. O valor é certo."):
             self.assertIsNone(nome(t), t)
-        for t in ("(iii)", "Presidente", "Total", "O EXMO. SR. MINISTRO FULANO DE TAL (Relator):", "(Valores expressos em milhares de reais)"):
+        for t in ("(iii)", "Presidente", "Total", "O EXMO. SR. MINISTRO FULANO DE TAL (Relator):", "Presidente\nSecretário", "(Valores expressos em milhares de reais)"):
             self.assertFalse(_texto_de_titulo(t, 1, True), t)
         self.assertTrue(_texto_de_titulo("(iii) Forma de pagamento", 1, True))
 
