@@ -160,7 +160,9 @@ def layout(document: Document) -> MarkdownLayout:
             parts.append(text)
             joined = not level and not getattr(previous, "level", None) and _native_continuation(previous, block, document.source_name)
             # The marker stays outside the block span: the span still maps to source text only.
-            separators.append(" " if joined else "\n\n" + "#" * level + " " if level else "\n\n")
+            # The same holds for a clause name opening its paragraph: "**2.9. Condições Suspensivas.** A consumação…".
+            before = "** " if previous is not None and previous.details.get("run_in_heading") else " " if joined else "\n\n"
+            separators.append(before + ("#" * level + " " if level else "**" if block.details.get("run_in_heading") else ""))
             if joined:
                 presentation += "+native_geometry_continuation"
             refs.append({"part": part, "page": page.number, "block": index,

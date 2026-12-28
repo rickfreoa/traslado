@@ -728,6 +728,10 @@
           "minimum": 0,
           "maximum": 1
         },
+        "run_in_heading": {
+          "const": true,
+          "description": "Nome que abre o paragrafo do bloco seguinte (clausula, rubrica de ata): nao e titulo; o Markdown o destaca na mesma linha. So com --structure."
+        },
         "line_confidence": {
           "type": "array",
           "minItems": 1,

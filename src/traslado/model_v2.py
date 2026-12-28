@@ -154,6 +154,8 @@ def para_v2(document: Document, rendered: MarkdownLayout) -> dict[str, Any]:
                                   "rows": (b.rows or []) if b.kind == "table" else b.rows, "warnings": []}
             if getattr(b, "asset", None) is not None:
                 nb["asset"] = b.asset
+            if (getattr(b, "details", None) or {}).get("run_in_heading"):
+                nb["run_in_heading"] = True
             if getattr(b, "line_confidence", None) is not None:
                 nb["line_confidence"] = b.line_confidence
             blocos.append(nb)
@@ -205,7 +207,8 @@ def _bloco_v1(b: dict[str, Any]) -> Block:
     role = {"body": "body", "furniture": "furniture"}.get(papel) if kind == "text" else None
     return Block(kind=kind, text=b["text"], bbox=b["bbox"], asset=b.get("asset"), engine=b["engine"],
                  rows=b.get("rows"), confidence=b.get("confidence"), role="body" if papel == "heading" else role,
-                 level=b.get("level") if papel == "heading" else None)
+                 level=b.get("level") if papel == "heading" else None,
+                 details={"run_in_heading": True} if b.get("run_in_heading") else {})
 
 
 def para_documento_v1(v2: dict[str, Any], original: Document) -> Document:

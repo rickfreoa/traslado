@@ -24,6 +24,14 @@ _SUMARIO = re.compile(r"(?:\.\s?){4,}\s*\d+\s*$")
 _ITEM = re.compile(r"\(?(?:[a-z]|[ivx]+|\d+(?:\.\d+)*)[.)]\s*\S|\d+(?:\.\d+)+\s+\S", re.I)
 _RAZAO_SOCIAL = re.compile(r"\b(?:S\.\s?A|S/A|LTDA|CIA|INC|CO|CORP|LTD)\.$", re.I)
 _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
+# Divisão de norma, estatuto ou contrato: vale como título mesmo sem negrito nem letra maior.
+_DIVISAO = re.compile(r"(LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+(?:[IVXLC]+|\d+|[ÚU]NIC[OA])\b\s*(?:[-–—.:]\s*)?(.*)", re.I | re.S)
+_RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
+_DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:")
+_NOME_NO_INICIO = re.compile(  # "2.9. Condições Suspensivas. A consumação…", "4. ORDEM DO DIA: Deliberar…", "MESA: Presidente…"
+    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,4}}\))\s+(?P<nome>[^\W\d_][^.:;*`\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
+_ABREVIADO = re.compile(r"(?:Exm[oa]|Ilm[oa]|Prof[a]?|Des[a]?|Art|Arts)$", re.I)
+_NUMERO = re.compile(r"(?:R\$\s*)?[(\-–]?\s*(?:R\$\s*)?\d[\d.,]*\s*%?\)?|[-–—]|n/?a", re.I)
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
 
 
@@ -97,6 +105,22 @@ def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool
             _LEGENDA.match(t) or _MARCADOR.match(t) or _SUMARIO.search(t) or re.search(r"^:|\n\s*:", texto))
 
 
+def _divisao(linhas: list[str]) -> int:
+    """Quantas linhas, a partir da primeira, formam "CAPÍTULO I / DA DENOMINAÇÃO E SEDE"; 0 se não for divisão."""
+    m = _DIVISAO.fullmatch(linhas[0].strip()) if linhas else None
+    if m is None or not linhas[0].strip()[0].isupper() or linhas[0].rstrip().endswith((",", ";")) or _SUMARIO.search(linhas[0]):
+        return 0
+    nome = m[2].strip()
+    if nome and (not nome[0].isupper() or re.search(r"\s\d+$", nome) or len(nome) > 120 or nome.endswith(".")):
+        return 0  # "Capítulo II deste Regulamento", ou linha de sumário com a página
+    if not (m[1].isupper() or nome or linhas[0].strip().istitle() or m[1].istitle()):
+        return 0
+    n = 1
+    while n < min(4, len(linhas)) and (t := linhas[n].strip()) and t == t.upper() and sum(c.isalpha() for c in t) >= 3 and not _DIVISAO.match(t) and not _ITEM.match(t):
+        n += 1
+    return n
+
+
 def _ao_lado(a: list[float], b: list[float], vao: float) -> bool:
     """Linhas na mesma altura e afastadas: títulos de colunas diferentes. Número e título da seção têm vão menor."""
     return min(a[3], b[3]) > max(a[1], b[1]) and max(a[0], b[0]) - min(a[2], b[2]) > vao
@@ -109,6 +133,12 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
     if len(linhas) < 2 or [t.split() for t in textos] != ["".join(s["text"] for s in ln["spans"]).split() for ln in linhas]:
         return [block]
     estilos = [_estilo(ln, corpo) for ln in linhas]
+    i = 0
+    while i < len(linhas):  # divisão no começo do bloco ou depois de frase encerrada; no meio da frase é só remissão
+        n = _divisao(textos[i:]) if i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":")) or estilos[i - 1] else 0
+        for k in range(i, i + n):
+            estilos[k] = estilos[k] or (corpo[0], False)
+        i += n or 1
     grupos: list[list[int]] = []
     for i, e in enumerate(estilos):
         if grupos and estilos[i - 1] == e and not (e and _ao_lado(linhas[i - 1]["bbox"], linhas[i]["bbox"], 3 * e[0])):
@@ -189,10 +219,15 @@ def titulos(document: Document) -> None:
             xs.sort()
         for block in page.blocks:
             if (block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or not block.lines
-                    or getattr(block, "line_dirs", None) or id(block) in corridos or _rotulo(block, lados)):
+                    or getattr(block, "line_dirs", None) or id(block) in corridos
+                    or (_rotulo(block, lados) and not _DE_ATA.fullmatch(block.text.strip()))):
                 continue
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
+            divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
+            if (divisao and divisao == len(linhas)) or _DE_ATA.fullmatch(block.text.strip()):
+                achados.append((block, max([corpo[0], *(e[0] for e in estilos if e)]), bool(estilos) and all(e and e[1] for e in estilos)))
+                continue
             if None in estilos or not estilos or not _texto_de_titulo(block.text, len(linhas), all(e[1] for e in estilos)):
                 continue
             achados.append((block, max(e[0] for e in estilos), all(e[1] for e in estilos)))
@@ -201,6 +236,44 @@ def titulos(document: Document) -> None:
     for block, t in marcados:
         block.role = "body"  # com --furniture off o papel viria vazio; o v2 devolve título sempre como corpo
         block.level = min(tamanhos.index(t) + 2, 6)  # o nível 1 é o nome do arquivo
+    for page in document.pages:
+        if page.route != "ocr":
+            page.blocks = [parte for b in page.blocks for parte in _nome_da_clausula(b)]
+
+
+def _nome_da_clausula(block: Block) -> list[Block]:
+    """Nome no começo do parágrafo não é título, mas orienta a leitura: vira bloco próprio, que o render põe em negrito
+    na mesma linha do texto. shortcut: nome só sublinhado e com minúsculas passa; exige ler os traços da folha."""
+    if block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or block.level or getattr(block, "line_dirs", None):
+        return [block]
+    m = _NOME_NO_INICIO.match(block.text)
+    if m is None:
+        return [block]
+    if not m["ata"]:
+        nome = " ".join(m["nome"].split())
+        maiusculas = nome == nome.upper()
+        cheias = [p for p in re.findall(r"[^\W\d_]+", nome) if len(p) > 3]
+        if (len(nome.split()) > 10 or not nome[0].isupper() or _ABREVIADO.search(nome) or not cheias
+                or m["fim"] == ":" and not maiusculas or not (all(p[0].isupper() for p in cheias) and not re.fullmatch(r"\d+\.", m["n"])
+                                                              or maiusculas or _realcado(block, m["nome"]))):
+            return [block]
+    nome, resto = replace(block, text=block.text[:m.end()].strip(), lines=None, details={**block.details, "run_in_heading": True}), block.text[m.end():].lstrip()
+    return [nome, replace(block, text=resto, details=dict(block.details))]
+
+
+def _realcado(block: Block, nome: str) -> bool:
+    """O nome está em negrito ou itálico e o texto que o segue não."""
+    spans = [s for ln in (block.lines or []) for s in _visiveis(ln)]
+    alvo, lido = "".join(nome.split()), ""
+    for k, s in enumerate(spans):
+        t = "".join(s["text"].split())
+        if alvo.startswith(t.lstrip("0123456789.()").rstrip(".:")) and len(t) > 2 or lido:
+            if not (_negrito([s]) or s["flags"] & 2):
+                return False
+            lido += t.lstrip("0123456789.()") if not lido else t
+            if len(lido.rstrip(".:")) >= len(alvo):
+                return lido.rstrip(".:") == alvo and any(not (_negrito([d]) or d["flags"] & 2) for d in spans[k + 1:])
+    return False
 
 
 def _juntar(document: Document, estilo: dict[int, tuple[Block, float, bool]]) -> dict[int, tuple[Block, float]]:
@@ -230,7 +303,7 @@ def _sem_listas(document: Document, marcados: dict[int, tuple[Block, float]]) ->
     saida, fila = [], []
 
     def fechar():
-        if len(fila) < 4:
+        if len(fila) < 4 or _descida([b.text for b, _ in fila]):
             saida.extend(fila)
         fila.clear()
 
@@ -246,6 +319,18 @@ def _sem_listas(document: Document, marcados: dict[int, tuple[Block, float]]) ->
             fila.append(m)
     fechar()
     return saida
+
+
+def _descida(textos: list[str]) -> bool:
+    """Capítulo, seção e item em sequência descem de nível; sumário e lista repetem o mesmo."""
+    niveis = []
+    for t in textos:
+        d, n = _DIVISAO.match(t), re.match(r"\s*(\d+(?:\.\d+)*)[.\s]", t)
+        if d:
+            niveis.append(("LIVRO", "TITULO", "CAPITULO", "SECAO", "SUBSECAO").index(d[1].upper().translate(str.maketrans("ÍÇÃ", "ICA"))))
+        elif n:
+            niveis.append(5 + n[1].rstrip(".").count("."))
+    return len(niveis) >= 2 and len(textos) <= 8 and all(a < b for a, b in zip(niveis, niveis[1:]))
 
 
 def _cheias(rows: list[list[str]]) -> float:
@@ -334,11 +419,17 @@ def _prosa(segs: list[list]) -> bool:
     return sum(s[4][:1].islower() for s in segs) > .5 * len(segs)
 
 
+def _numerica(linhas: list[list[list]]) -> bool:
+    demais = [s[4].strip() for segs in linhas for s in segs[1:]]
+    return len(demais) >= 4 and sum(bool(_NUMERO.fullmatch(t)) for t in demais) >= .7 * len(demais)
+
+
 def _alinhadas(linhas: list[list[list]], colunas: list[list[float]]) -> int:
     """Colunas que são de tabela: em 60% das linhas e com a mesma borda esquerda, direita ou centro. Prosa em colunas
     justificadas também abre vãos e encosta nas margens: denunciam-na as células longas (e as linhas de `_prosa`, que nem chegam aqui)."""
     celulas = [s for segs in linhas for s in segs]
-    if sum(len(s[4].split()) >= 4 for s in celulas) > .3 * len(celulas):
+    # Demonstração financeira tem rótulo longo só na primeira coluna; as outras são números.
+    if not _numerica(linhas) and sum(len(s[4].split()) >= 4 for s in celulas) > .3 * len(celulas):
         return 0
     folga = .35 * median(s[3] - s[1] for s in celulas)
     total = 0
@@ -369,7 +460,7 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
             segs = linhas[fim]
             passo = min(s[1] for s in segs) - max(s[3] for s in linhas[fim - 1])
             altura = median(s[3] - s[1] for s in linhas[fim - 1])
-            if passo > 1.8 * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
+            if passo > (3 if len(segs) == len(linhas[fim - 1]) and _numerica([linhas[fim - 1], segs]) else 1.8) * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
                 break
             proximas = _colunas(colunas, segs)
             if len(proximas) < 3:
