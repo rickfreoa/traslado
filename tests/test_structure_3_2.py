@@ -53,6 +53,57 @@ class Estrutura(unittest.TestCase):
         p.insert_text((60, 260), "Cláusula primeira", fontname="hebo", fontsize=10)
         prosa(p, 273)  # sem espaço: o extrator pode colar o título ao parágrafo
 
+    def test_divisao_e_rubrica_de_ata_sem_negrito_sao_titulo(self):
+        def d(p):
+            p.insert_text((250, 80), "CAPÍTULO I", fontsize=10)
+            p.insert_text((180, 93), "DA DENOMINAÇÃO, SEDE E OBJETO", fontsize=10)
+            prosa(p, 120)
+            p.insert_text((60, 230), "PRESENTES:", fontsize=10)
+            p.insert_text((60, 260), "O disposto no Capítulo II deste Regulamento aplica-se às operações da forma do", fontsize=10)
+            p.insert_text((60, 273), "Capítulo III deste Regulamento, no que couber às partes.", fontsize=10)
+        md, doc, _ = self.converter(d, structure=True)
+        self.assertIn("\n\n## CAPÍTULO I DA DENOMINAÇÃO, SEDE E OBJETO\n\n", md)
+        self.assertIn("\n\n## PRESENTES:\n\n", md)
+        self.assertEqual(sum(bool(b.get("level")) for b in doc["pages"][0]["blocks"]), 2)  # remissão a capítulo não é título
+
+    def test_nome_da_clausula_em_destaque_sem_virar_titulo(self):
+        def d(p):
+            prosa(p, 80)
+            for y, t in ((180, "2.9. Condições Suspensivas. A consumação da operação depende de aprovação prévia."),
+                         (210, "4. ORDEM DO DIA: Deliberar sobre a incorporação da sociedade."),
+                         (240, "MESA: Presidente, Fulano; secretária, Beltrana."),
+                         (270, "3.1. A Companhia pagará o preço. Os juros correm da data do fechamento."),
+                         (300, "5.2 PAS CVM 19957. Voto do relator, julgado em dezembro."),
+                         (330, "RELATOR: Ministro Fulano de Tal, da Terceira Turma.")):
+                p.insert_text((60, y), t, fontsize=10)
+        md, doc, pasta = self.converter(d, structure=True)
+        self.assertIn("\n\n**2.9. Condições Suspensivas.** A consumação da operação", md)
+        self.assertIn("\n\n**4. ORDEM DO DIA:** Deliberar", md)
+        self.assertIn("\n\n**MESA:** Presidente", md)
+        self.assertEqual(md.count("**"), 6)
+        self.assertFalse(any(b.get("level") for b in doc["pages"][0]["blocks"]))
+        for linha in next(pasta.rglob("chunks.jsonl")).read_text(encoding="utf-8").splitlines():
+            c = json.loads(linha)
+            self.assertEqual(md[c["char_start"]:c["char_end"]], c["text"])
+        v2 = self.converter(d, schema=2, structure=True)[1]
+        self.assertEqual(sum(bool(b.get("run_in_heading")) for b in v2["pages"][0]["blocks"]), 3)
+        self.assertNotIn("**", self.converter(d)[0])
+
+    def test_tabela_numerica_sem_fios_e_rotulo_longo(self):
+        def d(p):
+            prosa(p, 80)
+            for k, linha in enumerate((("Caixa e equivalentes de caixa", "85.907", "59"), ("Contas a receber de clientes", "1.200", "300"),
+                                       ("Total do ativo circulante da companhia", "86.135", "42.936"), ("Fornecedores de bens e serviços", "(164.409)", "-"))):
+                for x, t in zip((60, 350, 450), linha):
+                    p.insert_text((x, 220 + 26 * k), t, fontsize=10)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertIn("| Total do ativo circulante da companhia | 86.135 | 42.936 |", md)
+
+    def test_capitulo_secao_e_itens_seguidos_nao_sao_sumario(self):
+        from traslado.structure import _descida
+        self.assertTrue(_descida(["CAPÍTULO I", "DO FUNDO", "SEÇÃO I", "1. Objeto"]))
+        self.assertFalse(_descida(["CAPÍTULO I - A", "CAPÍTULO II - B", "CAPÍTULO III - C", "CAPÍTULO IV - D"]))
+
     def test_titulos_por_tamanho_e_negrito_com_nivel(self):
         md, doc, _ = self.converter(self.titulado, structure=True)
         self.assertIn("\n\n## Do acordo de acionistas\n\n", md)
