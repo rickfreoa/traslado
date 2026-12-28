@@ -131,7 +131,7 @@ def _divisao(linhas: list[str]) -> int:
     if not (m[1].isupper() or nome or linhas[0].strip().istitle() or m[1].istitle()):
         return 0
     n = 1
-    while n < min(4, len(linhas)) and (t := linhas[n].strip()) and t == t.upper() and sum(c.isalpha() for c in t) >= 3 and not _DIVISAO.match(t) and not _ITEM.match(t):
+    while n < min(4, len(linhas)) and (t := linhas[n].strip()) and t == t.upper() and sum(c.isalpha() for c in t) >= 3 and not _NUNCA.fullmatch(t) and not _DE_ATA.fullmatch(t) and not _DIVISAO.match(t) and not _ITEM.match(t):
         n += 1
     return n
 
@@ -190,17 +190,19 @@ def _dividir(block: Block, corpo: tuple[float, bool, float]) -> list[Block]:
     if len(linhas) < 2:
         return [block]
     estilos = [_estilo(ln, corpo) for ln in linhas]
-    i = 0
+    i, inicios = 0, set()  # cada divisão ou rubrica é um título próprio, ainda que coladas
     while i < len(linhas):  # divisão no começo do bloco ou depois de frase encerrada; no meio da frase é só remissão
         n = _divisao(textos[i:i + 4]) if i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":")) or estilos[i - 1] else 0
-        if not n and _DE_ATA.fullmatch(textos[i].strip()) and (i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":"))):
+        if not n and _DE_ATA.fullmatch(textos[i].strip()) and (i in inicios or i == 0 or textos[i - 1].rstrip().endswith((".", ";", ":"))):
             n = 1
+        if n:
+            inicios |= {i, i + n}
         for k in range(i, i + n):
             estilos[k] = estilos[k] or (corpo[0], False)
         i += n or 1
     grupos: list[list[int]] = []
     for i, e in enumerate(estilos):
-        if grupos and estilos[i - 1] == e and not (e and _ao_lado(linhas[i - 1]["bbox"], linhas[i]["bbox"], 3 * e[0])):
+        if grupos and i not in inicios and estilos[i - 1] == e and not (e and _ao_lado(linhas[i - 1]["bbox"], linhas[i]["bbox"], 3 * e[0])):
             grupos[-1].append(i)
         else:
             grupos.append([i])
@@ -310,7 +312,7 @@ def _nome_da_clausula(block: Block, anterior: Block | None = None) -> list[Block
              and abs(anterior.bbox[1] - block.bbox[1]) <= 4 and anterior.bbox[2] <= block.bbox[0] + 1)
     prefixo = anterior.text.strip() + " " if solto else ""
     m = _NOME_NO_INICIO.match(prefixo + block.text.lstrip())
-    if m is None or re.search(r"\n\s*\n", m[0]):  # linha em branco encerraria o negrito
+    if m is None or re.search(r"\n\s*(?:\n|[-+#>=]|\d+[.)])", m[0]):  # linha em branco, lista ou traço dentro do nome
         return [block]
     if not m["ata"]:
         nome = " ".join(m["nome"].split())
@@ -349,7 +351,8 @@ def _juntar(document: Document, estilo: dict[int, tuple[Block, float, bool]]) ->
         for b in page.blocks:
             a = blocos[-1] if blocos else None
             if (a is not None and id(a) in saida and id(b) in estilo and estilo[id(b)][1:] == estilo[id(a)][1:]
-                    and a.role == b.role and not _NUMERADO.match(b.text) and len(a.text) + len(b.text) < 160
+                    and a.role == b.role and not _NUMERADO.match(b.text) and not _DIVISAO.match(b.text)
+                    and not _DE_ATA.fullmatch(a.text.strip()) and not _DE_ATA.fullmatch(b.text.strip()) and len(a.text) + len(b.text) < 160
                     and a.bbox and b.bbox and -2 <= b.bbox[1] - a.bbox[3] <= .5 * estilo[id(b)][1]
                     and min(a.bbox[2], b.bbox[2]) > max(a.bbox[0], b.bbox[0])):
                 a.text += "\n" + b.text

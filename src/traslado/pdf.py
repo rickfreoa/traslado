@@ -498,7 +498,7 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                             if strategy == "aligned_words" and (
                                     any(b.kind == "text" and id(b) not in soltas and _intersects(b, box) and not _contained(b, box) for b in novos)
                                     or Counter(c for b in novos if b.kind == "text" and _contained(b, box) for c in b.text if not c.isspace())
-                                    - Counter(c for row in rows for cell in row for c in cell if not c.isspace())):
+                                    != Counter(c for row in rows for cell in row for c in cell if not c.isspace())):
                                 continue
                             separadas, blocks = soltas, novos
                         if any(b.kind == "text" and id(b) not in separadas and _intersects(b, box) and not _contained(b, box) for b in blocks):

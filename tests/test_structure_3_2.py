@@ -130,12 +130,30 @@ class Estrutura(unittest.TestCase):
                 if len(fim) < 2:
                     self.assertIn("| Rotulo longo de caixa | 1 | 2 |", md)
 
+    def test_tabela_que_nao_substitui_exatamente_o_texto_e_recusada(self):
+        def d(p):
+            for i, t in enumerate(("Rotulo longo de caixa", "Rotulo longo de clientes", "Rotulo longo de estoques")):
+                p.insert_text((60, 220 + 10 * i), t, fontsize=10)
+                if i == 0:
+                    p.insert_text((160, 215), " ", fontsize=20)  # desloca o meio da linha para fora da tabela
+            for i in range(3):
+                for j, x in enumerate((350, 450)):
+                    p.insert_text((x, 220 + 10 * i), str(101 + 200 * i + 100 * j), fontsize=10)
+        md, _, _ = self.converter(d, structure=True)
+        self.assertEqual([md.count(t) for t in ("longo de caixa", "longo de clientes", "101", "501")], [1, 1, 1, 1])
+
+    def test_rubricas_coladas_sao_titulos_separados(self):
+        for texto, titulos in (("RELATÓRIO\nVOTO\n", ["RELATÓRIO", "VOTO"]), ("PRESENTES:\nORDEM DO DIA:\n", ["PRESENTES:", "ORDEM DO DIA:"]),
+                               ("CAPÍTULO I\n(VALORES EM REAIS)\n", ["CAPÍTULO I"])):
+            _, doc, _ = self.converter(lambda p: p.insert_text((60, 100), texto + CORPO, fontsize=10), structure=True)
+            self.assertEqual([b["text"] for b in doc["pages"][0]["blocks"] if b.get("level")], titulos)
+
     def test_achados_da_revisao_da_3_5_0(self):
         import time
         from traslado.structure import _descida, _dividir, _divisao, _nome_da_clausula, _numerica
         self.assertTrue(_descida(["TİTULO I", "CAPÍTULO I", "SEÇÃO I", "1. Objeto"]))  # İ (U+0130) casa com i em re.I
         for t in ("2.9. Condições [Suspensivas. A consumação](url) depende.", "2.9. Condições _Suspensivas. A consumação_ depende.",
-                  "2.9. Condições\n \nSuspensivas. A consumação depende.", "2.9. NADA FOI PAGO. O saldo segue."):
+                  "2.9. Condições\n \nSuspensivas. A consumação depende.", "2.9. Condições\n- Suspensivas. A consumação depende.", "2.9. NADA FOI PAGO. O saldo segue."):
             self.assertEqual(len(_nome_da_clausula(Block("text", t, engine="pymupdf"))), 1, t)
         n = 40000
         linha = {"bbox": [0, 0, 1, 1], "spans": [{"text": "Texto comum.", "size": 10, "flags": 0, "font": "helv"}]}

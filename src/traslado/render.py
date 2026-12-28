@@ -154,7 +154,7 @@ def layout(document: Document) -> MarkdownLayout:
                     continue
                 text = f"![Imagem da página {page.number}]({block.asset})"
             else:
-                text, presentation = ((" ".join(block.text.split()), "heading") if level
+                text, presentation = ((" ".join(block.text.split()), "heading") if level or block.details.get("run_in_heading")
                                       else _readable_text(block, document.source_name))
             part = len(parts)
             parts.append(text)
