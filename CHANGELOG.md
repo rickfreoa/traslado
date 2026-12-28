@@ -2,6 +2,15 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## 3.5.0 (28/12/2026)
+
+Só na opção `--structure`; sem ela, a saída não muda.
+
+- **Nome de cláusula em destaque.** O nome que abre o parágrafo ("2.9. Condições Suspensivas. A consumação…", "MESA: …") sai em negrito, na mesma linha do texto, sem virar título. No `document.json`, é bloco próprio, com `details.run_in_heading`; no modelo v2, `run_in_heading: true`. As marcas `**` ficam fora do intervalo do bloco, como o `#` dos títulos. Decide por letra e vocabulário: nome apenas sublinhado é reconhecido pelo texto, não pelo traço.
+- **Títulos sem negrito.** "CAPÍTULO I" e o nome que o segue, "RELATÓRIO", "VOTO" e as rubricas de ata sozinhas na linha ("PRESENTES:") passam a título. Capítulo, seção e item seguidos deixam de ser tomados por sumário.
+- **Deixam de ser título** o marcador sem texto ("(iii)"), a função de quem assina ("Presidente"), "Total" e "Saldo", o texto todo entre parênteses e a fala em julgamento ("O EXMO. SR. MINISTRO …:").
+- **Tabela numérica sem fios**, com rótulo longo na primeira coluna ou linhas mais espaçadas, como em demonstração financeira.
+
 ## 3.4.0 (27/12/2026)
 
 - `--structure`: títulos em documento jurídico. Deixam de virar título o cabeçalho repetido, o rótulo de ficha ("Relatora:"), "Art. 11" com o texto ao lado, a linha de sumário e o texto comum de voto com muita nota de rodapé. Passam a virar o título em anexo de letra menor, em versalete, o item longo numerado em negrito, o que termina em razão social ("S.A.", "Inc.") e o de documento com muito negrito. Em 30 páginas de 15 documentos públicos brasileiros, anotadas antes da medição: precisão de 0,76 para 0,93 e cobertura de 0,47 para 0,57. Sem a opção, a saída não muda.
