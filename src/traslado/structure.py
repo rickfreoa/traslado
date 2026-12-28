@@ -111,7 +111,8 @@ def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool]
 
 def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool:
     """Até três linhas; o item numerado em negrito, próprio de formulário e proposta da administração, vai a seis."""
-    t = " ".join(texto.replace("\u200b", " ").split())
+    texto = texto.replace("\u200b", " ")
+    t = " ".join(texto.split())
     if _NUNCA.fullmatch(t) or all(_NUNCA.fullmatch(ln.strip()) for ln in texto.split("\n") if ln.strip()):
         return False
     longo = negrito and _ITEM.match(t)
@@ -130,10 +131,10 @@ def _divisao(linhas: list[str]) -> int:
         return 0  # "Capítulo II deste Regulamento", ou linha de sumário com a página
     if not (m[1].isupper() or nome or linhas[0].strip().istitle() or m[1].istitle()):
         return 0
-    if any(_sumario(t) for t in linhas[1:4]):
-        return 0  # item de sumário em duas linhas
     n = 1
     while n < min(4, len(linhas)) and (t := linhas[n].strip()) and t == t.upper() and sum(c.isalpha() for c in t) >= 3 and not _NUNCA.fullmatch(t) and not _DE_ATA.fullmatch(t) and not _DIVISAO.match(t) and not _ITEM.match(t):
+        if _sumario(t):
+            return 0  # item de sumário em duas linhas
         n += 1
     return n
 
@@ -274,6 +275,7 @@ def titulos(document: Document) -> None:
                 lados.setdefault(int(b.bbox[1]), []).append(b.bbox[0])
         for xs in lados.values():
             xs.sort()
+        acima_div = None
         sem_nome = None  # "CAPÍTULO I" sozinho: o nome pode vir no bloco seguinte
         for block in page.blocks:
             acima, sem_nome = sem_nome, None
@@ -284,6 +286,10 @@ def titulos(document: Document) -> None:
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
             divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
+            if (achados and achados[-1][0] is acima_div and block.text == block.text.upper() and _sumario(block.text)
+                    and block.bbox and acima_div.bbox and block.bbox[1] - acima_div.bbox[3] <= 3 * corpo[0]):
+                achados.pop()  # item de sumário em dois blocos
+            acima_div = block if divisao else None
             if divisao == 1 == len(linhas) and not _DIVISAO.fullmatch(block.text.strip())[2]:
                 sem_nome = block
             nomeia = (acima is not None and acima.bbox and block.bbox and 0 <= block.bbox[1] - acima.bbox[3] <= 3 * corpo[0]
@@ -531,12 +537,12 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
         colunas = _colunas([], linhas[i])
         while fim < len(linhas):
             segs = linhas[fim]
+            proximas = _colunas(colunas, segs)
             passo = min(s[1] for s in segs) - max(s[3] for s in linhas[fim - 1])
             altura = median(s[3] - s[1] for s in linhas[fim - 1])
-            if passo > (3 if len(segs) == len(linhas[fim - 1]) and _numerica([linhas[fim - 1], segs]) else 1.8) * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
+            if passo > (3 if len(proximas) == len(colunas) and len(segs) == len(linhas[fim - 1]) and _numerica([linhas[fim - 1], segs]) else 1.8) * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
                 break
-            proximas = _colunas(colunas, segs)
-            if len(proximas) < 3:
+            if not 3 <= len(proximas) <= 100:  # sem teto, linhas que nunca se alinham custariam o quadrado
                 break
             colunas = proximas
             fim += 1
