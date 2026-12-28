@@ -27,9 +27,16 @@ _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
 # Divisão de norma, estatuto ou contrato: vale como título mesmo sem negrito nem letra maior.
 _DIVISAO = re.compile(r"(LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+(?:[IVXLC]+|\d+|[ÚU]NIC[OA])\b\s*(?:[-–—.:]\s*)?(.*)", re.I | re.S)
 _RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
-_DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:")
+# Sozinhas na linha, em maiúsculas, são título mesmo sem negrito.
+_DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:|(?:EMENTA|AC[ÓO]RD[ÃA]O|RELAT[ÓO]RIO|VOTO|PARECER|CONSULTA|CONCLUS[ÃA]O)\s*:?")
+_NUNCA = re.compile(  # quem fala no julgamento, função de quem assina, cabeça de coluna, unidade de medida, marcador sem texto
+    r"[OA]\s+(?:EXM[OA]\b|SENHORA?\b|SRA?\b).*:|(?:VICE-)?PRESIDENTE|SECRET[ÁA]RI[OA]|RELATORA?|(?:SUB)?TOTAL|SALDOS?|\([^()]*\)|\(?(?:[a-z]|[ivxl]+|[\d.]+)[.)]", re.I | re.S)
+_FRASE = re.compile(  # começa como oração ou tem verbo flexionado: não é nome de cláusula
+    r"(?:[OA]s?|Uma?|Não|Caso|Se|Para|Em|N[oa]s?|Quando|Fica[m]?|Compete[m]?|Cabe[m]?|É|São|Qualquer|Tod[oa]s?|Nenhuma?|Sem|Salvo|Após|Até)\b"
+    r"|.*\b(?:é|são|foi|foram|há|tem|têm|deve[m]?|pode[m]?|está|estão|fica[m]?|\w+(?:[aei]rá|[aei]rão))\b", re.S)
+_MARCADOR_SO = re.compile(r"\s*(?:\(?[a-z]{1,7}\)|\d+(?:\.\d+)*\.?)\s*")
 _NOME_NO_INICIO = re.compile(  # "2.9. Condições Suspensivas. A consumação…", "4. ORDEM DO DIA: Deliberar…", "MESA: Presidente…"
-    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,4}}\))\s+(?P<nome>[^\W\d_][^.:;*`\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
+    rf"\s*(?:(?P<n>\d+(?:\.\d+)+\.?|\d+\.|\(?[a-z]{{1,7}}\))\s+(?P<nome>[^\W\d_][^.:;*`\d]{{3,89}})(?P<fim>[.:])|(?P<ata>(?:{_RUBRICAS})\s*:))(?=\s+[\"“‘(]?[^\W\d_a-zà-ÿ]|\s+\d)")
 _ABREVIADO = re.compile(r"(?:Exm[oa]|Ilm[oa]|Prof[a]?|Des[a]?|Art|Arts)$", re.I)
 _NUMERO = re.compile(r"(?:R\$\s*)?[(\-–]?\s*(?:R\$\s*)?\d[\d.,]*\s*%?\)?|[-–—]|n/?a", re.I)
 _NUMERADO = re.compile(r"(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-Z]\.|§+\s*\d+|art(?:igo)?\.?\s*\d+)\s+\S", re.I)
@@ -99,6 +106,8 @@ def _estilo(linha: dict, corpo: tuple[float, bool, float]) -> tuple[float, bool]
 def _texto_de_titulo(texto: str, linhas: int = 1, negrito: bool = False) -> bool:
     """Até três linhas; o item numerado em negrito, próprio de formulário e proposta da administração, vai a seis."""
     t = " ".join(texto.split())
+    if _NUNCA.fullmatch(t):
+        return False
     longo = negrito and _ITEM.match(t)
     return (linhas <= (6 if longo else 3) and 3 <= len(t) <= (500 if longo else 160) and sum(c.isalpha() for c in t) >= max(3, .4 * len(t.replace(" ", "")))
             and (not t.endswith((".", ";", ",")) or _RAZAO_SOCIAL.search(t))) and not (
@@ -238,26 +247,32 @@ def titulos(document: Document) -> None:
         block.level = min(tamanhos.index(t) + 2, 6)  # o nível 1 é o nome do arquivo
     for page in document.pages:
         if page.route != "ocr":
-            page.blocks = [parte for b in page.blocks for parte in _nome_da_clausula(b)]
+            page.blocks = [parte for a, b in zip([None, *page.blocks], page.blocks) for parte in _nome_da_clausula(b, a)]
 
 
-def _nome_da_clausula(block: Block) -> list[Block]:
+def _nome_da_clausula(block: Block, anterior: Block | None = None) -> list[Block]:
     """Nome no começo do parágrafo não é título, mas orienta a leitura: vira bloco próprio, que o render põe em negrito
-    na mesma linha do texto. shortcut: nome só sublinhado e com minúsculas passa; exige ler os traços da folha."""
+    na mesma linha do texto. shortcut: decide por letra e vocabulário, sem ler o sublinhado, que é traço da folha."""
     if block.kind != "text" or block.engine != "pymupdf" or block.role == "furniture" or block.level or getattr(block, "line_dirs", None):
         return [block]
-    m = _NOME_NO_INICIO.match(block.text)
+    # Marcador recuado sai do extrator em bloco próprio, à esquerda do parágrafo: vale como o número deste.
+    solto = (anterior is not None and anterior.kind == "text" and anterior.bbox and block.bbox and _MARCADOR_SO.fullmatch(anterior.text)
+             and abs(anterior.bbox[1] - block.bbox[1]) <= 4 and anterior.bbox[2] <= block.bbox[0] + 1)
+    prefixo = anterior.text.strip() + " " if solto else ""
+    m = _NOME_NO_INICIO.match(prefixo + block.text.lstrip())
     if m is None:
         return [block]
     if not m["ata"]:
         nome = " ".join(m["nome"].split())
         maiusculas = nome == nome.upper()
         cheias = [p for p in re.findall(r"[^\W\d_]+", nome) if len(p) > 3]
-        if (len(nome.split()) > 10 or not nome[0].isupper() or _ABREVIADO.search(nome) or not cheias
-                or m["fim"] == ":" and not maiusculas or not (all(p[0].isupper() for p in cheias) and not re.fullmatch(r"\d+\.", m["n"])
-                                                              or maiusculas or _realcado(block, m["nome"]))):
+        solta = re.fullmatch(r"\d+\.", m["n"]) and not re.fullmatch(_RUBRICAS, nome.upper())  # "1. Fulano. Obra": nota ou bibliografia
+        if (len(nome.split()) > 14 or not nome[0].isupper() or _ABREVIADO.search(nome) or not cheias
+                or not (maiusculas or _realcado(block, m["nome"]) or not solta and (all(p[0].isupper() for p in cheias)
+                                                                                    or len(nome.split()) <= 10 and not _FRASE.match(nome)))):
             return [block]
-    nome, resto = replace(block, text=block.text[:m.end()].strip(), lines=None, details={**block.details, "run_in_heading": True}), block.text[m.end():].lstrip()
+    texto, fim = block.text.lstrip(), m.end() - len(prefixo)
+    nome, resto = replace(block, text=texto[:fim].strip(), lines=None, details={**block.details, "run_in_heading": True}), texto[fim:].lstrip()
     return [nome, replace(block, text=resto, details=dict(block.details))]
 
 

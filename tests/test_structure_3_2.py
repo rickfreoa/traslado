@@ -89,6 +89,23 @@ class Estrutura(unittest.TestCase):
         self.assertEqual(sum(bool(b.get("run_in_heading")) for b in v2["pages"][0]["blocks"]), 3)
         self.assertNotIn("**", self.converter(d)[0])
 
+    def test_nome_da_clausula_com_minusculas_e_o_que_nunca_e_titulo(self):
+        from traslado.structure import _nome_da_clausula, _texto_de_titulo
+        def nome(t, antes=None):
+            b = Block("text", t, [90, 100, 500, 112], engine="pymupdf")
+            partes = _nome_da_clausula(b, antes)
+            return partes[0].text if len(partes) == 2 else None
+        self.assertEqual(nome("4.6. Restrições aos cotistas. Não há restrições."), "4.6. Restrições aos cotistas.")
+        self.assertEqual(nome("1. Data, Hora e Local: Aos 2 de julho."), "1. Data, Hora e Local:")
+        self.assertEqual(nome("(xxviii) Público-alvo: As debêntures."), "(xxviii) Público-alvo:")
+        self.assertEqual(nome("Valor Total da Emissão. O valor é certo.", Block("text", "(iii)", [60, 100, 80, 112], engine="pymupdf")), "Valor Total da Emissão.")
+        for t in ("5.1. Não se aplica o prazo. Os demais correm.", "5.2. Compete ao conselho convocar. A diretoria assiste.",
+                  "5.3. Dividendos serão pagos em julho. O saldo fica retido.", "1. Comparato. O poder de controle.", "Valor Total da Emissão. O valor é certo."):
+            self.assertIsNone(nome(t), t)
+        for t in ("(iii)", "Presidente", "Total", "O EXMO. SR. MINISTRO FULANO DE TAL (Relator):", "(Valores expressos em milhares de reais)"):
+            self.assertFalse(_texto_de_titulo(t, 1, True), t)
+        self.assertTrue(_texto_de_titulo("(iii) Forma de pagamento", 1, True))
+
     def test_tabela_numerica_sem_fios_e_rotulo_longo(self):
         def d(p):
             prosa(p, 80)
