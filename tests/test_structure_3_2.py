@@ -166,6 +166,18 @@ class Estrutura(unittest.TestCase):
         self.assertEqual(_sem_borda(Folha(), []), [])
         self.assertLess(time.perf_counter() - inicio, 3)
 
+    def test_sumario_em_blocos_e_campo_pontilhado(self):
+        for linhas, titulos in (((("CAPÍTULO I", 120), ("DA DENOMINAÇÃO E COMPOSIÇÃO DO", 146), ("FUNDO ........................ 3", 172)), 0),
+                                ((("CAPÍTULO I DA DENOMINAÇÃO E COMPOSIÇÃO DO", 120), ("FUNDO ........................ 3", 146)), 0),
+                                ((("CAPÍTULO I\nDO CAPITAL SOCIAL", 120), ("VALOR NOMINAL .................... 5", 160)), 1),
+                                ((("RELATÓRIO\nVOTO\nPARECER\nCONCLUSÃO", 120),), 4)):
+            def d(p):
+                for t, y in linhas:
+                    p.insert_text((60, y), t, fontsize=10)
+                prosa(p, 260)
+            _, doc, _ = self.converter(d, structure=True)
+            self.assertEqual(sum(bool(b.get("level")) for b in doc["pages"][0]["blocks"]), titulos, linhas)
+
     def test_rubricas_coladas_sao_titulos_separados(self):
         for texto, titulos in (("RELATÓRIO\nVOTO\n", ["RELATÓRIO", "VOTO"]), ("PRESENTES:\nORDEM DO DIA:\n", ["PRESENTES:", "ORDEM DO DIA:"]),
                                ("CAPÍTULO I\n(VALORES EM REAIS)\n", ["CAPÍTULO I"])):

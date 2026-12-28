@@ -25,6 +25,7 @@ _RAZAO_SOCIAL = re.compile(r"\b(?:S\.\s?A|S/A|LTDA|CIA|INC|CO|CORP|LTD)\.$", re.
 _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
 # Divisão de norma, estatuto ou contrato: vale como título mesmo sem negrito nem letra maior.
 _DIVISAO = re.compile(r"(LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+(?:[IVXLC]+|\d+|[ÚU]NIC[OA])\b\s*(?:[-–—.:]\s*)?(.*)", re.I | re.S)
+_SEGUE = re.compile(r"\b(?:D[AEO]S?|E|EM|N[AO]S?|AOS?|ÀS?|PARA|COM|POR|PEL[AO]S?|OU)\s*$")
 _RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
 # Sozinhas na linha, em maiúsculas, são título mesmo sem negrito.
 _DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:|(?:EMENTA|AC[ÓO]RD[ÃA]O|RELAT[ÓO]RIO|VOTO|PARECER|CONSULTA|CONCLUS[ÃA]O)\s*:?")
@@ -275,7 +276,7 @@ def titulos(document: Document) -> None:
                 lados.setdefault(int(b.bbox[1]), []).append(b.bbox[0])
         for xs in lados.values():
             xs.sort()
-        acima_div = None
+        antes = anterior = None
         sem_nome = None  # "CAPÍTULO I" sozinho: o nome pode vir no bloco seguinte
         for block in page.blocks:
             acima, sem_nome = sem_nome, None
@@ -286,10 +287,13 @@ def titulos(document: Document) -> None:
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
             divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
-            if (achados and achados[-1][0] is acima_div and block.text == block.text.upper() and _sumario(block.text)
-                    and block.bbox and acima_div.bbox and block.bbox[1] - acima_div.bbox[3] <= 3 * corpo[0]):
-                achados.pop()  # item de sumário em dois blocos
-            acima_div = block if divisao else None
+            # Item de sumário em dois ou três blocos: o título de cima ficou no meio da frase ("… COMPOSIÇÃO DO") e a página vem aqui.
+            if (achados and achados[-1][0] is anterior and block.text == block.text.upper() and _sumario(block.text) and _SEGUE.search(anterior.text)
+                    and block.bbox and anterior.bbox and block.bbox[1] - anterior.bbox[3] <= 3 * corpo[0]):
+                achados.pop()
+                if achados and achados[-1][0] is antes and (d := _DIVISAO.fullmatch(antes.text.strip())) and not d[2]:
+                    achados.pop()
+            antes, anterior = anterior, block
             if divisao == 1 == len(linhas) and not _DIVISAO.fullmatch(block.text.strip())[2]:
                 sem_nome = block
             nomeia = (acima is not None and acima.bbox and block.bbox and 0 <= block.bbox[1] - acima.bbox[3] <= 3 * corpo[0]
@@ -382,7 +386,7 @@ def _sem_listas(document: Document, marcados: dict[int, tuple[Block, float]]) ->
     saida, fila = [], []
 
     def fechar():
-        if len(fila) < 4 or _descida([b.text for b, _ in fila]):
+        if len(fila) < 4 or _descida([b.text for b, _ in fila]) or all(_DE_ATA.fullmatch(b.text.strip()) for b, _ in fila):
             saida.extend(fila)
         fila.clear()
 
@@ -542,7 +546,7 @@ def _sem_borda(source: Any, ocupadas: list) -> list[tuple[list[float], list[list
             altura = median(s[3] - s[1] for s in linhas[fim - 1])
             if passo > (3 if len(proximas) == len(colunas) and len(segs) == len(linhas[fim - 1]) and _numerica([linhas[fim - 1], segs]) else 1.8) * altura or len(segs) < 2 and len(linhas[fim - 1]) < 2 or _prosa(segs):
                 break
-            if not 3 <= len(proximas) <= 100:  # sem teto, linhas que nunca se alinham custariam o quadrado
+            if not 3 <= len(proximas) <= max(100, len(linhas[i])):  # sem teto, linhas que nunca se alinham custariam o quadrado
                 break
             colunas = proximas
             fim += 1

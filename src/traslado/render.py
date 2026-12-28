@@ -72,7 +72,7 @@ def _readable_text(block: Block, source_name: str) -> tuple[str, str]:
         if not lines:
             result.append(paragraph)
             continue
-        rendered = lines[0]
+        parts = [lines[0]]  # joined once at the end: only the last line, never blank when joined, can lose its trailing space
         for previous, following in zip(lines, lines[1:]):
             left, right = previous.rstrip(), following.lstrip()
             # Explicit discretionary hyphens carry stronger evidence than an
@@ -85,14 +85,16 @@ def _readable_text(block: Block, source_name: str) -> tuple[str, str]:
                                 and len(right.split()) >= 2
                                 and (left[-1:].isalnum() or left[-1:] in {",", ";", ":"}))
             if soft:
-                rendered = rendered.rstrip()[:-1] + right
+                parts[-1] = parts[-1].rstrip()[:-1]
+                parts.append(right)
                 changed = True
             elif continuation:
-                rendered = rendered.rstrip() + " " + right
+                parts[-1] = parts[-1].rstrip() + " "
+                parts.append(right)
                 changed = True
             else:
-                rendered += "\n" + following
-        result.append(rendered)
+                parts.append("\n" + following)
+        result.append("".join(parts))
     return "".join(result), "conservative_pdf_ocr_line_join" if changed else "literal"
 
 
