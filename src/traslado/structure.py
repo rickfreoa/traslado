@@ -295,6 +295,9 @@ def titulos(document: Document) -> None:
     marcados = _sem_listas(document, _juntar(document, {id(b): (b, t, n) for b, t, n in achados}))
     tamanhos = sorted({t for _, t in marcados}, reverse=True)
     for block, t in marcados:
+        # Hífen discricionário depois de branco: juntar as linhas do título tornaria o trecho inexplicável pelo original.
+        if re.search(r"\s\xad", block.text):
+            continue
         block.role = "body"  # com --furniture off o papel viria vazio; o v2 devolve título sempre como corpo
         block.level = min(tamanhos.index(t) + 2, 6)  # o nível 1 é o nome do arquivo
     for page in document.pages:
@@ -312,7 +315,7 @@ def _nome_da_clausula(block: Block, anterior: Block | None = None) -> list[Block
              and abs(anterior.bbox[1] - block.bbox[1]) <= 4 and anterior.bbox[2] <= block.bbox[0] + 1)
     prefixo = anterior.text.strip() + " " if solto else ""
     m = _NOME_NO_INICIO.match(prefixo + block.text.lstrip())
-    if m is None or re.search(r"\n\s*(?:\n|[-+#>=]|\d+[.)])", m[0]):  # linha em branco, lista ou traço dentro do nome
+    if m is None or re.search(r"\n\s*(?:\n|[-+#>=]|\d+[.)])|\s\xad", m[0]):  # linha em branco, lista ou traço dentro do nome
         return [block]
     if not m["ata"]:
         nome = " ".join(m["nome"].split())

@@ -142,6 +142,19 @@ class Estrutura(unittest.TestCase):
         md, _, _ = self.converter(d, structure=True)
         self.assertEqual([md.count(t) for t in ("longo de caixa", "longo de clientes", "101", "501")], [1, 1, 1, 1])
 
+    def test_hifen_discricionario_depois_de_branco_nao_quebra_a_conversao(self):
+        from traslado.model_v2 import para_v2
+        from traslado.structure import titulos
+        def bloco(t, y, tam):
+            ls = t.split("\n")
+            return Block("text", t, [60, y, 500, y + 12 * len(ls)], engine="pymupdf", lines=[
+                {"bbox": [60, y + 12 * k, 500, y + 12 * k + 11], "spans": [{"text": x, "size": tam, "flags": 0, "font": "helv"}]} for k, x in enumerate(ls)])
+        for t, tam in (("2.9. Condições\n\xad Suspensivas. A consumação depende.", 10), ("Condições\n\xad Suspensivas", 18), ("CAPÍTULO I\n\xad DO OBJETO", 10),
+                       ("Respon\xad\nsabilidade civil", 18), ("2.9. Condi\xad\nções Suspensivas. A consumação depende.", 10)):
+            doc = Document("a.pdf", "0" * 64, pages=[Page(1, "native", [bloco(t, 60, tam), *(bloco(CORPO, 200 + 20 * k, 10) for k in range(12))])])
+            titulos(doc)
+            para_v2(doc, layout(doc))  # lança ProjecaoDivergente se o texto não for explicável pela fonte
+
     def test_rubricas_coladas_sao_titulos_separados(self):
         for texto, titulos in (("RELATÓRIO\nVOTO\n", ["RELATÓRIO", "VOTO"]), ("PRESENTES:\nORDEM DO DIA:\n", ["PRESENTES:", "ORDEM DO DIA:"]),
                                ("CAPÍTULO I\n(VALORES EM REAIS)\n", ["CAPÍTULO I"])):
