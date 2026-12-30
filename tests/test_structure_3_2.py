@@ -198,6 +198,8 @@ class Estrutura(unittest.TestCase):
                 ("campo que não é página", [("CAPÍTULO I DA", 130), ("TAXA" + pontos + "CDI", 156)], ["CAPÍTULO I DA"]),
                 ("página em linha própria", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............\n3", 156)], []),
                 ("página em bloco próprio", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............", 156), ("3", 182)], []),
+                ("palavra que não é página", [("CAPÍTULO I DO CAPITAL", 100), ("VALOR NOMINAL" + pontos + "5", 126), ("CAPÍTULO II DIREITO" + pontos + "CIVIL", 190)],
+                 ["CAPÍTULO I DO CAPITAL", "CAPÍTULO II DIREITO" + pontos + "CIVIL"]),
                 ("página noventa", [("SUMÁRIO", 90), ("CAPÍTULO I OBJETO" + pontos + "XC", 130)], [])):
             with self.subTest(nome):
                 def d(p):
@@ -217,6 +219,9 @@ class Estrutura(unittest.TestCase):
                 prosa(p, 260)
             with self.subTest(itens=itens):
                 self.assertEqual([x for x in self.converter(d, structure=True)[0].splitlines() if x.startswith("#")][1:], ["## " + nome])
+                v2 = self.converter(d, schema=2, structure=True)[1]
+                self.assertEqual([b["text"] for b in v2["pages"][0]["blocks"] if b["role"] == "heading"], [nome])
+                self.assertEqual(len(v2["sections"]), 1)
 
     def test_folha_de_sumario_tem_custo_linear(self):
         from traslado import structure
@@ -227,7 +232,7 @@ class Estrutura(unittest.TestCase):
 
     def test_rotulo_de_tabela_partido_gera_aviso(self):
         aviso = "pdf_table_split_label_need_review"
-        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False), (("CLASSE E", "Caixa"), False)):
+        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False), (("CLASSE E", "Caixa"), False), (("COTA E", "Caixa"), False)):
             for vazio in (0, 1):  # os valores acompanham a segunda ou a primeira linha do rótulo
                 if vazio and rotulos[1][0].islower():
                     continue  # linha toda em minúscula é tida por prosa: não há tabela, e o texto fica como está

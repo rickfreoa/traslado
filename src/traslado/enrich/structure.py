@@ -126,7 +126,8 @@ def _continuidade(ctx: Contexto) -> None:
 
 def aplicar(ctx: Contexto) -> None:
     if ctx.tipo == "pdf":
-        _titulos(ctx)
+        if not ctx.v2["config"]["options"].get("structure"):  # com --structure os títulos já vêm decididos, e o Markdown segue aquela decisão
+            _titulos(ctx)
         _legendas(ctx)
         _continuidade(ctx)
     _secoes(ctx)
