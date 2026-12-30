@@ -21,6 +21,7 @@ LABELS = {
     "epub_hidden_content_omitted": "Conteúdo oculto do EPUB omitido — epub_hidden_content_omitted",
     "epub_math_flattened": "Fórmula do EPUB reduzida a texto — epub_math_flattened",
     "epub_media_not_extracted": "Mídia do EPUB não extraída — epub_media_not_extracted",
+    "pdf_table_split_label_need_review": "Rótulo de tabela partido em duas linhas; confira a que linha pertencem os valores — pdf_table_split_label_need_review",
     "format_extension_mismatch": "Extensão divergente do conteúdo — format_extension_mismatch",
     "ocr_failed": "OCR falhou nesta página; revise o original e o texto recuperado",
     "region_ocr_failed": "OCR de uma região falhou; revise a imagem original",

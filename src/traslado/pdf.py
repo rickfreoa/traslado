@@ -479,7 +479,7 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
             if options.tables and (len(drawings) >= 3 or options.structure):
                 try:
                     if options.structure:
-                        from .structure import separar, tabelas
+                        from .structure import rotulo_partido, separar, tabelas
                         detected = tabelas(source)
                     else:
                         detected = ((table.bbox, [["" if c is None else str(c) for c in row] for row in table.extract()],
@@ -518,6 +518,8 @@ def extract(path: Path, workspace: Path, options: Options, document: Document) -
                             blocks = [b for b in blocks if b.kind != "text" or not _contained(b, box)]
                         blocks.append(Block("table", bbox=box, rows=rows, engine="pymupdf",
                                             details={"header_inferred": options.structure, "strategy": strategy}))
+                        if strategy == "aligned_words" and rotulo_partido(rows):
+                            page.warnings.append("pdf_table_split_label_need_review")
                         if merged:
                             page.warnings.append("pdf_table_merged_cells_need_review")
                 except Exception as exc:

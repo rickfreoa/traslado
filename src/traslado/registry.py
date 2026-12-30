@@ -81,7 +81,7 @@ REGISTRY: tuple[Converter, ...] = (
                "native_unicode_suspect_retained_in_json", "native_unicode_suspect",
                "pdf_table_overlap_text_preserved_possible_duplication",
                "pdf_overlapping_table_regions_need_review", "pdf_table_cell_text_mismatch_preserved",
-               "pdf_table_merged_cells_need_review", "reading_order_two_column_heuristic",
+               "pdf_table_merged_cells_need_review", "pdf_table_split_label_need_review", "reading_order_two_column_heuristic",
                "image_semantics_unverified", "ocr_low_confidence"),
               ("fitz",), ("tesseract",), _extractor("pdf")),
     Converter("docx", (".docx",), ("native_text", "tables", "images"),

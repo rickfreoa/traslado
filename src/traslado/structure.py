@@ -25,7 +25,10 @@ _RAZAO_SOCIAL = re.compile(r"\b(?:S\.\s?A|S/A|LTDA|CIA|INC|CO|CORP|LTD)\.$", re.
 _SO_ARTIGO = re.compile(r"\s*(?:art(?:igo)?\.?|§+)\s*\d+[ºo°]?\.?\s*", re.I)
 # Divisão de norma, estatuto ou contrato: vale como título mesmo sem negrito nem letra maior.
 _DIVISAO = re.compile(r"(LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+(?:[IVXLC]+|\d+|[ÚU]NIC[OA])\b\s*(?:[-–—.:]\s*)?(.*)", re.I | re.S)
-_SEGUE = re.compile(r"\b(?:D[AEO]S?|E|EM|N[AO]S?|AOS?|ÀS?|PARA|COM|POR|PEL[AO]S?|OU)\s*$")
+_LIGA = r"(?:D[AEO]S?|E|EM|N[AO]S?|AOS?|ÀS?|PARA|COM|POR|PEL[AO]S?|OU)"
+_SEGUE = re.compile(rf"\b{_LIGA}\s*$")
+_SEGUIDA = re.compile(rf"\s*{_LIGA}\s")
+_NOME_DE_SUMARIO = re.compile(r"\s*(?:SUM[ÁA]RIO|[ÍI]NDICE)\s*:?\s*", re.I)
 _RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
 # Sozinhas na linha, em maiúsculas, são título mesmo sem negrito.
 _DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:|(?:EMENTA|AC[ÓO]RD[ÃA]O|RELAT[ÓO]RIO|VOTO|PARECER|CONSULTA|CONCLUS[ÃA]O)\s*:?")
@@ -46,7 +49,22 @@ def _sumario(texto: str) -> bool:
     """Linha de sumário: pontilhado e número da página no fim. Sem regex, que tornaria ao pontilhado a cada ponto."""
     t = texto.rstrip()
     antes = t.rstrip("0123456789")
+    if antes == t:
+        antes = t.rstrip("IVXLCivxlc")  # páginas iniciais em romano
     return antes != t and (antes[len(antes.rstrip(". \t\n\xa0")):].count(".") >= 4)
+
+
+def _folha_de_sumario(blocos: list[Block]) -> bool:
+    """A folha diz que é sumário, ou traz duas ou mais divisões e duas ou mais linhas com pontilhado e página."""
+    linhas = [ln for b in blocos if b.kind == "text" for ln in b.text.split("\n")]
+    pontilhadas = sum(map(_sumario, linhas))
+    return pontilhadas > 0 and (any(map(_NOME_DE_SUMARIO.fullmatch, linhas)) or pontilhadas > 1 and sum(bool(_DIVISAO.match(ln.strip())) for ln in linhas) > 1)
+
+
+def rotulo_partido(rows: list[list[str]]) -> bool:
+    """Linha só com o rótulo, vizinha de outra que a completa: "Caixa e" / "Equivalentes de caixa". Sem ligação no texto não
+    se distingue do nome de um grupo de contas ("Passivo"), e nada se diz."""
+    return any(a[0] and b[0] and any(a[1:]) != any(b[1:]) and (_SEGUE.search(a[0].upper()) or b[0][0].islower()) for a, b in zip(rows, rows[1:]))
 
 
 def _visiveis(linha: dict) -> list[dict]:
@@ -277,6 +295,7 @@ def titulos(document: Document) -> None:
         for xs in lados.values():
             xs.sort()
         antes = anterior = None
+        em_sumario = _folha_de_sumario(page.blocks)
         sem_nome = None  # "CAPÍTULO I" sozinho: o nome pode vir no bloco seguinte
         for block in page.blocks:
             acima, sem_nome = sem_nome, None
@@ -287,9 +306,12 @@ def titulos(document: Document) -> None:
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
             divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
-            # Item de sumário em dois ou três blocos: o título de cima ficou no meio da frase ("… COMPOSIÇÃO DO") e a página vem aqui.
-            if (achados and achados[-1][0] is anterior and block.text == block.text.upper() and _sumario(block.text) and _SEGUE.search(anterior.text)
-                    and block.bbox and anterior.bbox and block.bbox[1] - anterior.bbox[3] <= 3 * corpo[0]):
+            # Item de sumário em dois ou três blocos: a página vem aqui, e o de cima só parece título. Prova-o a folha ou, fora dela,
+            # a frase partida ("… COMPOSIÇÃO DO", "E SEDE …") ou a divisão sem nome; senão, o pontilhado pode ser campo do capítulo.
+            if (achados and achados[-1][0] is anterior and _sumario(block.text)
+                    and (em_sumario or (t := block.text.rstrip().rstrip("ivxlc")) == t.upper() and (_SEGUE.search(anterior.text) or _SEGUIDA.match(block.text)
+                                                                          or (d := _DIVISAO.fullmatch(anterior.text.strip())) and not d[2]))
+                    and block.bbox and anterior.bbox and -corpo[0] <= block.bbox[1] - anterior.bbox[3] <= 3 * corpo[0]):
                 achados.pop()
                 if achados and achados[-1][0] is antes and (d := _DIVISAO.fullmatch(antes.text.strip())) and not d[2]:
                     achados.pop()

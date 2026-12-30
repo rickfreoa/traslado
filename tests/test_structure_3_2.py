@@ -178,6 +178,46 @@ class Estrutura(unittest.TestCase):
             _, doc, _ = self.converter(d, structure=True)
             self.assertEqual(sum(bool(b.get("level")) for b in doc["pages"][0]["blocks"]), titulos, linhas)
 
+    def test_folha_de_sumario_e_pagina_em_romano(self):
+        pontos = " ...................... "
+        divisoes = [("CAPÍTULO I DENOMINAÇÃO SOCIAL", 130), ("SEDE E FORO" + pontos + "3", 156), ("CAPÍTULO II CAPITAL SOCIAL" + pontos + "4", 182)]
+        for nome, linhas, titulos in (
+                ("folha nomeada", [("SUMÁRIO", 90), *divisoes[:2]], []),
+                ("duas divisões", divisoes, []),
+                ("minúsculas", [("Índice", 90), ("CAPÍTULO I DA DENOMINAÇÃO", 130), ("Fundo" + pontos + "3", 156)], []),
+                ("continuação", [("CAPÍTULO I DENOMINAÇÃO SOCIAL", 130), ("E SEDE" + pontos + "3", 156)], []),
+                ("sem nome", [("CAPÍTULO I", 130), ("DO CAPITAL SOCIAL" + pontos + "3", 156)], []),
+                ("romano", [("CAPÍTULO I DO CAPITAL SOCIAL" + pontos + "IV", 130)], []),
+                ("romano em dois blocos", [("CAPÍTULO I DA COMPOSIÇÃO DO", 130), ("FUNDO" + pontos + "ix", 156)], []),
+                ("campos do capítulo", [("CAPÍTULO II DO CAPITAL SOCIAL", 130), ("VALOR NOMINAL" + pontos + "5", 156), ("QUANTIDADE" + pontos + "10", 182)],
+                 ["CAPÍTULO II DO CAPITAL SOCIAL"])):
+            with self.subTest(nome):
+                def d(p):
+                    for t, y in linhas:
+                        p.insert_text((60, y), t, fontsize=10)
+                    prosa(p, 260)
+                _, doc, _ = self.converter(d, structure=True)
+                self.assertEqual([b["text"] for b in doc["pages"][0]["blocks"] if b.get("level")], titulos)
+
+    def test_rotulo_de_tabela_partido_gera_aviso(self):
+        aviso = "pdf_table_split_label_need_review"
+        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False)):
+            for vazio in (0, 1):  # os valores acompanham a segunda ou a primeira linha do rótulo
+                if vazio and rotulos[1][0].islower():
+                    continue  # linha toda em minúscula é tida por prosa: não há tabela, e o texto fica como está
+                def d(p):
+                    linhas = [("Conta", "2026", "2025"), *[(r, "", "") if k == vazio else (r, "100", "200") for k, r in enumerate(rotulos)],
+                              ("Clientes", "300", "400"), ("Estoques", "500", "600")]
+                    for i, linha in enumerate(linhas):
+                        for x, c in zip((60, 350, 450), linha):
+                            if c:
+                                p.insert_text((x, 100 + 20 * i), c, fontsize=10)
+                    prosa(p, 400)
+                with self.subTest(rotulos=rotulos, vazio=vazio):
+                    md, doc, _ = self.converter(d, structure=True)
+                    self.assertIn("| Clientes | 300 | 400 |", md)
+                    self.assertEqual(aviso in doc["pages"][0]["warnings"], espera)
+
     def test_rubricas_coladas_sao_titulos_separados(self):
         for texto, titulos in (("RELATÓRIO\nVOTO\n", ["RELATÓRIO", "VOTO"]), ("PRESENTES:\nORDEM DO DIA:\n", ["PRESENTES:", "ORDEM DO DIA:"]),
                                ("CAPÍTULO I\n(VALORES EM REAIS)\n", ["CAPÍTULO I"])):

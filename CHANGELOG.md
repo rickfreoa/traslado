@@ -2,6 +2,14 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
+## Próxima versão
+
+Sem `--structure`, a saída não muda.
+
+- **Sumário que virava título.** A 3.5.0 tomava por título o item de sumário partido em blocos, quando o primeiro não terminava em preposição ou conjunção, e o de página em romano. Agora a folha decide: se diz "SUMÁRIO" ou "ÍNDICE", ou se traz várias divisões e linhas com pontilhado e página, o item não é título. Fora dela, vale a frase partida ou o capítulo sem nome.
+- **Rótulo de tabela partido.** Na tabela sem fios, "Caixa e" / "Equivalentes de caixa" continua em duas linhas, mas a página recebe o aviso `pdf_table_split_label_need_review` e o resultado sai `partial`. Só há aviso quando o texto mostra a ligação.
+- **Limites conhecidos.** Item de sumário isolado, sem ligação no texto, tem a mesma forma de um capítulo seguido de campo pontilhado e ainda pode virar título. Rótulo partido sem ligação ("Instrumentos financeiros" / "Derivativos") não gera aviso.
+
 ## 3.5.0 (28/12/2026)
 
 Só na opção `--structure`; sem ela, a saída não muda.
@@ -12,7 +20,7 @@ Só na opção `--structure`; sem ela, a saída não muda.
 - **Tabela numérica sem fios**, com rótulo longo na primeira coluna ou linhas mais espaçadas, como em demonstração financeira. Tabela deduzida só do alinhamento é recusada quando não substitui exatamente o texto; antes, tabela e texto saíam repetidos, com aviso.
 - **Parágrafo muito longo.** A junção de linhas passa a custar o proporcional ao texto, com a mesma saída (vale também sem a opção).
 - **Medição.** 48 páginas de 24 documentos públicos brasileiros não usados no desenvolvimento, anotadas antes, medidas uma vez. Nome de cláusula: 15 de 18 reconhecidos, nenhum indevido. Títulos: cobertura de 0,60 para 0,65 e precisão de 0,90 para 0,88 (F1 de 0,72 para 0,75); o erro novo, item de sumário em duas linhas, foi corrigido depois da medição, sem nova conta. Linhas de tabela certas: de 15 para 16, em 20.
-- **Limites conhecidos.** Título apenas sublinhado, título no meio de um bloco que o extrator uniu ao texto e segundo nome de cláusula no mesmo bloco ainda passam.
+- **Limites conhecidos.** Título apenas sublinhado, título no meio de um bloco que o extrator uniu ao texto e segundo nome de cláusula no mesmo bloco ainda passam. Item de sumário em blocos separados ou com página em romano pode virar título.
 
 ## 3.4.0 (27/12/2026)
 
