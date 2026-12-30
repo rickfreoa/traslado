@@ -68,7 +68,7 @@ function Invoke-Download([string]$Url, [scriptblock]$Action) {
         try { return & $Action } catch {
             $failure = $_.Exception
             $response = if ($failure.PSObject.Properties["Response"]) { $failure.Response } else { $null }
-            $transient = if ($response) { [int]$response.StatusCode -in @(408, 429, 500, 502, 503, 504) }
+            $transient = if ($response) { [int]$response.StatusCode -in @(408, 429) -or [int]$response.StatusCode -ge 500 }
                          else { $failure -is [Net.WebException] -or $failure -is [IO.IOException] -or $failure -is [TimeoutException] -or
                                 $failure -is [OperationCanceledException] -or $failure.GetType().Name -like "Http*Exception" }
             if ($wait -eq 0 -or -not $transient) { throw "Falha ao baixar a URL ${Url}: $($failure.Message)" }

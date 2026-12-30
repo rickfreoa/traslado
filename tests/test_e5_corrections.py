@@ -211,7 +211,7 @@ function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $Ti
     if ($Caso -eq "recupera" -and $script:n -ge 3) { Set-Content -LiteralPath $OutFile "ok"; return }
     if ($Caso -eq "outro") { throw "erro que nao e de rede" }
     $e = New-Object Net.WebException "falha simulada"
-    if ($Caso -in "404", "503") { $e | Add-Member -Force NoteProperty Response ([pscustomobject]@{ StatusCode = [int]$Caso }) }
+    if ($Caso -in "404", "503", "507") { $e | Add-Member -Force NoteProperty Response ([pscustomobject]@{ StatusCode = [int]$Caso }) }
     throw $e
 }
 $fim = "ok"
@@ -220,7 +220,7 @@ try { Save-HttpsFile "https://exemplo.invalid/a" (Join-Path $PSScriptRoot "baixa
 """, encoding="utf-8-sig")
         falha = "Falha ao baixar a URL https://exemplo.invalid/a: "
         for caso, espera in (("recupera", "3|5,15|ok"), ("queda", "6|5,15,30,60,120|" + falha + "falha simulada"),
-                             ("503", "6|5,15,30,60,120|" + falha + "falha simulada"), ("404", "1||" + falha + "falha simulada"),
+                             ("503", "6|5,15,30,60,120|" + falha + "falha simulada"), ("507", "6|5,15,30,60,120|" + falha + "falha simulada"), ("404", "1||" + falha + "falha simulada"),
                              ("outro", "1||" + falha + "erro que nao e de rede")):
             with self.subTest(caso):
                 r = subprocess.run([PWSH, "-NoProfile", *(["-ExecutionPolicy", "Bypass"] if os.name == "nt" else []), "-File", str(script), "-Caso", caso],

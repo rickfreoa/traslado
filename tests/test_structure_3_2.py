@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from traslado.model import Block, Document, Options, Page
@@ -183,14 +184,19 @@ class Estrutura(unittest.TestCase):
         divisoes = [("CAPÍTULO I DENOMINAÇÃO SOCIAL", 130), ("SEDE E FORO" + pontos + "3", 156), ("CAPÍTULO II CAPITAL SOCIAL" + pontos + "4", 182)]
         for nome, linhas, titulos in (
                 ("folha nomeada", [("SUMÁRIO", 90), *divisoes[:2]], []),
-                ("duas divisões", divisoes, []),
+                ("divisão com a página", divisoes, []),
                 ("minúsculas", [("Índice", 90), ("CAPÍTULO I DA DENOMINAÇÃO", 130), ("Fundo" + pontos + "3", 156)], []),
                 ("continuação", [("CAPÍTULO I DENOMINAÇÃO SOCIAL", 130), ("E SEDE" + pontos + "3", 156)], []),
                 ("sem nome", [("CAPÍTULO I", 130), ("DO CAPITAL SOCIAL" + pontos + "3", 156)], []),
                 ("romano", [("CAPÍTULO I DO CAPITAL SOCIAL" + pontos + "IV", 130)], []),
                 ("romano em dois blocos", [("CAPÍTULO I DA COMPOSIÇÃO DO", 130), ("FUNDO" + pontos + "ix", 156)], []),
                 ("campos do capítulo", [("CAPÍTULO II DO CAPITAL SOCIAL", 130), ("VALOR NOMINAL" + pontos + "5", 156), ("QUANTIDADE" + pontos + "10", 182)],
-                 ["CAPÍTULO II DO CAPITAL SOCIAL"])):
+                 ["CAPÍTULO II DO CAPITAL SOCIAL"]),
+                ("campos de duas divisões", [("CAPÍTULO I DO CAPITAL", 100), ("VALOR NOMINAL" + pontos + "5", 126), ("SEÇÃO I DAS AÇÕES", 170), ("QUANTIDADE" + pontos + "10", 196)],
+                 ["CAPÍTULO I DO CAPITAL", "SEÇÃO I DAS AÇÕES"]),
+                ("campo de capítulo sem nome", [("CAPÍTULO I", 130), ("VALOR NOMINAL" + pontos + "5", 156)], ["CAPÍTULO I"]),
+                ("campo que não é página", [("CAPÍTULO I DA", 130), ("TAXA" + pontos + "CDI", 156)], ["CAPÍTULO I DA"]),
+                ("página em linha própria", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............\n3", 156)], [])):
             with self.subTest(nome):
                 def d(p):
                     for t, y in linhas:
@@ -199,9 +205,24 @@ class Estrutura(unittest.TestCase):
                 _, doc, _ = self.converter(d, structure=True)
                 self.assertEqual([b["text"] for b in doc["pages"][0]["blocks"] if b.get("level")], titulos)
 
+    def test_nome_do_sumario_continua_titulo(self):
+        def d(p):
+            p.insert_text((60, 90), "SUMÁRIO", fontname="hebo", fontsize=14)
+            for k, t in enumerate(("CAPÍTULO I DENOMINAÇÃO ................ 3", "CAPÍTULO II CAPITAL ................ 4", "CAPÍTULO III ÓRGÃOS ................ 5")):
+                p.insert_text((60, 112 + 26 * k), t, fontsize=10)
+            prosa(p, 260)
+        self.assertEqual([x for x in self.converter(d, structure=True)[0].splitlines() if x.startswith("#")][1:], ["## SUMÁRIO"])
+
+    def test_folha_de_sumario_tem_custo_linear(self):
+        from traslado import structure
+        blocos = [Block("text", "SUMARIO" + " " * 200_000 + "X"), Block("text", "CAPÍTULO I" + " " * 200_000 + ".... Z"), Block("text", "Item .... 1")]
+        inicio = time.perf_counter()
+        self.assertFalse(structure._folha_de_sumario(blocos))
+        self.assertLess(time.perf_counter() - inicio, 5)  # com retrocesso, passaria de um minuto
+
     def test_rotulo_de_tabela_partido_gera_aviso(self):
         aviso = "pdf_table_split_label_need_review"
-        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False)):
+        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False)):
             for vazio in (0, 1):  # os valores acompanham a segunda ou a primeira linha do rótulo
                 if vazio and rotulos[1][0].islower():
                     continue  # linha toda em minúscula é tida por prosa: não há tabela, e o texto fica como está

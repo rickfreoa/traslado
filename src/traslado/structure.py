@@ -28,7 +28,7 @@ _DIVISAO = re.compile(r"(LIVRO|T[ÍI]TULO|CAP[ÍI]TULO|SUBSE[ÇC][ÃA]O|SE[ÇC][
 _LIGA = r"(?:D[AEO]S?|E|EM|N[AO]S?|AOS?|ÀS?|PARA|COM|POR|PEL[AO]S?|OU)"
 _SEGUE = re.compile(rf"\b{_LIGA}\s*$")
 _SEGUIDA = re.compile(rf"\s*{_LIGA}\s")
-_NOME_DE_SUMARIO = re.compile(r"\s*(?:SUM[ÁA]RIO|[ÍI]NDICE)\s*:?\s*", re.I)
+_NOME_DE_SUMARIO = re.compile(r"(?:SUM[ÁA]RIO|[ÍI]NDICE)\s?:?", re.I)
 _RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
 # Sozinhas na linha, em maiúsculas, são título mesmo sem negrito.
 _DE_ATA = re.compile(rf"(?:{_RUBRICAS})\s*:|(?:EMENTA|AC[ÓO]RD[ÃA]O|RELAT[ÓO]RIO|VOTO|PARECER|CONSULTA|CONCLUS[ÃA]O)\s*:?")
@@ -50,21 +50,27 @@ def _sumario(texto: str) -> bool:
     t = texto.rstrip()
     antes = t.rstrip("0123456789")
     if antes == t:
-        antes = t.rstrip("IVXLCivxlc")  # páginas iniciais em romano
+        antes = t.rstrip("IVXLivxl")  # páginas iniciais em romano; sem C, D e M, para "Taxa .... CDI" não passar por página
     return antes != t and (antes[len(antes.rstrip(". \t\n\xa0")):].count(".") >= 4)
 
 
+def _sem_nome(texto: str) -> bool:
+    """"CAPÍTULO I" sozinho, sem o nome."""
+    return (m := _DIVISAO.fullmatch(texto.strip())) is not None and not m[2]
+
+
 def _folha_de_sumario(blocos: list[Block]) -> bool:
-    """A folha diz que é sumário, ou traz duas ou mais divisões e duas ou mais linhas com pontilhado e página."""
-    linhas = [ln for b in blocos if b.kind == "text" for ln in b.text.split("\n")]
-    pontilhadas = sum(map(_sumario, linhas))
-    return pontilhadas > 0 and (any(map(_NOME_DE_SUMARIO.fullmatch, linhas)) or pontilhadas > 1 and sum(bool(_DIVISAO.match(ln.strip())) for ln in linhas) > 1)
+    """A folha diz que é sumário, ou traz divisão com pontilhado e página na mesma linha."""
+    textos = [b.text for b in blocos if b.kind == "text"]
+    linhas = [ln.strip() for t in textos for ln in t.split("\n")]
+    return (any(map(_NOME_DE_SUMARIO.fullmatch, linhas)) and any(map(_sumario, textos + linhas))
+            or any(_DIVISAO.match(ln) and _sumario(ln) for ln in linhas))
 
 
 def rotulo_partido(rows: list[list[str]]) -> bool:
-    """Linha só com o rótulo, vizinha de outra que a completa: "Caixa e" / "Equivalentes de caixa". Sem ligação no texto não
-    se distingue do nome de um grupo de contas ("Passivo"), e nada se diz."""
-    return any(a[0] and b[0] and any(a[1:]) != any(b[1:]) and (_SEGUE.search(a[0].upper()) or b[0][0].islower()) for a, b in zip(rows, rows[1:]))
+    """Linha só com o rótulo, vizinha de outra que a completa: "Caixa e" / "Equivalentes de caixa", "Provisão" / "para contingências".
+    Sem ligação no texto não se distingue do nome de um grupo de contas ("Passivo"), e nada se diz."""
+    return any(a[0] and b[0] and any(a[1:]) != any(b[1:]) and (_SEGUE.search(a[0].upper()) or b[0][0].islower() and _SEGUIDA.match(b[0].upper())) for a, b in zip(rows, rows[1:]))
 
 
 def _visiveis(linha: dict) -> list[dict]:
@@ -306,15 +312,16 @@ def titulos(document: Document) -> None:
             linhas = [ln for ln in block.lines if _visiveis(ln)]
             estilos = {_estilo(ln, corpo) for ln in linhas}
             divisao = _divisao([t for t in block.text.split("\n") if t.strip()])
-            # Item de sumário em dois ou três blocos: a página vem aqui, e o de cima só parece título. Prova-o a folha ou, fora dela,
-            # a frase partida ("… COMPOSIÇÃO DO", "E SEDE …") ou a divisão sem nome; senão, o pontilhado pode ser campo do capítulo.
+            # Item de sumário em dois ou três blocos: a página vem aqui, e o de cima só parece título. Prova-o a folha, se ele é divisão
+            # ou item numerado (o próprio "SUMÁRIO" continua título), ou, fora dela, a frase partida
+            # ("… COMPOSIÇÃO DO", "E SEDE …"); senão, o pontilhado pode ser campo do capítulo.
             if (achados and achados[-1][0] is anterior and _sumario(block.text)
-                    and (em_sumario or (t := block.text.rstrip().rstrip("ivxlc")) == t.upper() and (_SEGUE.search(anterior.text) or _SEGUIDA.match(block.text)
-                                                                          or (d := _DIVISAO.fullmatch(anterior.text.strip())) and not d[2]))
                     and block.bbox and anterior.bbox and -corpo[0] <= block.bbox[1] - anterior.bbox[3] <= 3 * corpo[0]):
-                achados.pop()
-                if achados and achados[-1][0] is antes and (d := _DIVISAO.fullmatch(antes.text.strip())) and not d[2]:
-                    achados.pop()
+                texto, pagina = anterior.text.strip(), block.text.rstrip().rstrip("ivxl")
+                de_cima = len(achados) > 1 and achados[-2][0] is antes and _sem_nome(antes.text)
+                if (em_sumario and (de_cima or _DIVISAO.match(texto) or _NUMERADO.match(texto))
+                        or pagina == pagina.upper() and (_SEGUE.search(texto) or _SEGUIDA.match(block.text))):
+                    del achados[-2 if de_cima else -1:]
             antes, anterior = anterior, block
             if divisao == 1 == len(linhas) and not _DIVISAO.fullmatch(block.text.strip())[2]:
                 sem_nome = block
