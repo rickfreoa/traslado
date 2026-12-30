@@ -24,6 +24,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"  # no PowerShell 5.1, desenhar a barra trava o Invoke-WebRequest
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $OutputEncoding = [Console]::OutputEncoding
 
@@ -60,6 +61,23 @@ function Get-StringSha256Hex([string]$Text) {
     }
 }
 
+# Repete só falha de conexão e servidor sobrecarregado; o SHA-256 continua conferido por quem chama.
+# shortcut: -TimeoutSec cobre a resposta; transferência parada no meio espera o limite do próprio PowerShell (5 min no 5.1).
+function Invoke-Download([string]$Url, [scriptblock]$Action) {
+    foreach ($wait in @(5, 15, 30, 60, 120, 0)) {
+        try { return & $Action } catch {
+            $failure = $_.Exception
+            $response = if ($failure.PSObject.Properties["Response"]) { $failure.Response } else { $null }
+            $transient = if ($response) { [int]$response.StatusCode -in @(408, 429, 500, 502, 503, 504) }
+                         else { $failure -is [Net.WebException] -or $failure -is [IO.IOException] -or $failure -is [TimeoutException] -or
+                                $failure -is [OperationCanceledException] -or $failure.GetType().Name -like "Http*Exception" }
+            if ($wait -eq 0 -or -not $transient) { throw "Falha ao baixar a URL ${Url}: $($failure.Message)" }
+        }
+        Write-Host "Falha de rede; nova tentativa em $wait s..."
+        Start-Sleep -Seconds $wait
+    }
+}
+
 function Save-HttpsFile([string]$Url, [string]$Destination) {
     if (-not $Url.StartsWith("https://")) {
         throw "URL insegura recusada: $Url"
@@ -69,7 +87,7 @@ function Save-HttpsFile([string]$Url, [string]$Destination) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing
+    Invoke-Download $Url { Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing -TimeoutSec 90 }
 }
 
 function Read-SumsMap([string]$SumsFile) {
@@ -240,7 +258,8 @@ try {
     $VerifiedDigests | ConvertTo-Json | Set-Content -LiteralPath $DigestsPath -Encoding UTF8
 
     if (-not $FromDir) {
-        $api = Invoke-RestMethod -Uri "https://api.github.com/repos/rickfreoa/traslado/releases/tags/v$CleanVersion" -Headers @{Accept="application/vnd.github+json"; "User-Agent"="Traslado-Bootstrap"}
+        $ApiUrl = "https://api.github.com/repos/rickfreoa/traslado/releases/tags/v$CleanVersion"
+        $api = Invoke-Download $ApiUrl { Invoke-RestMethod -Uri $ApiUrl -Headers @{Accept="application/vnd.github+json"; "User-Agent"="Traslado-Bootstrap"} -TimeoutSec 90 }
         if ($api.draft -isnot [bool] -or $api.prerelease -isnot [bool] -or $api.draft -ne $false -or $api.prerelease -ne $false -or $api.tag_name -cne "v$CleanVersion") { throw "Release API nao publicada ou tag divergente" }
         $selfAsset = @($api.assets | Where-Object { $_.name -ceq "install.ps1" })
         # Via "irm ... | iex" não há arquivo do próprio script ($PSCommandPath vazio): o digest dele não é

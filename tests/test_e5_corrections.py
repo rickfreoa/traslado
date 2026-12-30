@@ -30,6 +30,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 WHEEL = f"traslado-{__version__}-py3-none-any.whl"
+PWSH = str(lifecycle.POWERSHELL_WIN) if os.name == "nt" else shutil.which("pwsh")
 DIGESTS = {WHEEL: "a" * 64, "requirements-core.hashes.lock": "b" * 64}
 
 
@@ -191,6 +192,40 @@ class CorrectionsE5(unittest.TestCase):
         self.assertEqual(next(l for l in sh.splitlines() if l and not l.startswith('#')), 'main() {')
         self.assertEqual(ps.splitlines()[-1], '& $InstallMain @args')
         self.assertEqual(next(l.strip() for l in ps.splitlines() if l.strip() and not l.startswith('#')), '$InstallMain = {')
+
+    @unittest.skipUnless(PWSH, "PowerShell ausente")
+    def test_11_install_ps1_download_sem_barra_com_prazo_e_repeticao(self):
+        ps = (ROOT / "install.ps1").read_text(encoding="utf-8")
+        self.assertLess(ps.index('$ProgressPreference = "SilentlyContinue"'), ps.index("function Save-HttpsFile"))
+        funcoes = ps[ps.index("function Invoke-Download"):ps.index("function Read-SumsMap")]
+        script = Path(self.tmp.name) / "download.ps1"
+        script.write_text("""param($Caso)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+""" + funcoes + """
+$script:n = 0; $script:esperas = @()
+function Start-Sleep { param($Seconds) $script:esperas += $Seconds }
+function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec)
+    $script:n++
+    if ($TimeoutSec -ne 90) { throw "sem prazo" }
+    if ($Caso -eq "recupera" -and $script:n -ge 3) { Set-Content -LiteralPath $OutFile "ok"; return }
+    if ($Caso -eq "outro") { throw "erro que nao e de rede" }
+    $e = New-Object Net.WebException "falha simulada"
+    if ($Caso -in "404", "503") { $e | Add-Member -Force NoteProperty Response ([pscustomobject]@{ StatusCode = [int]$Caso }) }
+    throw $e
+}
+$fim = "ok"
+try { Save-HttpsFile "https://exemplo.invalid/a" (Join-Path $PSScriptRoot "baixado") } catch { $fim = $_.Exception.Message }
+[Console]::Out.Write("$script:n|$($script:esperas -join ',')|$fim")
+""", encoding="utf-8-sig")
+        falha = "Falha ao baixar a URL https://exemplo.invalid/a: "
+        for caso, espera in (("recupera", "3|5,15|ok"), ("queda", "6|5,15,30,60,120|" + falha + "falha simulada"),
+                             ("503", "6|5,15,30,60,120|" + falha + "falha simulada"), ("404", "1||" + falha + "falha simulada"),
+                             ("outro", "1||" + falha + "erro que nao e de rede")):
+            with self.subTest(caso):
+                r = subprocess.run([PWSH, "-NoProfile", *(["-ExecutionPolicy", "Bypass"] if os.name == "nt" else []), "-File", str(script), "-Caso", caso],
+                                   capture_output=True, text=True, timeout=120)
+                self.assertEqual(r.stdout.splitlines()[-1:], [espera], r.stdout + r.stderr)
 
     def test_12_private_tessdata_external_tesseract_all_platforms(self):
         release = self.root / "releases/2.0.0_a"
