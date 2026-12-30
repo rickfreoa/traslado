@@ -29,7 +29,7 @@ _LIGA = r"(?:D[AEO]S?|E|EM|N[AO]S?|AOS?|ÀS?|PARA|COM|POR|PEL[AO]S?|OU)"
 _SEGUE = re.compile(rf"\b{_LIGA}\s*$")
 _SEGUIDA = re.compile(rf"\s*{_LIGA}\s")
 _ROMANO = re.compile(r"C{0,3}(?:X[LC]|L?X{0,3})(?:I[XV]|V?I{0,3})", re.I)
-_LETRA_E = re.compile(r"\b(?:CLASSE|SUBCLASSE|S[ÉE]RIE|TIPO|GRUPO|ANEXO|CATEGORIA|N[ÍI]VEL|COTAS?|TRANCHE|EMISS[ÃA]O|LOTE|BLOCO|FAIXA|A[ÇC](?:[ÃA]O|[ÕO]ES))\s+E\s*$")  # a letra, não a conjunção
+_LETRA_E = re.compile(r"\b(?i:CLASSE|SUBCLASSE|S[ÉE]RIE|TIPO|GRUPO|ANEXO|CATEGORIA|N[ÍI]VEL|COTAS?|TRANCHE|EMISS[ÃA]O|LOTE|BLOCO|FAIXA|A[ÇC](?:[ÃA]O|[ÕO]ES))\s+E\s*$")  # a letra, não a conjunção
 _NOME_DE_SUMARIO = re.compile(r"(?:SUM[ÁA]RIO|[ÍI]NDICE)\s?:?", re.I)
 _RUBRICAS = r"DATA(?:, | E )HOR[AÁ]RIO(?: E LOCAL)?|DATA, HORA E LOCAL|DATA|LOCAL|CONVOCAÇÃO(?: E PRESENÇAS?)?|PRESENÇAS?|PRESENTES|PARTICIPANTES|(?:COMPOSIÇÃO DA )?MESA|ORDEM DO DIA|DELIBERAÇ(?:ÃO|ÕES)|ENCERRAMENTO"
 # Sozinhas na linha, em maiúsculas, são título mesmo sem negrito.
@@ -70,7 +70,7 @@ def _sem_nome(texto: str) -> bool:
 def rotulo_partido(rows: list[list[str]]) -> bool:
     """Linha só com o rótulo, vizinha de outra que a completa: "Caixa e" / "Equivalentes de caixa", "Provisão" / "para contingências".
     Sem ligação no texto não se distingue do nome de um grupo de contas ("Passivo"), e nada se diz."""
-    return any(a[0] and b[0] and any(a[1:]) != any(b[1:]) and (_SEGUE.search(a[0].upper()) and not _LETRA_E.search(a[0].upper()) or b[0][0].islower() and _SEGUIDA.match(b[0].upper())) for a, b in zip(rows, rows[1:]))
+    return any(a[0] and b[0] and any(a[1:]) != any(b[1:]) and (_SEGUE.search(a[0].upper()) and not _LETRA_E.search(a[0]) or b[0][0].islower() and _SEGUIDA.match(b[0].upper())) for a, b in zip(rows, rows[1:]))
 
 
 def _visiveis(linha: dict) -> list[dict]:

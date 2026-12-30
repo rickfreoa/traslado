@@ -232,7 +232,8 @@ class Estrutura(unittest.TestCase):
 
     def test_rotulo_de_tabela_partido_gera_aviso(self):
         aviso = "pdf_table_split_label_need_review"
-        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False), (("CLASSE E", "Caixa"), False), (("COTA E", "Caixa"), False)):
+        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False), (("CLASSE E", "Caixa"), False), (("Cota E", "Caixa"), False),
+                                 (("Custos de emissão e", "Colocação de títulos"), True)):
             for vazio in (0, 1):  # os valores acompanham a segunda ou a primeira linha do rótulo
                 if vazio and rotulos[1][0].islower():
                     continue  # linha toda em minúscula é tida por prosa: não há tabela, e o texto fica como está
