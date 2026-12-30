@@ -6,7 +6,7 @@ Ricardo Peres Freoa | Stocche Forbes Advogados
 
 Sem `--structure`, a saída não muda.
 
-- **Sumário que virava título.** A 3.5.0 tomava por título o item de sumário partido em blocos, quando o primeiro não terminava em preposição ou conjunção, e o de página em romano. Agora a folha decide: se diz "SUMÁRIO" ou "ÍNDICE", ou se traz capítulo ou seção com pontilhado e página na mesma linha, a divisão ou o item numerado logo acima do pontilhado não é título. Fora dela, vale a frase partida ("E SEDE …").
+- **Sumário que virava título.** A 3.5.0 tomava por título o item de sumário partido em blocos, quando o primeiro não terminava em preposição ou conjunção, e o de página em romano. Agora a folha decide: se diz "SUMÁRIO" ou "ÍNDICE", nada logo acima de pontilhado é título, salvo o próprio nome; se traz capítulo ou seção com pontilhado e página na mesma linha, a regra vale para divisão e item numerado. Fora delas, vale a frase partida ("E SEDE …").
 - **Rótulo de tabela partido.** Na tabela sem fios, "Caixa e" / "Equivalentes de caixa" continua em duas linhas, mas a página recebe o aviso `pdf_table_split_label_need_review` e o resultado sai `partial`. Só há aviso quando o texto mostra a ligação.
 - **Instalador do Windows.** A barra de progresso do PowerShell 5.1, que travava o download, foi desligada. Os downloads e a consulta à API passam a ter prazo de resposta e até seis tentativas em falha de rede ou servidor sobrecarregado; esgotadas, o código de saída é 1.
 - **Limites conhecidos.** Item de sumário isolado, sem ligação no texto, tem a mesma forma de um capítulo seguido de campo pontilhado e ainda pode virar título. Rótulo partido sem ligação ("Instrumentos financeiros" / "Derivativos") não gera aviso.

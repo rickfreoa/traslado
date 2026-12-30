@@ -196,7 +196,9 @@ class Estrutura(unittest.TestCase):
                  ["CAPÍTULO I DO CAPITAL", "SEÇÃO I DAS AÇÕES"]),
                 ("campo de capítulo sem nome", [("CAPÍTULO I", 130), ("VALOR NOMINAL" + pontos + "5", 156)], ["CAPÍTULO I"]),
                 ("campo que não é página", [("CAPÍTULO I DA", 130), ("TAXA" + pontos + "CDI", 156)], ["CAPÍTULO I DA"]),
-                ("página em linha própria", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............\n3", 156)], [])):
+                ("página em linha própria", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............\n3", 156)], []),
+                ("página em bloco próprio", [("SUMÁRIO", 90), ("CAPÍTULO I DO CAPITAL", 130), ("SOCIAL ............", 156), ("3", 182)], []),
+                ("página noventa", [("SUMÁRIO", 90), ("CAPÍTULO I OBJETO" + pontos + "XC", 130)], [])):
             with self.subTest(nome):
                 def d(p):
                     for t, y in linhas:
@@ -205,24 +207,27 @@ class Estrutura(unittest.TestCase):
                 _, doc, _ = self.converter(d, structure=True)
                 self.assertEqual([b["text"] for b in doc["pages"][0]["blocks"] if b.get("level")], titulos)
 
-    def test_nome_do_sumario_continua_titulo(self):
-        def d(p):
-            p.insert_text((60, 90), "SUMÁRIO", fontname="hebo", fontsize=14)
-            for k, t in enumerate(("CAPÍTULO I DENOMINAÇÃO ................ 3", "CAPÍTULO II CAPITAL ................ 4", "CAPÍTULO III ÓRGÃOS ................ 5")):
-                p.insert_text((60, 112 + 26 * k), t, fontsize=10)
-            prosa(p, 260)
-        self.assertEqual([x for x in self.converter(d, structure=True)[0].splitlines() if x.startswith("#")][1:], ["## SUMÁRIO"])
+    def test_nome_do_sumario_continua_titulo_e_item_sem_numero_nao(self):
+        for nome, itens in (("SUMÁRIO", ("CAPÍTULO I DENOMINAÇÃO ................ 3", "CAPÍTULO II CAPITAL ................ 4")),
+                            ("SUMÁRIO", ("DO OBJETO ................ 3",)), ("ÍNDICE", ("*Relatório do Comitê de Auditoria", ".................... 50"))):
+            def d(p):
+                p.insert_text((60, 90), nome, fontname="hebo", fontsize=14)
+                for k, t in enumerate(itens):
+                    p.insert_text((60, 112 + 26 * k), t.lstrip("*"), fontsize=14 if t[0] == "*" else 10)
+                prosa(p, 260)
+            with self.subTest(itens=itens):
+                self.assertEqual([x for x in self.converter(d, structure=True)[0].splitlines() if x.startswith("#")][1:], ["## " + nome])
 
     def test_folha_de_sumario_tem_custo_linear(self):
         from traslado import structure
-        blocos = [Block("text", "SUMARIO" + " " * 200_000 + "X"), Block("text", "CAPÍTULO I" + " " * 200_000 + ".... Z"), Block("text", "Item .... 1")]
         inicio = time.perf_counter()
-        self.assertFalse(structure._folha_de_sumario(blocos))
+        for t in ("SUMARIO" + " " * 200_000 + "X", "CAPÍTULO I" + " " * 200_000 + ".... Z", "." * 200_000 + "Z"):
+            self.assertFalse(structure._diz_sumario(t) or structure._sumario(t))
         self.assertLess(time.perf_counter() - inicio, 5)  # com retrocesso, passaria de um minuto
 
     def test_rotulo_de_tabela_partido_gera_aviso(self):
         aviso = "pdf_table_split_label_need_review"
-        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False)):
+        for rotulos, espera in ((("Caixa e", "Equivalentes de caixa"), True), (("Provisão", "para contingências"), True), (("Caixa", "Passivo"), False), (("Ativo circulante", "caixa e bancos"), False), (("CLASSE E", "Caixa"), False)):
             for vazio in (0, 1):  # os valores acompanham a segunda ou a primeira linha do rótulo
                 if vazio and rotulos[1][0].islower():
                     continue  # linha toda em minúscula é tida por prosa: não há tabela, e o texto fica como está
