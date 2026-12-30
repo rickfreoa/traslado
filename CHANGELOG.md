@@ -2,7 +2,7 @@
 
 Ricardo Peres Freoa | Stocche Forbes Advogados
 
-## Próxima versão
+## 3.5.1 (30/12/2026)
 
 Sem `--structure`, a saída não muda.
 
